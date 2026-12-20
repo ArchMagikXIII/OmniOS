@@ -3,7 +3,7 @@ PKGVER=3.101
 PKGDESC="Network Security Services libraries (brave/chromium dependency)"
 SOURCE_URL="https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_101_RTM/src/nss-$PKGVER.tar.gz"
 SOURCE_FILE="nss-$PKGVER.tar.gz"
-DEPENDS="zlib sqlite nspr"
+DEPENDS="zlib sqlite nspr gyp"
 build() {
   # Modern NSS build driver against system NSPR + system sqlite.
   cd nss

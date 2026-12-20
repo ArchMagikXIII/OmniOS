@@ -1,0 +1,11 @@
+PKGNAME=gyp
+PKGVER=20240101
+PKGDESC="Generate Your Projects (NSS build driver dependency)"
+SOURCE_URL="https://github.com/gyp-project/gyp/archive/refs/heads/master.tar.gz"
+SOURCE_FILE="gyp-master.tar.gz"
+build() {
+  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  mkdir -p "$site" "$DESTDIR/usr/bin"
+  cp -a gyp "$site/"
+  install -Dm755 gyp "$DESTDIR/usr/bin/gyp"
+}
