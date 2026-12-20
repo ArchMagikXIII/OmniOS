@@ -1,7 +1,7 @@
 PKGNAME=libwacom
 PKGVER=2.12.0
 PKGDESC="Library for Wacom tablets (libinput dependency)"
-SOURCE_URL="https://github.com/linuxwacom/libwacom/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_URL="https://github.com/linuxwacom/libwacom/archive/refs/tags/libwacom-$PKGVER.tar.gz"
 SOURCE_FILE="libwacom-$PKGVER.tar.gz"
 DEPENDS="glib libevdev"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
