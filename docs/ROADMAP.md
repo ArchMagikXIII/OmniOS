@@ -88,7 +88,7 @@
       oh-my-posh/nodejs/opencode/flameshot/brave-origin (pin
       `BRAVE_ORIGIN_URL`+SHA256; debug Qt6/meson deps in chroot build).
 - [ ] Calamares VM install: verify packagechooser globalstorage keys,
-      systemd-boot entry/`root=` UUID, Btrfs swapfile, SDDM autologin
+      Limine ESP install/`root=` UUID, Btrfs swapfile, SDDM autologin
       into Sway+Quickshell, Fish prompt, `omni install` on target.
 
 ## Phase 3 — KDE / GNOME / Xfce + Hyprland / OXWM

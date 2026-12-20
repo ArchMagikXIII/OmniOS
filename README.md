@@ -12,7 +12,9 @@ package is compiled from its upstream release by the recipes in
 
 - **Base**: LFS cross-toolchain + systemd-based base system, kernel built
   from source, Btrfs root with `@`, `@home`, `@var_log`, `@var_cache`
-  subvolumes, optional swap (partition or swapfile).
+  subvolumes, optional swap (partition or swapfile). The live ISO and
+  installed system boot with **Limine**; installed systems use the
+  **CachyOS regular** kernel by default (CachyOS RC optional).
 - **Installer**: Calamares (built from source, shipped on the live ISO).
   GPT partitioning is automatic: 1 GiB `/boot/efi`, optional swap, Btrfs `/`.
 - **Choices at install time**:
@@ -51,7 +53,7 @@ successful runs are tracked in `docs/ROADMAP.md`. Calamares makes the
 | `lfs/` | Source downloads, cross-toolchain, base-system and kernel build scripts |
 | `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty/alacritty, sway/hyprland/oxwm, kde/gnome/xfce metas, fish, nodejs, opencode, …) |
 | `calamares/` | Installer config: partitioning (GPT/1G EFI/Btrfs/optional swap), package choosers, `omnios` job module |
-| `iso/` | Live-ISO assembly (xorriso, systemd-boot, live initramfs) |
+| `iso/` | Live-ISO assembly (xorriso, Limine, live initramfs) |
 | `rootfs-overlay/` | Files planted into the base rootfs (os-release, Plymouth/SDDM, MagikOS shell+bin, wallpapers) |
 | `config/default-user/` | Default user config planted on install (Sway, Fish+OMP, MagikOS, terminals) |
 | `docs/` | Architecture, build order, package list, Calamares notes, roadmap |

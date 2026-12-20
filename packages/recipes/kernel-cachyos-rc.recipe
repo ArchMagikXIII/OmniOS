@@ -13,6 +13,11 @@ build() {
   for img in "$DESTDIR"/usr/lib/modules/*/vmlinuz; do
     [[ -f $img ]] && install -m644 "$img" "$DESTDIR/boot/vmlinuz-linux-cachyos-rc"
   done
+  # Generate modules.dep/modules.alias for dracut in the target chroot.
+  for d in "$DESTDIR"/usr/lib/modules/*/; do
+    [[ -d $d ]] || continue
+    depmod -b "$DESTDIR" "$(basename "$d")" || true
+  done
   mkdir -p "$DESTDIR/usr/share/doc/kernel-cachyos-rc"
   printf 'Upstream: CachyOS linux-cachyos-rc %s (mirror.cachyos.org)\nRelease-candidate kernel; repacked for OmniOS install-time kernel choice.\n' "$PKGVER" > "$DESTDIR/usr/share/doc/kernel-cachyos-rc/README.omnios"
 }

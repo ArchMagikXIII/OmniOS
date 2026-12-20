@@ -12,7 +12,8 @@ Runs after unpackfs/fstab/users, before bootloader. It:
   5. ensures a Btrfs swapfile when no swap was configured;
   6. enables SDDM (Plymouth services come from the packages themselves);
   7. regenerates the initramfs (dracut, Plymouth module included) and
-     makes sure a systemd-boot entry exists on the ESP.
+     installs Limine (BOOTX64.EFI + limine.conf) on the ESP with the
+     chosen kernel and initramfs.
 
 Choices arrive via Calamares globalstorage from the three
 packagechooser instances; keys differ slightly across Calamares
@@ -142,7 +143,7 @@ def run():
         libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
 
     # 2. install choices with the target's omni
-    wanted = []
+    wanted = ["limine"]
     wanted += [terminal]
     wanted += KERNEL_PACKAGES[kernel]
     wanted += DESKTOP_PACKAGES[desktop]
@@ -193,12 +194,18 @@ def run():
         os.makedirs(swapdir, exist_ok=True)
         swapfile = os.path.join(swapdir, "swapfile")
         if not os.path.exists(swapfile):
-            _run(["btrfs", "filesystem", "mkfile", "--size", "2G", swapfile])
+            r = _run(["btrfs", "filesystem", "mkfile", "--size", "2G", swapfile])
+            if r.returncode != 0 or not os.path.exists(swapfile):
+                r = _run(["fallocate", "-l", "2G", swapfile])
+                if r.returncode != 0 or not os.path.exists(swapfile):
+                    _run(["dd", "if=/dev/zero", "of=" + swapfile,
+                          "bs=1M", "count=2048"])
             _run(["chmod", "600", swapfile])
             _run(["mkswap", swapfile])
-        with open(fstab, "a", encoding="utf-8") as fh:
-            fh.write("/swap/swapfile none swap defaults 0 0\n")
-        libcalamares.utils.debug("omnios: created Btrfs swapfile /swap/swapfile (2G)")
+        if os.path.exists(swapfile) and os.path.getsize(swapfile) > 0:
+            with open(fstab, "a", encoding="utf-8") as fh:
+                fh.write("/swap/swapfile none swap defaults 0 0\n")
+            libcalamares.utils.debug("omnios: created swapfile /swap/swapfile (2G)")
 
     # 6. display manager
     _chroot(root, ["/usr/bin/systemctl", "enable", "sddm.service"])
@@ -207,10 +214,43 @@ def run():
     # live kernel) + boot entry
     kver = _chosen_kver(root, kernel)
     if kver:
-        r = _chroot(root, ["/usr/bin/dracut", "--force", "--kver", kver,
-                           f"/boot/initramfs-{kver}.img"])
-        libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={r.returncode} {r.stdout} {r.stderr}")
-    _ensure_boot_entry(root, kernel)
+        devdir = os.path.join(root, "dev")
+        os.makedirs(devdir, exist_ok=True)
+        # The base cp lacks xattr support; dracut-install calls cp with
+        # --preserve=...,xattr,... and fails. Use a small wrapper that
+        # removes xattr from the --preserve list during dracut only.
+        wrapdir = os.path.join(root, "tmp/dracut-bin")
+        os.makedirs(wrapdir, exist_ok=True)
+        cp_wrap = os.path.join(wrapdir, "cp")
+        with open(cp_wrap, "w") as fh:
+            fh.write("#!/bin/sh\n"
+                     "n=$#; i=0\n"
+                     "while [ $i -lt $n ]; do\n"
+                     "  a=$1; shift\n"
+                     "  case \"$a\" in\n"
+                     "    --preserve=*)\n"
+                     "      a=$(printf '%s\\n' \"$a\" | sed 's/xattr,//g; s/,xattr//g; s/^--preserve=$/--preserve=mode/')\n"
+                     "      ;;\n"
+                     "  esac\n"
+                     "  set -- \"$@\" \"$a\"; i=$((i+1))\n"
+                     "done\n"
+                     "exec /usr/bin/cp \"$@\"\n")
+        os.chmod(cp_wrap, 0o755)
+        _run(["mount", "--bind", "/dev", devdir])
+        try:
+            for depmod in ("/usr/sbin/depmod", "/usr/bin/depmod"):
+                if os.path.exists(os.path.join(root, depmod.lstrip("/"))):
+                    _chroot(root, [depmod, kver])
+                    break
+            denv = dict(os.environ)
+            denv["PATH"] = "/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            r = _run(["chroot", root, "/usr/bin/dracut", "--force", "--kver", kver,
+                      f"/boot/initramfs-{kver}.img"], env=denv)
+            libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={r.returncode} {r.stdout} {r.stderr}")
+        finally:
+            _run(["umount", "-l", devdir])
+            shutil.rmtree(wrapdir, ignore_errors=True)
+    _install_limine(root, kernel, kver)
     return None
 
 
@@ -229,37 +269,157 @@ def _chosen_kver(root, kernel):
     return (match or names or [None])[0]
 
 
-def _ensure_boot_entry(root, kernel="cachyos"):
-    """Write a systemd-boot entry if the ESP has none for OmniOS."""
-    esp = None
-    for cand in sorted(glob.glob(os.path.join(root, "boot/efi")) +
-                       glob.glob(os.path.join(root, "boot"))):
-        if os.path.isdir(os.path.join(cand, "loader")):
-            esp = cand
-            break
-    if not esp:
-        return
-    entries = os.path.join(esp, "loader/entries")
-    os.makedirs(entries, exist_ok=True)
-    if glob.glob(os.path.join(entries, "*omnios*.conf")):
-        return
-    all_kernels = sorted(glob.glob(os.path.join(root, "boot/vmlinuz-*")))
-    if not all_kernels:
-        return
+def _kernel_boot_image(root, kernel, kver):
+    """Path (inside root) of the selected kernel's /boot image."""
+    boot = os.path.join(root, "boot")
     if kernel == "cachyos-rc":
-        pref = [k for k in all_kernels if "rc" in os.path.basename(k)]
+        names = ["vmlinuz-linux-cachyos-rc"]
     elif kernel == "cachyos":
-        pref = [k for k in all_kernels
-                if "cachyos" in os.path.basename(k) and "rc" not in os.path.basename(k)]
+        names = ["vmlinuz-linux-cachyos"]
     else:
-        pref = [k for k in all_kernels if "cachyos" not in os.path.basename(k)]
-    kernel = os.path.basename((pref or all_kernels)[-1])
-    # root= is patched by the bootloader module/fstab conventions (UUID);
-    # use the /.btrfs subvol as fallback via rootflags if needed.
-    with open(os.path.join(entries, "omnios.conf"), "w") as fh:
-        fh.write("title   OmniOS\n")
-        fh.write(f"linux   /{kernel}\n")
-        initrd = kernel.replace("vmlinuz", "initramfs").replace(".img", ".img")
-        if os.path.exists(os.path.join(root, "boot", initrd)):
-            fh.write(f"initrd  /{initrd}\n")
-        fh.write("options root=LABEL=omnios rw quiet splash plymouth.enable=1\n")
+        names = [f"vmlinuz-{kver}"] if kver else []
+    for n in names:
+        p = os.path.join(boot, n)
+        if os.path.isfile(p):
+            return p
+    cands = sorted(glob.glob(os.path.join(boot, "vmlinuz-*")))
+    if kernel == "cachyos-rc":
+        pref = [p for p in cands if "cachyos" in os.path.basename(p) and "rc" in os.path.basename(p)]
+    elif kernel == "cachyos":
+        pref = [p for p in cands if "cachyos" in os.path.basename(p) and "rc" not in os.path.basename(p)]
+    else:
+        pref = [p for p in cands if "cachyos" not in os.path.basename(p)]
+    return (pref or cands or [None])[0]
+
+
+def _root_cmdline(root):
+    """Build the Limine kernel cmdline root=... rootflags=... from fstab."""
+    root_arg = "root=LABEL=omnios"
+    rootflags = ""
+    fstab = os.path.join(root, "etc/fstab")
+    if os.path.isfile(fstab):
+        for line in open(fstab, encoding="utf-8", errors="ignore"):
+            fields = line.split()
+            if len(fields) >= 4 and fields[1] == "/":
+                dev = fields[0]
+                if dev.startswith(("UUID=", "PARTUUID=", "LABEL=", "/dev/disk/by-")):
+                    root_arg = "root=" + dev
+                elif dev.startswith("/dev/"):
+                    root_arg = "root=" + dev
+                opts = fields[3].split(",")
+                sv = [o for o in opts if o.startswith("subvol=")]
+                if sv:
+                    rootflags = "rootflags=" + ",".join(sv)
+                break
+    parts = [root_arg]
+    if rootflags:
+        parts.append(rootflags)
+    parts += ["rw", "quiet", "splash"]
+    return " ".join(parts)
+
+
+def _root_device(root):
+    try:
+        with open("/proc/self/mounts", encoding="utf-8", errors="ignore") as fh:
+            for line in fh:
+                fields = line.split()
+                if len(fields) >= 2 and fields[1] == root:
+                    return fields[0]
+    except Exception:
+        pass
+    return None
+
+
+def _parent_disk(part):
+    if not part or not part.startswith("/dev/"):
+        return None
+    try:
+        out = subprocess.check_output(["lsblk", "-no", "PKNAME", part],
+                                      text=True, stderr=subprocess.DEVNULL)
+        lines = [x.strip() for x in out.splitlines() if x.strip()]
+        if lines:
+            return "/dev/" + lines[0]
+    except Exception:
+        pass
+    name = os.path.basename(part)
+    base = name.rstrip("0123456789")
+    return "/dev/" + base if base != name else part
+
+
+def _copy_limine_files(dest_dir, limine_src, kimg, initrd, conf):
+    """Copy Limine payload, kernel, initramfs and config into dest_dir."""
+    os.makedirs(dest_dir, exist_ok=True)
+    sys_path = os.path.join(limine_src, "limine-bios.sys")
+    if os.path.isfile(sys_path):
+        shutil.copy2(sys_path, os.path.join(dest_dir, "limine-bios.sys"))
+    if kimg:
+        shutil.copy2(kimg, os.path.join(dest_dir, "vmlinuz"))
+    if initrd and os.path.isfile(initrd):
+        shutil.copy2(initrd, os.path.join(dest_dir, "initramfs.img"))
+    with open(os.path.join(dest_dir, "limine.conf"), "w") as fh:
+        fh.write(conf)
+
+
+def _install_limine(root, kernel, kver):
+    """Install Limine for BIOS (MBR) and UEFI (ESP when one is mounted)."""
+    limine_src = None
+    for cand in (os.path.join(root, "usr/share/limine"), "/usr/share/limine"):
+        if os.path.isfile(os.path.join(cand, "BOOTX64.EFI")):
+            limine_src = cand
+            break
+    if not limine_src:
+        libcalamares.utils.warning("omnios: Limine payload not found; boot files not installed")
+        return
+
+    kimg = _kernel_boot_image(root, kernel, kver)
+    if not kimg:
+        libcalamares.utils.warning("omnios: no kernel image found for Limine config")
+    initrd = os.path.join(root, f"boot/initramfs-{kver}.img") if kver else None
+    if not (initrd and os.path.isfile(initrd)):
+        libcalamares.utils.warning(f"omnios: initramfs not found for Limine ({initrd})")
+        initrd = None
+
+    conf = ("timeout: 5\n"
+            "default_entry: 1\n\n"
+            "/OmniOS\n"
+            "    protocol: linux\n"
+            "    kernel_path: boot():/boot/limine/vmlinuz\n"
+            f"    cmdline: {_root_cmdline(root)}\n"
+            "    module_path: boot():/boot/limine/initramfs.img\n")
+
+    # BIOS / root filesystem layout: /boot/limine.
+    root_lim = os.path.join(root, "boot/limine")
+    _copy_limine_files(root_lim, limine_src, kimg, initrd, conf)
+
+    # UEFI, when Calamares mounted an EFI system partition.
+    esp = None
+    for cand in ("boot/efi", "efi"):
+        p = os.path.join(root, cand)
+        if os.path.isdir(p) and os.path.ismount(p):
+            esp = p
+            break
+    if esp:
+        efi_dir = os.path.join(esp, "EFI/BOOT")
+        os.makedirs(efi_dir, exist_ok=True)
+        shutil.copy2(os.path.join(limine_src, "BOOTX64.EFI"),
+                     os.path.join(efi_dir, "BOOTX64.EFI"))
+        with open(os.path.join(efi_dir, "limine.conf"), "w") as fh:
+            fh.write(conf)
+        _copy_limine_files(os.path.join(esp, "boot/limine"),
+                           limine_src, kimg, initrd, conf)
+        libcalamares.utils.debug(f"omnios: installed Limine UEFI files on {esp}")
+
+    # BIOS: install Limine stage1/stage2 to the disk holding the root fs.
+    part = _root_device(root)
+    disk = _parent_disk(part)
+    if disk:
+        r = _run(["/usr/bin/limine", "bios-install", disk])
+        libcalamares.utils.debug(
+            f"omnios: limine bios-install {disk} rc={r.returncode} {r.stdout} {r.stderr}")
+        if r.returncode != 0:
+            libcalamares.utils.warning(
+                f"omnios: limine bios-install failed: {r.stdout} {r.stderr}")
+    else:
+        libcalamares.utils.warning("omnios: root device not found; Limine BIOS not installed")
+    libcalamares.utils.debug(
+        f"omnios: installed Limine boot files (kernel {os.path.basename(kimg) if kimg else None}, kver {kver})")

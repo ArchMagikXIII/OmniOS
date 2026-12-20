@@ -1,0 +1,27 @@
+[Unit]
+Description=OmniOS Live Installer (Sway + Calamares)
+After=systemd-logind.service dbus.service systemd-user-sessions.service plymouth-quit-wait.service
+Wants=systemd-logind.service dbus.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=root
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYReset=yes
+TTYVHangup=no
+Environment=LANG=en_US.UTF-8
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_RUNTIME_DIR=/run/user/0
+Environment=WLR_RENDERER=pixman
+Environment=WLR_DRM_NO_ATOMIC=1
+Environment=LIBSEAT_BACKEND=logind
+ExecStart=/bin/sh -c 'i=0; while { [ ! -S /run/user/0/bus ] || [ ! -c /dev/dri/card0 ]; } && [ $i -lt 150 ]; do i=$((i+1)); sleep 0.1; done; sleep 2; exec /usr/bin/dbus-run-session -- /usr/bin/sway --debug -c /etc/omnios-live/sway.conf >/run/omnios-sway.log 2>&1'
+ExecStartPost=/bin/sh /usr/bin/omnios-live-debug.sh
+
+[Install]
+WantedBy=multi-user.target

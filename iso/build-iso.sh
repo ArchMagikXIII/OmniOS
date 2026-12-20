@@ -1,5 +1,5 @@
 #!/bin/bash
-# Assemble omnios-<version>-x86_64.iso with xorriso + systemd-boot.
+# Assemble omnios-<version>-x86_64.iso with xorriso + Limine (BIOS/UEFI).
 # Inputs (all produced by earlier stages):
 #   work/rootfs            LFS base (lfs/build-base.sh)
 #   work/repo/*.omni       packages (packages/build-packages.sh)
@@ -8,8 +8,8 @@
 #   /omnios.squashfs        live rootfs (base + Calamares + offline repo)
 #   /boot/vmlinuz-*         kernel from the base build
 #   /boot/initramfs.img     live initramfs (iso/initramfs-init.sh)
-#   efiboot.img             FAT ESP image (systemd-boot + loader entries)
-#   syslinux/               BIOS boot
+#   /boot/limine/           Limine payload + limine.conf
+#   /EFI/BOOT/BOOTX64.EFI   Limine UEFI fallback
 # The live rootfs also carries /opt/omnios/repo (offline .omni repo) and
 # /opt/omnios/base.squashfs, which Calamares unpackfs + the omnios job
 # consume during installation.
@@ -23,87 +23,96 @@ ROOTFS=${ROOTFS:-"$ROOT/work/rootfs"}
 REPO=${REPO:-"$ROOT/work/repo"}
 BASE_SQFS=${BASE_SQFS:-"$ROOT/work/iso-staging/base.squashfs"}
 CALAMARES_PREFIX=${CALAMARES_PREFIX:-}
-for c in xorriso mksquashfs mkfs.vfat mcopy; do
-  command -v $c >/dev/null || { echo "missing tool: $c (install xorriso squashfs-tools dosfstools mtools)" >&2; exit 1; }
+for c in xorriso mksquashfs cc; do
+  command -v $c >/dev/null || { echo "missing tool: $c (install xorriso squashfs-tools gcc)" >&2; exit 1; }
 done
+LIMINE_DIR=$(ls -d "$ROOTFS/usr/share/limine" "$ROOT/work/limine-bin/limine-binary" 2>/dev/null | head -1)
+[[ -n $LIMINE_DIR && -f $LIMINE_DIR/limine-bios-cd.bin && -f $LIMINE_DIR/limine-uefi-cd.bin && -f $LIMINE_DIR/BOOTX64.EFI ]] || { echo "missing Limine boot files (build the limine recipe or unpack limine-binary in work/limine-bin)" >&2; exit 1; }
+[[ -f $LIMINE_DIR/limine-bios.sys && -f $LIMINE_DIR/limine.c ]] || { echo "missing Limine payload or limine.c in $LIMINE_DIR" >&2; exit 1; }
 [[ -d $ROOTFS ]] || { echo "no base rootfs at $ROOTFS; run make lfs-base first" >&2; exit 1; }
 [[ -f $BASE_SQFS ]] || { echo "no base.squashfs at $BASE_SQFS; run make lfs-base first" >&2; exit 1; }
 [[ -d $REPO ]] || { echo "no package repo at $REPO; run make packages first" >&2; exit 1; }
 
 STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/rootfs-copy"
-cp -a "$ROOTFS"/. "$STAGE/rootfs-copy/"
+# Copy the assembled rootfs, skipping mounted pseudo-filesystems (copying
+# /proc would recurse into the host's process tree and never finish).
+tar -C "$ROOTFS" --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./run \
+  -cf - . | tar -C "$STAGE/rootfs-copy" -xf -
+mkdir -p "$STAGE/rootfs-copy"/{proc,sys,dev,run,tmp}
 # Live-only additions: offline repo + installable base image + Calamares config
 mkdir -p "$STAGE/rootfs-copy/opt/omnios/repo" "$STAGE/rootfs-copy/etc/calamares"
 cp -a "$REPO"/. "$STAGE/rootfs-copy/opt/omnios/repo/"
 cp -a "$BASE_SQFS" "$STAGE/rootfs-copy/opt/omnios/base.squashfs"
 cp -a "$ROOT/calamares/settings.conf" "$STAGE/rootfs-copy/etc/calamares/settings.conf"
-mkdir -p "$STAGE/rootfs-copy/etc/calamares/modules" "$STAGE/rootfs-copy/usr/share/calamares/branding"
-for m in partition mount unpackfs bootloader packagechooser omnios; do
-  cp -a "$ROOT/calamares/modules/$m" "$STAGE/rootfs-copy/etc/calamares/modules/"
-done
+mkdir -p "$STAGE/rootfs-copy/etc/calamares/modules" "$STAGE/rootfs-copy/usr/lib/calamares/modules" "$STAGE/rootfs-copy/usr/share/calamares/branding"
+# Custom module code goes to Calamares' local module path.
+cp -a "$ROOT/calamares/modules/omnios" "$STAGE/rootfs-copy/usr/lib/calamares/modules/"
+rm -rf "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/__pycache__"
+# Module configuration files are read flat from /etc/calamares/modules.
+cp -a "$ROOT/calamares/modules"/*/*.conf "$STAGE/rootfs-copy/etc/calamares/modules/"
 cp -a "$ROOT/calamares/branding/omnios" "$STAGE/rootfs-copy/usr/share/calamares/branding/"
 if [[ -n $CALAMARES_PREFIX ]]; then
   mkdir -p "$STAGE/rootfs-copy/usr"
   cp -a "$CALAMARES_PREFIX"/. "$STAGE/rootfs-copy/usr/" 2>/dev/null || true
 fi
-# Live session starts Calamares (autologin handled by live getty/udev rule)
+# Live-only boot files: start Sway + Calamares as a logind session on tty1.
+cp -a "$HERE/live-overlay/." "$STAGE/rootfs-copy/"
+# Live root login on serial console has an empty password.
+sed -i 's/^root:[^:]*:/root::/' "$STAGE/rootfs-copy/etc/shadow"
+mkdir -p "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants"
+ln -sfn /etc/systemd/system/omnios-live.service \
+  "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants/omnios-live.service"
+# Stop auto-started getty on tty1 so the live session owns the seat.
+ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
+mkdir -p "$STAGE/rootfs-copy/etc/skel/.config/autostart"
 cat > "$STAGE/rootfs-copy/etc/skel/.config/autostart/omnios-calamares.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Install OmniOS
 Exec=/usr/bin/calamares
 EOF
-mkdir -p "$STAGE/rootfs-copy/etc/skel/.config/autostart"
 
 KERNEL=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
 mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" \
-  -comp zstd -b 1M -quiet
+  -comp zstd ${OMNI_SQFS_LEVEL:+-Xcompression-level "$OMNI_SQFS_LEVEL"} -b 1M -quiet
 cp "$ROOTFS/boot/$KERNEL" "$STAGE/$KERNEL"
 # Live initramfs: static busybox + init script (cpio.gz)
 mkdir -p "$STAGE/initramfs/bin" "$STAGE/initramfs/proc" "$STAGE/initramfs/sys" "$STAGE/initramfs/dev" "$STAGE/initramfs/run"
-cp "$ROOTFS/usr/bin/busybox" "$STAGE/initramfs/bin/" 2>/dev/null || \
-  cp "$ROOTFS/bin/busybox" "$STAGE/initramfs/bin/"
+BUSYBOX=$(ls "$ROOTFS/usr/bin/busybox" "$ROOTFS/bin/busybox" 2>/dev/null | head -1)
+[[ -n $BUSYBOX ]] || { echo "missing busybox in $ROOTFS for live initramfs" >&2; exit 1; }
+cp "$BUSYBOX" "$STAGE/initramfs/bin/busybox"
+for a in sh ash mount umount sleep switch_root mkdir cat ls blkid modprobe dmesg poweroff reboot echo grep sed awk true false; do
+  ln -sfn busybox "$STAGE/initramfs/bin/$a"
+done
 install -m755 "$HERE/initramfs-init.sh" "$STAGE/initramfs/init"
 ( cd "$STAGE/initramfs" && find . | cpio -o -H newc 2>/dev/null | gzip -9 > "$STAGE/initramfs.img" )
 
-# EFI boot image with systemd-boot
-ESP="$STAGE/efiboot.img"; rm -f "$ESP"
-dd if=/dev/zero of="$ESP" bs=1M count=64 status=none
-mkfs.vfat -F 32 -n OMNIOS_EFI "$ESP" >/dev/null
-mkdir -p "$STAGE/esp/EFI/BOOT" "$STAGE/esp/loader/entries"
-cp "$ROOTFS/usr/lib/systemd/boot/efi/systemd-bootx64.efi" "$STAGE/esp/EFI/BOOT/BOOTX64.EFI" 2>/dev/null || \
-  echo "WARNING: systemd-bootx64.efi not in rootfs; using placeholder" >&2
-cp "$STAGE/$KERNEL" "$STAGE/esp/$KERNEL"; cp "$STAGE/initramfs.img" "$STAGE/esp/initramfs.img"
-cat > "$STAGE/esp/loader/entries/omnios-live.conf" <<EOF
-title   OmniOS Live (Calamares installer)
-linux   /$KERNEL
-initrd  /initramfs.img
-options omnios.live=LABEL=OMNIOS_LIVE quiet splash
-EOF
-printf "default omnios-live.conf\ntimeout 5\n" > "$STAGE/esp/loader/loader.conf"
-mcopy -i "$ESP" -s "$STAGE/esp"/* :: >/dev/null 2>&1 || true
-
-mkdir -p "$STAGE/iso/boot/syslinux"
+# Limine hybrid ISO layout (BIOS + UEFI)
+mkdir -p "$STAGE/iso/boot/limine" "$STAGE/iso/EFI/BOOT"
+cp "$LIMINE_DIR/limine-bios.sys" "$LIMINE_DIR/limine-bios-cd.bin" \
+   "$LIMINE_DIR/limine-uefi-cd.bin" "$STAGE/iso/boot/limine/"
+cp "$LIMINE_DIR/BOOTX64.EFI" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI"
 cp "$STAGE/$KERNEL" "$STAGE/iso/$KERNEL"
 cp "$STAGE/initramfs.img" "$STAGE/iso/initramfs.img"
 cp "$STAGE/omnios.squashfs" "$STAGE/iso/omnios.squashfs"
-cp "$ESP" "$STAGE/iso/efiboot.img"
-cat > "$STAGE/iso/syslinux/syslinux.cfg" <<EOF
-LABEL omnios
-  MENU LABEL OmniOS Live Installer
-  LINUX /$KERNEL
-  INITRD /initramfs.img
-  APPEND omnios.live=LABEL=OMNIOS_LIVE
-EOF
+cat > "$STAGE/iso/boot/limine/limine.conf" <<EOF
+timeout: 5
+default_entry: 1
 
-xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames \
-  -volid OMNIOS_LIVE -J -R \
-  -eltorito-alt-boot -e efiboot.img -no-emul-boot -isohybrid-gpt-basdat \
-  -isohybrid-mbr /usr/share/syslinux/mbr/mbr.bin \
-  -isohybrid-gpt-basdat \
-  --protective-msdos-label -partition_offset 16 \
-  -append_partition 2 0xef "$STAGE/iso/efiboot.img" \
-  -o "$ISO" "$STAGE/iso"
+/OmniOS Live (Calamares installer)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+EOF
+cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
+xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_LIVE \
+  -b boot/limine/limine-bios-cd.bin -no-emul-boot \
+  -boot-load-size 4 -boot-info-table \
+  --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+  --protective-msdos-label \
+  "$STAGE/iso" -o "$ISO"
+"$STAGE/limine" bios-install "$ISO"
 echo "==> built $ISO"
 ls -lh "$ISO"

@@ -16,6 +16,15 @@ if [[ ${1:-} != --in-chroot ]]; then
   ln -sfn usr/lib "$ROOTFS/lib" 2>/dev/null || true
   ln -sfn usr/bin "$ROOTFS/bin" 2>/dev/null || true
   ln -sfn usr/lib64 "$ROOTFS/lib64" 2>/dev/null || true
+  # Merged /usr: /sbin must be a symlink to /usr/sbin, otherwise packages
+  # install split binaries (agetty, modprobe, ldconfig) where systemd and
+  # udev cannot find /sbin/<tool>.
+  if [[ -d $ROOTFS/sbin && ! -L $ROOTFS/sbin ]]; then
+    mkdir -p "$ROOTFS/usr/sbin"
+    cp -a "$ROOTFS/sbin/." "$ROOTFS/usr/sbin/" 2>/dev/null || true
+    rm -rf "$ROOTFS/sbin"
+  fi
+  ln -sfn usr/sbin "$ROOTFS/sbin"
   ln -sfn ../run "$ROOTFS/var/run" 2>/dev/null || true
   # Dynamic linker search paths (ldconfig cache is built after glibc).
   printf '/usr/lib\n/usr/lib64\n' > "$ROOTFS/etc/ld.so.conf"
@@ -354,14 +363,14 @@ PY
         meson setup build --prefix=/usr --buildtype=plain \
           -Ddefault-dnssec=no -Dtests=false \
           -Dman=false -Dhtml=false -Dtranslations=false \
-          -Dbpf-framework=false \
+          -Dbpf-framework=false -Dlibsystemd=true \
           && ninja -C build && ninja -C build install ;;
       dbus)
         meson setup build --prefix=/usr --buildtype=plain \
           -Dinstalled_tests=false -Dmodular_tests=disabled \
           -Ddoxygen_docs=disabled -Dducktype_docs=disabled \
           -Dxml_docs=disabled -Dselinux=disabled -Dapparmor=disabled \
-          -Dlibaudit=disabled \
+          -Dlibaudit=disabled -Dsystemd=enabled \
           && ninja -C build && ninja -C build install ;;
       duktape)
         make -f Makefile.sharedlibrary && \
@@ -444,7 +453,9 @@ PY
         # static; install only the busybox binary (no applet links).
         sed -i 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/; \
           s/^CONFIG_INSTALL_APPLET_SYMLINKS=y/# CONFIG_INSTALL_APPLET_SYMLINKS is not set/; \
-          s/^# CONFIG_INSTALL_APPLET_DONT is not set/CONFIG_INSTALL_APPLET_DONT=y/' .config
+          s/^# CONFIG_INSTALL_APPLET_DONT is not set/CONFIG_INSTALL_APPLET_DONT=y/; \
+          s/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
+        yes '' | make oldconfig >/dev/null 2>&1 || true
         make && make CONFIG_PREFIX="$out" install
         install -Dm755 "$out/bin/busybox" /usr/bin/busybox
         [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh ;;

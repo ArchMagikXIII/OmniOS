@@ -13,7 +13,7 @@ ALL=(wayland-protocols wayland pixman libpciaccess libdrm xkeyboard-config \
      libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput \
      freetype harfbuzz fontconfig libpng cairo pcre2 glib pango \
      libjpeg-turbo libtiff json-c scdoc \
-     fish oh-my-posh zig nodejs opencode wlroots sway hyprland aquamarine \
+     fish oh-my-posh zig nodejs opencode libdisplay-info wlroots sway hyprland aquamarine limine \
      oxwm foot kitty alacritty flameshot plymouth sddm quickshell \
      brave-origin omnios-magikos-config meta-magikos meta-kde meta-gnome meta-xfce \
      kernel-cachyos kernel-cachyos-rc)

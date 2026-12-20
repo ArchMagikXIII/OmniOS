@@ -1,0 +1,3 @@
+# Standard PAM auth stack for OmniOS.
+auth        required      pam_unix.so nullok
+auth        optional      pam_permit.so

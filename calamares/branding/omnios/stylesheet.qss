@@ -1,0 +1,55 @@
+/* OmniOS Calamares styling.
+ * The welcome and chooser pages sit on the dark wallpaper; the partition
+ * and user pages use light panels. Keep text readable on both. */
+QWidget {
+    color: #1b1b1b;
+}
+QLabel, QCheckBox, QRadioButton {
+    color: #1b1b1b;
+}
+QPushButton {
+    color: #1b1b1b;
+    background-color: #e8e8e8;
+    border: 1px solid #8a8a8a;
+    border-radius: 3px;
+    padding: 4px 12px;
+}
+QPushButton:disabled {
+    color: #777777;
+    background-color: #b8b8b8;
+}
+QLineEdit, QComboBox, QSpinBox, QListView, QTreeView, QTextEdit {
+    color: #111111;
+    background-color: #ffffff;
+}
+QComboBox QAbstractItemView {
+    color: #111111;
+    background-color: #ffffff;
+}
+
+/* Pages transparent over the dark wallpaper need light text. */
+#WelcomePage QLabel,
+LocalePage QLabel,
+#Page_Keyboard QLabel,
+#PackageChooserPage QLabel,
+#PackageChooserPage QCheckBox,
+#PackageChooserPage QRadioButton,
+#Page_UserSetup QLabel,
+#Page_UserSetup QCheckBox,
+#Page_UserSetup QRadioButton {
+    color: #f2f2f2;
+    background-color: rgba(15, 18, 22, 210);
+}
+#InstallPage QLabel {
+    color: #1b1b1b;
+}
+
+/* Partition choice page has a light scroll panel with dark text. */
+#ChoicePage QLabel,
+#ChoicePage QCheckBox,
+#ChoicePage QRadioButton {
+    color: #1b1b1b;
+}
+#ChoicePage QScrollArea {
+    background-color: #f7f7f7;
+}

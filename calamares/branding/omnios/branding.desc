@@ -1,27 +1,34 @@
 # OmniOS Calamares branding (componentName must match settings.conf)
+---
 componentName: omnios
-componentPrettyName: OmniOS
-brandingStyle: qi
-welcomeStyleInstallation: true
-welcome:
-  stylesheet: ""
-  welcomeImage: "welcome.jpg"
-  productUrl: "https://github.com/ArchMagikXIII/OmniOS"
-  supportUrl: "https://github.com/ArchMagikXIII/OmniPM/issues"
-  knownIssuesUrl: "https://github.com/ArchMagikXIII/OmniOS/issues"
-  releaseNotesUrl: "https://github.com/ArchMagikXIII/OmniOS/releases"
-productWelcome: "Welcome to OmniOS — an independent Linux built from source, installed with Calamares and managed with omni."
-shortProductDescription: "OmniOS 0.1 — LFS base, Btrfs, Calamares installer, omni package manager."
-shortVersion: "0.1.0"
-version: "0.1.0"
-bootloaderEntryName: "OmniOS"
-productLogo: "logo.png"
-windowIcon: "logo.png"
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
 windowSize: 1000px,600px
-windowExpands: true
-slideshow: ""
+windowPlacement: center
+sidebar: widget
+navigation: widget
 strings:
-  productName: "OmniOS"
-  shortProductDescription: "OmniOS"
-  version: "0.1.0"
-  bootloaderEntryName: "OmniOS"
+    productName: OmniOS
+    shortProductName: OmniOS
+    version: 0.1.0
+    shortVersion: 0.1.0
+    versionedName: OmniOS 0.1.0
+    shortVersionedName: OmniOS 0.1.0
+    bootloaderEntryName: OmniOS
+    productUrl: https://github.com/ArchMagikXIII/OmniOS
+    supportUrl: https://github.com/ArchMagikXIII/OmniPM/issues
+    knownIssuesUrl: https://github.com/ArchMagikXIII/OmniOS/issues
+    releaseNotesUrl: https://github.com/ArchMagikXIII/OmniOS/releases
+images:
+    productIcon: "logo.png"
+    productLogo: "logo.png"
+    productWallpaper: "welcome.jpg"
+    productWelcome: "welcome.jpg"
+style:
+    SidebarBackground: "#292F34"
+    SidebarText: "#FFFFFF"
+    SidebarTextCurrent: "#292F34"
+    SidebarBackgroundCurrent: "#D35400"
+slideshow: "show.qml"
+slideshowAPI: 2

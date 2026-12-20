@@ -4,7 +4,8 @@ Sequence (`calamares/settings.conf`): welcome → locale → keyboard →
 partition → packagechooser@terminal → packagechooser@desktop →
 packagechooser@wm → users → summary; then partition, mount, unpackfs,
 machineid, fstab, locale, keyboard, localecfg, hwclock, users,
-**omnios** (custom job), bootloader, umount.
+**omnios** (custom job), umount. Calamares' own bootloader module is
+not used: the omnios job installs Limine on the ESP itself.
 
 ## Partitioning
 
@@ -30,12 +31,11 @@ scans keys defensively and falls back to the packagechooser defaults
 (foot/magikos/sway). **Verify on the first VM install** with
 `calamares -d` and check the `omnios:` debug lines — that is the one
 integration point that cannot be fully validated without booting the
-ISO. Likewise `efiBootLoader: systemd-boot` in
-`modules/bootloader/bootloader.conf` assumes a Calamares build with
-systemd-boot support; the omnios job writes a loader entry as a
-fallback, but double-check the entry's `root=` line (it uses
-`root=LABEL=omnios` placeholder until bootloader module UUID handling
-is confirmed in VM).
+ISO. Bootloader: the live ISO boots with Limine (BIOS and UEFI) and the
+omnios job installs Limine into the target ESP (`EFI/BOOT/BOOTX64.EFI`,
+`boot/limine/limine.conf`, kernel and initramfs on the ESP). The
+`root=` cmdline is taken from the generated `/etc/fstab`; verify it in
+the first VM install with `calamares -d`.
 
 ## Swap on Btrfs
 

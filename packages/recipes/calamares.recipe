@@ -3,7 +3,7 @@ PKGVER=3.3.14
 PKGDESC="Calamares installer (live ISO only; not installed by default)"
 SOURCE_URL="https://github.com/calamares/calamares/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="calamares-$PKGVER.tar.gz"
-DEPENDS="qt6-base qt6-declarative kcoreaddons kconfig kwidgetsaddons kpmcore yaml-cpp boost pyyaml parted"
+DEPENDS="qt6-base qt6-declarative kcoreaddons kconfig kwidgetsaddons kpmcore yaml-cpp pyyaml parted"
 build() {
   # Calamares is a live-environment tool. Install it staged so
   # iso/build-iso.sh can overlay $DESTDIR/usr onto the live rootfs when

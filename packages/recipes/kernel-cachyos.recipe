@@ -13,12 +13,16 @@ build() {
   rm -f "$DESTDIR/.PKGINFO" "$DESTDIR/.MTREE" "$DESTDIR/.BUILDINFO" "$DESTDIR/.INSTALL"
   rm -rf "$DESTDIR/usr/lib/initcpio" "$DESTDIR/etc/mkinitcpio.d" "$DESTDIR/usr/lib/modules"/*.bak 2>/dev/null || true
   # CachyOS ships the image only at usr/lib/modules/<ver>/vmlinuz; put a
-  # copy in /boot where systemd-boot + our dracut invocation expect it.
+  # copy in /boot where Limine setup + our dracut invocation expect it.
   mkdir -p "$DESTDIR/boot"
   for img in "$DESTDIR"/usr/lib/modules/*/vmlinuz; do
     [[ -f $img ]] && install -m644 "$img" "$DESTDIR/boot/vmlinuz-linux-cachyos"
   done
-  # Depmod metadata ships in the package; regenerate-safe either way.
+  # Generate modules.dep/modules.alias for dracut in the target chroot.
+  for d in "$DESTDIR"/usr/lib/modules/*/; do
+    [[ -d $d ]] || continue
+    depmod -b "$DESTDIR" "$(basename "$d")" || true
+  done
   mkdir -p "$DESTDIR/usr/share/doc/kernel-cachyos"
   printf 'Upstream: CachyOS linux-cachyos %s (mirror.cachyos.org)\nRepacked for OmniOS install-time kernel choice; base system remains the LFS build.\n' "$PKGVER" > "$DESTDIR/usr/share/doc/kernel-cachyos/README.omnios"
 }

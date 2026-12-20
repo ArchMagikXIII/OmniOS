@@ -1,0 +1,13 @@
+PKGNAME=limine
+PKGVER=12.12.0
+PKGDESC="Limine bootloader (BIOS + UEFI payloads and host tool)"
+SOURCE_URL="https://github.com/limine-bootloader/limine/releases/download/v$PKGVER/limine-binary.tar.xz"
+SOURCE_FILE="limine-binary-$PKGVER.tar.xz"
+SHA256="112c67884dcd7c9d3c2305fa039776915ac1bd7d3eb971cb3e744ebb9218ad30"
+build() {
+  mkdir -p "$DESTDIR/usr/bin" "$DESTDIR/usr/share/limine"
+  cc -O2 -o "$DESTDIR/usr/bin/limine" limine.c
+  install -m644 BOOTX64.EFI BOOTIA32.EFI limine-bios.sys limine-bios-cd.bin \
+    limine-bios-pxe.bin limine-uefi-cd.bin limine.c LICENSE \
+    "$DESTDIR/usr/share/limine/"
+}
