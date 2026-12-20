@@ -4,4 +4,4 @@ PKGDESC="Wayland compositor/display protocol library (libwayland)"
 SOURCE_URL="https://gitlab.freedesktop.org/wayland/wayland/-/archive/$PKGVER/wayland-$PKGVER.tar.gz"
 SOURCE_FILE="wayland-$PKGVER.tar.gz"
 DEPENDS="wayland-protocols libffi expat"
-build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
