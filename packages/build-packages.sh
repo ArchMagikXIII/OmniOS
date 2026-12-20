@@ -26,6 +26,14 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
   echo "==> building inside chroot $OMNIOS_BUILD_CHROOT (dogfood installs)"
   mkdir -p "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages"
   cp -a "$HERE"/. "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/"
+  # Chroot DNS: the stub resolver (127.0.0.53) is unreachable inside; plant
+  # the resolved upstream list, and pre-seed the source cache from the host
+  # so repeat builds need no network at all.
+  if [[ -f /run/systemd/resolve/resolv.conf ]]; then
+    cp /run/systemd/resolve/resolv.conf "$OMNIOS_BUILD_CHROOT/etc/resolv.conf" 2>/dev/null || true
+  fi
+  mkdir -p "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/sources"
+  cp -a "$SOURCES"/. "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/sources/" 2>/dev/null || true
   grep -qx '/tmp/omnios-packages/repo' "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf" 2>/dev/null || \
     echo '/tmp/omnios-packages/repo' >> "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf"
   for n in "${names[@]}"; do
