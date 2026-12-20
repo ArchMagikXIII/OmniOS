@@ -6,7 +6,7 @@ SOURCE_FILE="nss-$PKGVER.tar.gz"
 DEPENDS="zlib sqlite nspr"
 build() {
   # System NSPR (nspr package) + system sqlite from the base.
-  make -C nss BUILD_OPT=1 NSS_USE_SYSTEM_SQLITE=1 NSS_USE_SYSTEM_NSPR=1 \
+  make -C nss BUILD_OPT=1 USE_64=1 NSS_USE_SYSTEM_SQLITE=1 NSS_USE_SYSTEM_NSPR=1 \
     -j"$(nproc)"
   local dist
   dist=$(ls -d ../dist/Linux*/build* ../dist/*/build* 2>/dev/null | head -1)
