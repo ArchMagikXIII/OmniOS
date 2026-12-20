@@ -324,11 +324,12 @@ PY
           install -Dm755 cgdisk /usr/sbin/cgdisk && \
           install -Dm755 fixparts /usr/sbin/fixparts ;;
       kmod)
-        # Tarball ships libtool macros from a -dirty snapshot (2.5.4.1)
-        # that mismatch the installed libtool 2.5.4 (libtool Error 63).
-        # autoreconf can't regenerate (aclocal gtk-doc quirk); align the
-        # LT_INIT version string in aclocal.m4 with the installed libtool.
-        sed -i 's/2\.5\.4\.1-baa1-dirty/2.5.4/g' aclocal.m4
+        # Tarball ships libtool macros from a -dirty snapshot (2.5.4.1) and
+        # an ltversion of 2.6.2, both mismatching the installed libtool 2.5.4
+        # (libtool Error 63 at make time). Align every embedded version
+        # string in configure + m4 macros to the installed 2.5.4.
+        grep -rl '2\.5\.4\.1' --exclude-dir=autom4te.cache . | xargs sed -i 's/2\.5\.4\.1-baa1-dirty/2.5.4/g; s/2\.5\.4\.1/2.5.4/g'
+        sed -i 's/\[2\.6\.2\]/[2.5.4]/' m4/ltversion.m4
         ./configure --prefix=/usr --sysconfdir=/etc --disable-static \
           --disable-manpages --disable-maintainer-mode \
           --with-openssl --with-zstd \
