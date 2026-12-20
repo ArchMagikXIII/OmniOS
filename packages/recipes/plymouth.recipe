@@ -9,7 +9,7 @@ build() {
   rm -rf ../plymouth-$PKGVER
   cp -a . ../plymouth-$PKGVER
   cd ../plymouth-$PKGVER
-  meson setup build --prefix=/usr --buildtype=plain -Dgtk=disabled
+  meson setup build --prefix=/usr --buildtype=plain -Dgtk=disabled -Ddocumentation=false
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
   # OmniOS theme + daemon config (borrowed MagikOS setup, rebranded)
