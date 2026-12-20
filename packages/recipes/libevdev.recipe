@@ -2,4 +2,4 @@ PKGNAME=libevdev
 PKGVER=1.13.2
 PKGDESC="Wrapper library for evdev devices"
 SOURCE_URL="https://www.freedesktop.org/software/libevdev/libevdev-$PKGVER.tar.xz"
-build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Ddocumentation=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
