@@ -1,0 +1,11 @@
+PKGNAME=packaging
+PKGVER=24.2
+PKGDESC="Core utilities for Python packaging (meson/mesa build dependency)"
+SOURCE_URL="https://files.pythonhosted.org/packages/d0/63/68dbb6eb2de9cb10ee4c9c14a0148804425e13c4fb20d61cce69f53106da/packaging-$PKGVER.tar.gz"
+SOURCE_FILE="packaging-$PKGVER.tar.gz"
+build() {
+  # Pure-python package; base python has no setuptools (see mako recipe).
+  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  mkdir -p "$site"
+  cp -a packaging "$site/"
+}
