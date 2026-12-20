@@ -73,6 +73,7 @@ gptfdisk		1.0.10	https://sourceforge.net/projects/gptfdisk/files/gptfdisk/1.0.10
 systemd			257.2	https://github.com/systemd/systemd/archive/refs/tags/v257.2.tar.gz
 dbus			1.16.2	https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz
 duktape			2.7.0	https://duktape.org/duktape-2.7.0.tar.xz
+gettext			0.22.5	https://ftp.gnu.org/gnu/gettext/gettext-0.22.5.tar.xz
 polkit			124	https://gitlab.freedesktop.org/polkit/polkit/-/archive/124/polkit-124.tar.gz
 sudo			1.9.16p2	https://www.sudo.ws/dist/sudo-1.9.16p2.tar.gz
 # Stage 4: network + tools.

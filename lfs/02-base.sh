@@ -465,6 +465,10 @@ while read -r name ver urlt extra; do
     echo "==> base: $name $ver (cached)"; total=$((total+1)); continue
   fi
   total=$((total+1))
+  # Perl's Configure probes locales by running them; without a generated
+  # locale archive it mis-detects LC_ALL categories and generates a
+  # broken locale.c (PERL_LC_ALL_CATEGORY_POSITIONS_INIT undeclared).
+  [[ $name == perl ]] && localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true
   if build_one "$name" "$ver"; then
     echo "$name" >> "$DONE"
     [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
