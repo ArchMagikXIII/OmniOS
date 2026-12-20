@@ -30,6 +30,7 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
   # the resolved upstream list, and pre-seed the source cache from the host
   # so repeat builds need no network at all.
   if [[ -f /run/systemd/resolve/resolv.conf ]]; then
+    rm -f "$OMNIOS_BUILD_CHROOT/etc/resolv.conf"
     cp /run/systemd/resolve/resolv.conf "$OMNIOS_BUILD_CHROOT/etc/resolv.conf" 2>/dev/null || true
   fi
   mkdir -p "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/sources"
