@@ -1,0 +1,10 @@
+PKGNAME=boost
+PKGVER=1.87.0
+VER_US=${PKGVER//./_}
+PKGDESC="Boost C++ libraries (subset needed by Calamares)"
+SOURCE_URL="https://archives.boost.io/release/$PKGVER/source/boost_$VER_US.tar.gz"
+SOURCE_FILE="boost_$VER_US.tar.gz"
+build() {
+  ./bootstrap.sh --prefix=/usr --with-libraries=program_options,system,thread,filesystem,date_time,chrono,atomic,context
+  ./b2 install -j"$(nproc)" --prefix="$DESTDIR/usr" --without-python variant=release link=shared threading=multi
+}

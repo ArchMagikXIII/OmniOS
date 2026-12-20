@@ -1,0 +1,5 @@
+PKGNAME=extra-cmake-modules
+PKGVER=6.10.0
+PKGDESC="Extra CMake modules for KDE frameworks (Calamares build tool)"
+SOURCE_URL="https://download.kde.org/stable/frameworks/6.10/extra-cmake-modules-$PKGVER.tar.xz"
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

@@ -1,0 +1,5 @@
+PKGNAME=parted
+PKGVER=3.6
+PKGDESC="Partition manipulation tools (kpmcore/calamares dependency)"
+SOURCE_URL="https://ftp.gnu.org/gnu/parted/parted-$PKGVER.tar.xz"
+build() { ./configure --prefix=/usr --disable-device-mapper --disable-static && make && make install DESTDIR="$DESTDIR"; }
