@@ -53,7 +53,24 @@ unpack_source() { # unpack_source <file> -> $SRCDIR
   SRCDIR="$WORK/src/$PKGNAME"
   rm -rf "$SRCDIR"; mkdir -p "$SRCDIR"
   case $1 in
-    *.tar.*|*.tgz|*.txz) tar -xf "$SOURCES/$1" -C "$SRCDIR" --strip-components=1 ;;
+    *.tar.*|*.tgz|*.txz)
+      # Strip the single top directory only when the archive has exactly
+      # one top-level component and it is a directory (some binary
+      # tarballs like opencode's ship files at the root; stripping those
+      # would delete them).
+      local tops ntop
+      tops=$(tar -tf "$SOURCES/$1" 2>/dev/null | sed -e 's|^\./||' -e 's|/.*||' | sort -u)
+      ntop=$(printf '%s\n' "$tops" | grep -c .)
+      if [[ $ntop -eq 1 ]] && printf '%s\n' "$tops" | grep -qx "$(printf '%s' "$tops")"; then
+        local top=$tops
+        if tar -tf "$SOURCES/$1" 2>/dev/null | grep -qx "$top"; then
+          tar -xf "$SOURCES/$1" -C "$SRCDIR"
+        else
+          tar -xf "$SOURCES/$1" -C "$SRCDIR" --strip-components=1
+        fi
+      else
+        tar -xf "$SOURCES/$1" -C "$SRCDIR"
+      fi ;;
     *.zip) unzip -q "$SOURCES/$1" -d "$SRCDIR" ;;
     *) install -m755 "$SOURCES/$1" "$SRCDIR/$(basename "$1")" ;;  # raw binary release asset
   esac
