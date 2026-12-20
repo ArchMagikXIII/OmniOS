@@ -80,6 +80,11 @@ if [[ ${1:-} != --in-chroot ]]; then
   ROOTFS="$ROOTFS" SRC_DIR="$SRC_DIR" "$HERE/bootstrap-tools.sh" || \
     { echo "bootstrap-tools failed; fix and re-run 02-base.sh" >&2; exit 1; }
   cp -a "$HERE/../rootfs-overlay/." "$ROOTFS/" 2>/dev/null || true
+  # CA bundle seed (proper ca-certificates package is a later phase; the
+  # host bundle makes in-chroot https fetches work during the build).
+  mkdir -p "$ROOTFS/etc/ssl/certs"
+  cp /etc/ssl/certs/ca-certificates.crt "$ROOTFS/etc/ssl/certs/ca-certificates.crt" 2>/dev/null || true
+  ln -sfn certs/ca-certificates.crt "$ROOTFS/etc/ssl/cert.pem"
   # OmniPM is OmniOS's package manager: seed it into the base (stdlib-only
   # python package + thin wrapper) so Calamares and later .omni installs
   # run with the target's own `omni`.
@@ -498,6 +503,9 @@ done < /root/base-packages.list
 [[ -x /usr/bin/gcc ]] && ln -sfn gcc /usr/bin/cc
 # Many build scripts call plain `python` (CPython installs only python3).
 [[ -x /usr/bin/python3 ]] && ln -sfn python3 /usr/bin/python
+# OpenSSL default cert file location (git/curl/python verify against it).
+mkdir -p /etc/ssl/certs
+[[ -f /etc/ssl/certs/ca-certificates.crt ]] && ln -sfn certs/ca-certificates.crt /etc/ssl/cert.pem
 # /usr/bin/sh must survive without /tools once /tools is removed/deprecated.
 [[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
