@@ -1,5 +1,5 @@
 PKGNAME=sway
-PKGVER=1.10.1
+PKGVER=1.11.0
 PKGDESC="i3-compatible Wayland compositor (OmniOS default WM)"
 SOURCE_URL="https://github.com/swaywm/sway/releases/download/$PKGVER/sway-$PKGVER.tar.gz"
 DEPENDS="wlroots wayland-protocols pango cairo json-c scdoc gdk-pixbuf"
