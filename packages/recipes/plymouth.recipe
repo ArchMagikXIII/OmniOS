@@ -4,7 +4,12 @@ PKGDESC="Boot splash (MagikOS theme shipped by omnios-magikos-config)"
 SOURCE_URL="https://www.freedesktop.org/software/plymouth/releases/plymouth-$PKGVER.tar.xz"
 DEPENDS="cairo pango libdrm"
 build() {
-  meson setup build --prefix=/usr --buildtype=plain
+  # Plymouth's generate-version.sh derives the version from the source
+  # directory name (plymouth-<ver>); our unpack dir is just "plymouth".
+  rm -rf ../plymouth-$PKGVER
+  cp -a . ../plymouth-$PKGVER
+  cd ../plymouth-$PKGVER
+  meson setup build --prefix=/usr --buildtype=plain -Dgtk=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
   # OmniOS theme + daemon config (borrowed MagikOS setup, rebranded)
