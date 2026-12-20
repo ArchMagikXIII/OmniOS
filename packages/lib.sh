@@ -116,6 +116,16 @@ run_build() { # run_build <recipe-file>
   elif [[ ${NO_FETCH:-0} == 1 ]]; then
     SRCDIR="$DESTDIR"; echo "==> $PKGNAME: no-fetch recipe"
     ( cd "$DESTDIR" && build )
+  elif [[ $SOURCE_URL == git+* ]]; then
+    # git+<repo>@<tag-or-branch>: shallow clone straight into SRCDIR
+    # (some hosts serve HTML stubs instead of archive tarballs).
+    local repo=${SOURCE_URL#git+} ref=${SOURCE_URL##*@}
+    repo=${repo%@*}
+    SRCDIR="$WORK/src/$PKGNAME"; rm -rf "$SRCDIR"
+    echo "==> clone $repo @ $ref"
+    git clone --depth 1 --branch "$ref" "$repo" "$SRCDIR" \
+      || git clone --depth 1 "$repo" "$SRCDIR"
+    ( cd "$SRCDIR" && build )
   else
     fetch_source "$SOURCE_URL" "${SOURCE_FILE:-$(basename "$SOURCE_URL")}" "${SHA256:-}"
     unpack_source "${SOURCE_FILE:-$(basename "$SOURCE_URL")}"
