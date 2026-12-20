@@ -74,6 +74,9 @@ pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.om
   local out="$REPO/$PKGNAME-$PKGVER.omni"
   ( cd "$DESTDIR" && tar --sort=name --owner=0 --group=0 --numeric-owner \
       -I 'zstd -19 -T0 -q' -cf "$out" . )
+  # Keep exactly one build per package in the repo: stale versions would
+  # shadow the freshly packed one during omni version resolution.
+  find "$REPO" -maxdepth 1 -name "$PKGNAME-*.omni" ! -name "$(basename "$out")" -delete
   echo "==> packed $out"
 }
 
