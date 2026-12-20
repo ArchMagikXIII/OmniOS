@@ -1,6 +1,6 @@
 PKGNAME=libpciaccess
 PKGVER=0.18.1
 PKGDESC="Generic PCI access library"
-SOURCE_URL="https://gitlab.freedesktop.org/xorg/lib/libpciaccess/-/archive/$PKGVER/libpciaccess-$PKGVER.tar.gz"
-SOURCE_FILE="libpciaccess-$PKGVER.tar.gz"
+SOURCE_URL="https://gitlab.freedesktop.org/xorg/lib/libpciaccess/-/archive/libpciaccess-$PKGVER/libpciaccess-libpciaccess-$PKGVER.tar.gz"
+SOURCE_FILE="libpciaccess-libpciaccess-$PKGVER.tar.gz"
 build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }
