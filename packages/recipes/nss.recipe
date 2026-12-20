@@ -9,13 +9,12 @@ build() {
   cd nss
   ./build.sh --system-nspr --system-sqlite --opt
   local lib dist
-  lib=$(find out -name 'libnss3.so' | head -1)
-  [[ -n $lib ]] || { echo "nss: libnss3.so not produced" >&2; find out -name 'libnss*' | head >&2; return 1; }
-  dist=$(dirname "$(dirname "$lib")")
+  lib=$(find ../dist -name 'libnss3.so' | head -1)
+  [[ -n $lib ]] || { echo "nss: libnss3.so not produced" >&2; find ../dist -name 'libnss*' | head >&2; return 1; }
+  dist=$(dirname "$(dirname "$lib")")   # ../dist/Release
   mkdir -p "$DESTDIR/usr/lib64" "$DESTDIR/usr/include/nss3" "$DESTDIR/usr/bin"
   cp -a "$dist/lib"/* "$DESTDIR/usr/lib64/"
-  cp -a "$dist/public/nss"/* "$DESTDIR/usr/include/nss3/" 2>/dev/null || true
-  cp -a "$dist/include"/nss/* "$DESTDIR/usr/include/nss3/" 2>/dev/null || true
+  cp -a ../dist/public/nss/* "$DESTDIR/usr/include/nss3/" 2>/dev/null || true
   [[ -d $dist/bin ]] && cp -a "$dist/bin"/* "$DESTDIR/usr/bin/" 2>/dev/null || true
   true
 }
