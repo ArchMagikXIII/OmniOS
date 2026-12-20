@@ -1,5 +1,5 @@
 PKGNAME=kpmcore
-PKGVER=4.2.0
+PKGVER=26.12.0
 PKGDESC="Partition management library for KDE applications (Calamares)"
 SOURCE_URL="https://invent.kde.org/system/kpmcore/-/archive/v$PKGVER/kpmcore-v$PKGVER.tar.gz"
 SOURCE_FILE="kpmcore-v$PKGVER.tar.gz"
