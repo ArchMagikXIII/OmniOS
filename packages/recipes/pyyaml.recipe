@@ -1,0 +1,11 @@
+PKGNAME=pyyaml
+PKGVER=6.0.2
+PKGDESC="YAML parser for Python (mesa build dependency; pure-python loader)"
+SOURCE_URL="https://files.pythonhosted.org/packages/54/ed/79a089b6be93607fa5cdaedf301d7dfb23af5f25c398d5ead2525b063e17/pyyaml-$PKGVER.tar.gz"
+SOURCE_FILE="pyyaml-$PKGVER.tar.gz"
+build() {
+  # Pure-python yaml package only (no C extension; mesa uses safe_load).
+  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  mkdir -p "$site"
+  cp -a lib/yaml "$site/" 2>/dev/null || cp -a yaml "$site/"
+}
