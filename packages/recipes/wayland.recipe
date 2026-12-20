@@ -3,5 +3,7 @@ PKGVER=1.23.1
 PKGDESC="Wayland compositor/display protocol library (libwayland)"
 SOURCE_URL="https://gitlab.freedesktop.org/wayland/wayland/-/archive/$PKGVER/wayland-$PKGVER.tar.gz"
 SOURCE_FILE="wayland-$PKGVER.tar.gz"
-DEPENDS="wayland-protocols libffi expat"
+# wayland-protocols is a build-time-only dep (tests/docs, disabled here);
+# it is built after wayland so wayland-scanner exists for it.
+DEPENDS="libffi expat"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
