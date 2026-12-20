@@ -6,6 +6,10 @@ SOURCE_FILE="quickshell-v$PKGVER.tar.gz"
 DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam cli11"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCRASH_REPORTER=OFF -DX11=OFF -DUSE_JEMALLOC=OFF -DSERVICE_PIPEWIRE=OFF -DBLUETOOTH=OFF
+  # qt_add_dbus_interface-generated sources race dbusmenu's autogen deps
+  # under parallel make ("No rule to make dbus_objectmanager.cpp");
+  # build the dbus lib first so the generated files exist.
+  cmake --build build --target quickshell-dbus
   cmake --build build
   DESTDIR="$DESTDIR" cmake --install build
 }
