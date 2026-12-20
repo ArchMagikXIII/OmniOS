@@ -4,4 +4,4 @@ PKGDESC="X11 Display Manager Control Protocol library"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXdmcp-$PKGVER.tar.xz"
 SOURCE_FILE="libXdmcp-$PKGVER.tar.xz"
 DEPENDS="xproto"
-build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

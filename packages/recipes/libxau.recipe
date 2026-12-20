@@ -3,4 +3,4 @@ PKGVER=1.0.11
 PKGDESC="X11 authorization library (sddm dependency)"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXau-$PKGVER.tar.xz"
 SOURCE_FILE="libXau-$PKGVER.tar.xz"
-build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }
