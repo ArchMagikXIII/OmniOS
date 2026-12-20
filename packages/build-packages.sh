@@ -37,8 +37,21 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
   cp -a "$SOURCES"/. "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/sources/" 2>/dev/null || true
   grep -qx '/tmp/omnios-packages/repo' "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf" 2>/dev/null || \
     echo '/tmp/omnios-packages/repo' >> "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf"
+  # Pseudo-fs mounts for the build chroots (meson/python need a real
+  # /dev/null; without it subprocess checks fail with ENOENT).
+  mount -t proc proc "$OMNIOS_BUILD_CHROOT/proc" 2>/dev/null || true
+  mount -t sysfs sysfs "$OMNIOS_BUILD_CHROOT/sys" 2>/dev/null || true
+  if mount -t tmpfs tmpfs "$OMNIOS_BUILD_CHROOT/dev" 2>/dev/null; then
+    mkdir -p "$OMNIOS_BUILD_CHROOT/dev/pts" "$OMNIOS_BUILD_CHROOT/dev/shm"
+    mount -t devpts devpts "$OMNIOS_BUILD_CHROOT/dev/pts" 2>/dev/null || true
+    for d in null zero full random urandom tty; do
+      touch "$OMNIOS_BUILD_CHROOT/dev/$d"
+      mount --bind "/dev/$d" "$OMNIOS_BUILD_CHROOT/dev/$d" 2>/dev/null || true
+    done
+  fi
   for n in "${names[@]}"; do
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
+      CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
       MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
       bash /tmp/omnios-packages/build-packages.sh "$n" || { echo "BUILD FAILED (chroot): $n" >&2; exit 1; }
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes "$n" \
