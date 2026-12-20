@@ -494,6 +494,8 @@ while read -r name ver urlt extra; do
     echo "WARNING: $name failed, continuing" >&2; failures=$((failures+1))
   fi
 done < /root/base-packages.list
+# /usr/bin/cc -> gcc (LFS system config; many Makefiles default to cc).
+[[ -x /usr/bin/gcc ]] && ln -sfn gcc /usr/bin/cc
 # /usr/bin/sh must survive without /tools once /tools is removed/deprecated.
 [[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
