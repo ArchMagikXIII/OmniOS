@@ -2,4 +2,4 @@ PKGNAME=xcb-proto
 PKGVER=1.17.0
 PKGDESC="X11/DBE/DRI2/Present/RandR protocol XML definitions"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/proto/xcb-proto-$PKGVER.tar.xz"
-build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }
