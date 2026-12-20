@@ -1,7 +1,8 @@
 PKGNAME=sddm
 PKGVER=0.21.0
 PKGDESC="Display manager (with Plymouth wait drop-in; MagikOS setup)"
-SOURCE_URL="https://github.com/sddm/sddm/releases/download/v$PKGVER/sddm-$PKGVER.tar.gz"
+SOURCE_URL="https://github.com/sddm/sddm/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="sddm-$PKGVER.tar.gz"
 DEPENDS="qt6-base qt6-declarative qt6-wayland polkit pam systemd"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
