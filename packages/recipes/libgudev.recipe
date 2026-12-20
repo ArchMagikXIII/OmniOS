@@ -3,4 +3,4 @@ PKGVER=238
 PKGDESC="GObject bindings for libudev (libwacom dependency)"
 SOURCE_URL="https://download.gnome.org/sources/libgudev/$PKGVER/libgudev-$PKGVER.tar.xz"
 DEPENDS="glib systemd"
-build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Dgtk_doc=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Dgtk_doc=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
