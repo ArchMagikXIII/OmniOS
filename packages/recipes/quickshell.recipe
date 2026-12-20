@@ -5,7 +5,7 @@ SOURCE_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v$PKGVER.tar.
 SOURCE_FILE="quickshell-v$PKGVER.tar.gz"
 DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam cli11"
 build() {
-  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCRASH_REPORTER=OFF
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCRASH_REPORTER=OFF -DX11=OFF -DUSE_JEMALLOC=OFF
   cmake --build build
   DESTDIR="$DESTDIR" cmake --install build
 }
