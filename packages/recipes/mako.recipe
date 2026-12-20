@@ -4,6 +4,8 @@ PKGDESC="Python templating library (mesa build dependency)"
 SOURCE_URL="https://files.pythonhosted.org/packages/5f/d9/8518279534ed7dace1795d5a47e49d5299dd0994eed1053996402a8902f9/mako-$PKGVER.tar.gz"
 SOURCE_FILE="mako-$PKGVER.tar.gz"
 build() {
-  python3 setup.py build >/dev/null
-  DESTDIR="$DESTDIR" python3 setup.py install --prefix=/usr >/dev/null
+  # Base python ships no setuptools; mako is pure-python, install directly.
+  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  mkdir -p "$site"
+  cp -a mako "$site/"
 }
