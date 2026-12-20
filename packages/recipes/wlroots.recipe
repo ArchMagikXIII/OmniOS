@@ -1,5 +1,5 @@
 PKGNAME=wlroots
-PKGVER=0.19.1
+PKGVER=0.18.2
 PKGDESC="Wayland compositor library (sway/hyprland dependency)"
 SOURCE_URL="https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$PKGVER/wlroots-$PKGVER.tar.gz"
 SOURCE_FILE="wlroots-$PKGVER.tar.gz"
