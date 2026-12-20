@@ -8,6 +8,9 @@ WORK=${WORK:-"$OMNIOS_ROOT/work/packages"}
 REPO=${REPO:-"$OMNIOS_ROOT/work/repo"}
 SOURCES=${SOURCES:-"$WORK/sources"}
 export MAKEFLAGS=${MAKEFLAGS:--j"$(nproc)"}
+# OmniOS uses lib64 libdir; pkgconf's compiled-in default search path
+# does not include /usr/lib64/pkgconfig, so meson/cmake dep lookups fail.
+export PKG_CONFIG_PATH=${PKG_CONFIG_PATH:-/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig}
 
 fetch_source() { # fetch_source <url> <file> [sha256]
   local url=$1 file=$2 sum=${3:-}
