@@ -1,7 +1,7 @@
 #!/bin/sh
 # Temporary diagnostic dump to serial console.
 OUT=/dev/ttyS0
-sleep 10
+sleep 45
 {
   echo "=== OMNIO-DEBUG ==="
   echo "--- top ---"; top -b -n 1 | head -20
