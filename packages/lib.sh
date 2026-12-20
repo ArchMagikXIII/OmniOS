@@ -71,7 +71,7 @@ unpack_source() { # unpack_source <file> -> $SRCDIR
       else
         tar -xf "$SOURCES/$1" -C "$SRCDIR"
       fi ;;
-    *.zip) unzip -q "$SOURCES/$1" -d "$SRCDIR" ;;
+    *.zip) python3 -c "import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$SOURCES/$1" "$SRCDIR" ;;
     *) install -m755 "$SOURCES/$1" "$SRCDIR/$(basename "$1")" ;;  # raw binary release asset
   esac
 }

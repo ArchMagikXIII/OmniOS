@@ -11,6 +11,7 @@ build() {
   mkdir -p "$DESTDIR/opt/brave-origin" "$DESTDIR/usr/bin" \
            "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor"
   cp -a "$SRCDIR"/. "$DESTDIR/opt/brave-origin/"
+  chmod 755 "$DESTDIR/opt/brave-origin/brave" 2>/dev/null || true
   chmod 4755 "$DESTDIR/opt/brave-origin/chrome-sandbox"
   printf '#!/bin/sh\nexec /opt/brave-origin/brave "$@"\n' > "$DESTDIR/usr/bin/brave-origin"
   chmod 755 "$DESTDIR/usr/bin/brave-origin"
