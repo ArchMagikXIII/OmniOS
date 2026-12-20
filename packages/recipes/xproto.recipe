@@ -1,0 +1,6 @@
+PKGNAME=xproto
+PKGVER=2024.1
+PKGDESC="X11 protocol headers (xorgproto)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/proto/xorgproto-$PKGVER.tar.xz"
+SOURCE_FILE="xorgproto-$PKGVER.tar.xz"
+build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
