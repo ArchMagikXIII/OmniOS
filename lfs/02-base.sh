@@ -496,6 +496,8 @@ while read -r name ver urlt extra; do
 done < /root/base-packages.list
 # /usr/bin/cc -> gcc (LFS system config; many Makefiles default to cc).
 [[ -x /usr/bin/gcc ]] && ln -sfn gcc /usr/bin/cc
+# Many build scripts call plain `python` (CPython installs only python3).
+[[ -x /usr/bin/python3 ]] && ln -sfn python3 /usr/bin/python
 # /usr/bin/sh must survive without /tools once /tools is removed/deprecated.
 [[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
