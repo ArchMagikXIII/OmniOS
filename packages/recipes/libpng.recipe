@@ -1,0 +1,6 @@
+PKGNAME=libpng
+PKGVER=1.6.44
+PKGDESC="PNG image codec library"
+SOURCE_URL="https://download.sourceforge.net/libpng/libpng-$PKGVER.tar.xz"
+DEPENDS="zlib"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

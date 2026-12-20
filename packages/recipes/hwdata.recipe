@@ -1,0 +1,5 @@
+PKGNAME=hwdata
+PKGVER=0.399
+PKGDESC="Hardware identification and configuration data"
+SOURCE_URL="https://github.com/vcrhonek/hwdata/releases/download/v$PKGVER/hwdata-$PKGVER.tar.gz"
+build() { make install DESTDIR="$DESTDIR" PREFIX=/usr; }

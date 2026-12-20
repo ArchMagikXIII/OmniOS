@@ -1,24 +1,33 @@
 PKGNAME=brave-origin
-PKGVER=1.0.0
+PKGVER=1.101.67
 PKGDESC="Brave Origin browser (OmniOS default browser, Super+Shift+Return)"
-# Brave Origin ships upstream as a .deb (the MagikOS brave-origin-bin AUR
-# package repacks exactly that). OmniOS is not Debian-based: this recipe
-# unpacks the upstream .deb payload into an .omni package. Pin the exact
-# upstream .deb URL + SHA256 here once chosen for a release build.
-SOURCE_URL="${BRAVE_ORIGIN_URL:?set BRAVE_ORIGIN_URL to the upstream brave-origin .deb}"
-SOURCE_FILE="brave-origin.deb"
+# Upstream payload (same source the brave-origin-bin AUR package uses):
+# a zip release from brave/brave-browser on GitHub, containing the
+# chrome-sandboxed binary tree that installs to /opt/brave-origin.
+SOURCE_URL="https://github.com/brave/brave-browser/releases/download/v$PKGVER/brave-origin-$PKGVER-linux-amd64.zip"
+SOURCE_FILE="brave-origin-$PKGVER-linux-amd64.zip"
+DEPENDS="mesa libdrm nss alsa-lib"
 build() {
-  # $SRCDIR holds the raw .deb (lib.sh copies non-archive assets as-is)
-  mkdir -p "$WORK/deb-extract"
-  ( cd "$WORK/deb-extract" && ar x "$SRCDIR/brave-origin.deb" && \
-    tar -xf data.tar.* -C "$DESTDIR" )
-  # Repacked payloads must not fight libc paths owned by the base system;
-  # keep /opt payload + /usr/bin/brave-origin wrapper + desktop file.
-  mkdir -p "$DESTDIR/usr/share/applications"
-  sed 's|^Exec=brave-origin|Exec=/usr/bin/brave-origin|' \
-    "$DESTDIR/opt/brave-origin/brave-origin.desktop" \
-    > "$DESTDIR/usr/share/applications/brave-origin.desktop" 2>/dev/null || \
-  cp "$DESTDIR/opt/brave-origin/brave-origin.desktop" "$DESTDIR/usr/share/applications/" 2>/dev/null || true
-  printf '#!/bin/sh\nexec /opt/brave-origin/brave-origin "$@"\n' > "$DESTDIR/usr/bin/brave-origin"
+  mkdir -p "$DESTDIR/opt/brave-origin" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/brave-origin/"
+  chmod 4755 "$DESTDIR/opt/brave-origin/chrome-sandbox"
+  printf '#!/bin/sh\nexec /opt/brave-origin/brave "$@"\n' > "$DESTDIR/usr/bin/brave-origin"
   chmod 755 "$DESTDIR/usr/bin/brave-origin"
+  cat > "$DESTDIR/usr/share/applications/brave-origin.desktop" <<'EOF'
+[Desktop Entry]
+Name=Brave Origin
+Comment=Browse the web (default browser)
+Exec=/usr/bin/brave-origin %U
+Icon=brave-origin
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+EOF
+  for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256; do
+    icon="$DESTDIR/opt/brave-origin/product_logo_${size%%x*}.png"
+    [[ -f $icon ]] && install -Dm644 "$icon" \
+      "$DESTDIR/usr/share/icons/hicolor/$size/apps/brave-origin.png"
+  done
 }

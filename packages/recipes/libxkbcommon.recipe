@@ -1,0 +1,6 @@
+PKGNAME=libxkbcommon
+PKGVER=1.8.0
+PKGDESC="Keyboard handling library (keymaps, composed output)"
+SOURCE_URL="https://xkbcommon.org/download/libxkbcommon-$PKGVER.tar.xz"
+DEPENDS="wayland xkeyboard-config"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dx11=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

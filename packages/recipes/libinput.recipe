@@ -1,0 +1,6 @@
+PKGNAME=libinput
+PKGVER=1.26.2
+PKGDESC="Input device library (wg: libinput for wlroots/sway)"
+SOURCE_URL="https://www.freedesktop.org/software/libinput/libinput-$PKGVER.tar.xz"
+DEPENDS="libevdev mtdev systemd"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

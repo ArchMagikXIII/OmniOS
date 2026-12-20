@@ -1,0 +1,6 @@
+PKGNAME=scdoc
+PKGVER=1.11.3
+PKGDESC="Man page generator (sway build tool)"
+SOURCE_URL="https://git.sr.ht/~sircmpwn/scdoc/archive/$PKGVER.tar.gz"
+SOURCE_FILE="scdoc-$PKGVER.tar.gz"
+build() { make PREFIX=/usr && make install PREFIX=/usr DESTDIR="$DESTDIR"; }

@@ -1,0 +1,6 @@
+PKGNAME=libdrm
+PKGVER=2.4.124
+PKGDESC="Userspace interface to kernel DRM services"
+SOURCE_URL="https://dri.freedesktop.org/libdrm/libdrm-$PKGVER.tar.xz"
+DEPENDS="libpciaccess"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dintel=enabled -Damdgpu=enabled -Dnouveau=enabled -Dradeon=enabled -Dvmwgfx=enabled -Dtests=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

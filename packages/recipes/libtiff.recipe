@@ -1,0 +1,7 @@
+PKGNAME=libtiff
+PKGVER=4.7.0
+PKGDESC="TIFF image codec library"
+SOURCE_URL="https://download.osgeo.org/libtiff/tiff-$PKGVER.tar.xz"
+SOURCE_FILE="tiff-$PKGVER.tar.xz"
+DEPENDS="libjpeg-turbo xz zstd"
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -Dtiff-tests=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

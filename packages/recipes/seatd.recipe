@@ -1,0 +1,6 @@
+PKGNAME=seatd
+PKGVER=0.9.1
+PKGDESC="Seat management daemon (libseat for wlroots)"
+SOURCE_URL="https://git.sr.ht/~kennylevinsen/seatd/archive/$PKGVER.tar.gz"
+SOURCE_FILE="seatd-$PKGVER.tar.gz"
+build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

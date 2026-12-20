@@ -80,6 +80,15 @@ if [[ ${1:-} != --in-chroot ]]; then
   ROOTFS="$ROOTFS" SRC_DIR="$SRC_DIR" "$HERE/bootstrap-tools.sh" || \
     { echo "bootstrap-tools failed; fix and re-run 02-base.sh" >&2; exit 1; }
   cp -a "$HERE/../rootfs-overlay/." "$ROOTFS/" 2>/dev/null || true
+  # OmniPM is OmniOS's package manager: seed it into the base (stdlib-only
+  # python package + thin wrapper) so Calamares and later .omni installs
+  # run with the target's own `omni`.
+  if [[ -d $HERE/../../OmniPM/omni ]]; then
+    mkdir -p "$ROOTFS/usr/lib/python3.13/site-packages"
+    cp -a "$HERE/../../OmniPM/omni" "$ROOTFS/usr/lib/python3.13/site-packages/"
+    printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' > "$ROOTFS/usr/bin/omni"
+    chmod 755 "$ROOTFS/usr/bin/omni"
+  fi
   cp "$HERE/versions.env" "$HERE/base-packages.list" "$ROOTFS/root/"
   cp "$HERE/02-base.sh" "$ROOTFS/root/"
   cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true

@@ -1,0 +1,6 @@
+PKGNAME=cairo
+PKGVER=1.18.0
+PKGDESC="2D graphics library (image, PDF, XCB disabled for Wayland-only stack)"
+SOURCE_URL="https://www.cairographics.org/releases/cairo-$PKGVER.tar.xz"
+DEPENDS="pixman fontconfig freetype libpng"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dxlib=disabled -Dxcb=disabled -Dtests=disabled -Dpng=enabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

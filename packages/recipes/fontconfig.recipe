@@ -1,0 +1,6 @@
+PKGNAME=fontconfig
+PKGVER=2.15.0
+PKGDESC="Font configuration and selection library"
+SOURCE_URL="https://www.freedesktop.org/software/fontconfig/release/fontconfig-$PKGVER.tar.xz"
+DEPENDS="freetype expat"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

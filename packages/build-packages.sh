@@ -9,20 +9,32 @@ set -euo pipefail
 HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 mkdir -p "$REPO" "$SOURCES"
-ALL=(fish oh-my-posh zig nodejs opencode wlroots sway hyprland aquamarine \
+ALL=(wayland-protocols wayland pixman libpciaccess libdrm xkeyboard-config \
+     libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput \
+     freetype harfbuzz fontconfig libpng cairo pcre2 glib pango \
+     libjpeg-turbo libtiff json-c scdoc \
+     fish oh-my-posh zig nodejs opencode wlroots sway hyprland aquamarine \
      oxwm foot kitty alacritty flameshot plymouth sddm quickshell \
      brave-origin omnios-magikos-config meta-magikos meta-kde meta-gnome meta-xfce \
      kernel-cachyos kernel-cachyos-rc)
 names=("$@")
 [[ ${#names[@]} -gt 0 ]] || names=("${ALL[@]}")
 # If building inside the LFS rootfs, recipes can use its toolchain/libs.
+# Dogfood mode: each packed .omni is immediately installed into the chroot
+# (with the chroot's own omni) so later recipes link against earlier ones.
 if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
-  echo "==> building inside chroot $OMNIOS_BUILD_CHROOT"
+  echo "==> building inside chroot $OMNIOS_BUILD_CHROOT (dogfood installs)"
   mkdir -p "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages"
   cp -a "$HERE"/. "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/"
-  chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
-    MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
-    bash /tmp/omnios-packages/build-packages.sh "${names[@]}"
+  grep -qx '/tmp/omnios-packages/repo' "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf" 2>/dev/null || \
+    echo '/tmp/omnios-packages/repo' >> "$OMNIOS_BUILD_CHROOT/etc/omni/repos.conf"
+  for n in "${names[@]}"; do
+    chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
+      MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
+      bash /tmp/omnios-packages/build-packages.sh "$n" || { echo "BUILD FAILED (chroot): $n" >&2; exit 1; }
+    chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes "$n" \
+      || { echo "INSTALL FAILED (chroot): $n" >&2; exit 1; }
+  done
   mkdir -p "$REPO"; cp -a "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/repo"/. "$REPO/" 2>/dev/null || true
   index_repo; exit 0
 fi

@@ -1,0 +1,5 @@
+PKGNAME=xkeyboard-config
+PKGVER=2.45
+PKGDESC="XKB keyboard layout data"
+SOURCE_URL="https://www.x.org/releases/individual/data/xkeyboard-config/xkeyboard-config-$PKGVER.tar.xz"
+build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
