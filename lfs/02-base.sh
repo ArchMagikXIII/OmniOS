@@ -316,7 +316,7 @@ PY
       acl)
         ./configure --prefix=/usr --disable-static && make && make install ;;
       shadow)
-        ./configure --prefix=/usr --without-libbsd --disable-nls \
+        ./configure --prefix=/usr --sysconfdir=/etc --without-libbsd --disable-nls \
           --disable-static --with-group-name-max-length=32 \
           && make && make install ;;
       util-linux)
