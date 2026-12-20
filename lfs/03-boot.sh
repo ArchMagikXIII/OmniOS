@@ -79,7 +79,8 @@ if [[ -s $SRC_DIR/linux-firmware-$LINUX_FIRMWARE_VER.tar.xz ]]; then
 fi
 
 # Initramfs with dracut inside the rootfs chroot
-mkdir -p "$ROOTFS/etc/dracut.conf.d"
+mkdir -p "$ROOTFS/etc/dracut.conf.d" "$ROOTFS/var/tmp"
+chmod 1777 "$ROOTFS/var/tmp"
 cat > "$ROOTFS/etc/dracut.conf.d/omnios.conf" <<'EOF'
 hostonly="no"
 add_drivers+=" btrfs "
