@@ -64,6 +64,9 @@ attr			2.5.2	https://download.savannah.nongnu.org/releases/attr/attr-2.5.2.tar.g
 acl			2.3.2	https://download.savannah.nongnu.org/releases/acl/acl-2.3.2.tar.xz
 shadow			4.16.0	https://github.com/shadow-maint/shadow/releases/download/4.16.0/shadow-4.16.0.tar.xz
 util-linux		2.40.4	https://www.kernel.org/pub/linux/utils/util-linux/v2.40/util-linux-2.40.4.tar.xz
+# Timezone data (tzcode is fetched by download.sh and merged in 02-base.sh).
+tzdata			2026f	https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz
+kbd			2.7.1	https://cdn.kernel.org/pub/linux/utils/kbd/kbd-2.7.1.tar.xz
 glib			2.82.4	https://download.gnome.org/sources/glib/2.82/glib-2.82.4.tar.xz
 kmod			34.1	https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.1.tar.xz
 e2fsprogs		1.47.1	https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.1/e2fsprogs-1.47.1.tar.gz
@@ -83,7 +86,7 @@ git			2.48.1	https://www.kernel.org/pub/software/scm/git/git-2.48.1.tar.xz
 jq			1.7.1	https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-1.7.1.tar.gz
 rsync			3.4.2	https://rsync.samba.org/ftp/rsync/src/rsync-3.4.2.tar.gz
 openssh			9.9p1	https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.9p1.tar.gz
-libndp			1.9	http://libndp.org/files/libndp-1.9.tar.gz
+libndp			1.9	https://github.com/jpirko/libndp/archive/refs/tags/v1.9.tar.gz
 networkmanager		1.51.4	https://download.gnome.org/sources/NetworkManager/1.51/NetworkManager-1.51.4.tar.xz
 iwd			2.20	https://www.kernel.org/pub/linux/network/wireless/iwd-2.20.tar.xz
 wpa_supplicant		2.11	https://w1.fi/releases/wpa_supplicant-2.11.tar.gz

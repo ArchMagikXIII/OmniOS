@@ -2,5 +2,6 @@ PKGNAME=kpmcore
 PKGVER=26.12.0
 PKGDESC="Partition management library for KDE applications (Calamares)"
 SOURCE_URL="git+https://invent.kde.org/system/kpmcore.git@v$PKGVER"
+GIT_COMMIT="2a5bdd76a32fa115dbed13fc4572db2bf950f8a2"
 DEPENDS="extra-cmake-modules kcoreaddons kconfig ki18n qt6-base parted polkit-qt6"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

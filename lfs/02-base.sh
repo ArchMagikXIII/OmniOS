@@ -38,14 +38,26 @@ if [[ ${1:-} != --in-chroot ]]; then
   rm -rf "$ROOTFS/sources"; mkdir -p "$ROOTFS/sources"
   for t in "$SRC_DIR"/*.tar.gz "$SRC_DIR"/*.tar.xz "$SRC_DIR"/*.tar.bz2 "$SRC_DIR"/*.tgz; do
     [[ -f $t ]] || continue
-    case $(basename "$t") in linux-*|linux-firmware-*) continue ;; esac
-    top=$(tar -tf "$t" 2>/dev/null | head -1 | cut -d/ -f1 || true)
-    [[ -n $top ]] || { echo "SKIP bad archive $t" >&2; continue; }
-    case $top in linux-*|linux-firmware-*) continue ;; esac
-    d="$ROOTFS/sources/$top"
+    base=$(basename "$t")
+    case $base in linux-*|linux-firmware-*) continue ;; esac
+    local_strip=1
+    case $base in
+      # tzdata/tzcode archives have files at the root, not one top directory.
+      tzdata*.tar.*) d="$ROOTFS/sources/tzdata"; local_strip=0 ;;
+      tzcode*.tar.*) d="$ROOTFS/sources/tzcode"; local_strip=0 ;;
+      *)
+        top=$(tar -tf "$t" 2>/dev/null | head -1 | cut -d/ -f1 || true)
+        [[ -n $top ]] || { echo "SKIP bad archive $t" >&2; continue; }
+        case $top in linux-*|linux-firmware-*) continue ;; esac
+        d="$ROOTFS/sources/$top" ;;
+    esac
     # Always re-extract pristine: older in-place builds polluted these dirs.
     rm -rf "$d"; mkdir -p "$d"
-    tar --no-same-owner -xf "$t" -C "$d" --strip-components=1 || true
+    if [[ $local_strip == 1 ]]; then
+      tar --no-same-owner -xf "$t" -C "$d" --strip-components=1 || true
+    else
+      tar --no-same-owner -xf "$t" -C "$d" || true
+    fi
   done
   cp "$SRC_DIR/SHA256SUMS" "$ROOTFS/sources/" 2>/dev/null || true
   # libxcrypt's release tarball ships configure.ac only; generate configure
@@ -79,12 +91,14 @@ if [[ ${1:-} != --in-chroot ]]; then
   fi
   # /bin/sh must exist before any configure script can run in-chroot.
   ln -sfn /tools/bin/bash "$ROOTFS/usr/bin/sh"
-  # The cross toolchain was configured with absolute sysroot/prefix under
-  # $HOME/omnios-tools; inside the chroot that path must resolve to /tools
-  # or gcc/g++/ld cannot find headers and libraries. Seeded here, removed
-  # again at the end of the in-chroot build.
-  mkdir -p "$ROOTFS/home/magikxiii"
-  ln -sfn /tools "$ROOTFS/home/magikxiii/omnios-tools"
+  # The cross toolchain was configured with an absolute sysroot/prefix under
+  # the build user's home; inside the chroot that path must resolve to /tools
+  # or gcc/g++/ld cannot find headers and libraries. Compute it from the
+  # environment instead of hardcoding a username, and remove it after the build.
+  TOOLS_PREFIX_HOST=$(readlink -m "${OMNIOS_PREFIX:-$HOME/omnios-tools}")
+  mkdir -p "$ROOTFS$(dirname "$TOOLS_PREFIX_HOST")"
+  ln -sfn /tools "$ROOTFS$TOOLS_PREFIX_HOST"
+  printf '%s\n' "$TOOLS_PREFIX_HOST" > "$ROOTFS/root/omnios-tools-prefix"
   # Temporary bootstrap tools (bash/make/coreutils/perl...) cross-built.
   ROOTFS="$ROOTFS" SRC_DIR="$SRC_DIR" "$HERE/bootstrap-tools.sh" || \
     { echo "bootstrap-tools failed; fix and re-run 02-base.sh" >&2; exit 1; }
@@ -96,13 +110,28 @@ if [[ ${1:-} != --in-chroot ]]; then
   ln -sfn certs/ca-certificates.crt "$ROOTFS/etc/ssl/cert.pem"
   # OmniPM is OmniOS's package manager: seed it into the base (stdlib-only
   # python package + thin wrapper) so Calamares and later .omni installs
-  # run with the target's own `omni`.
-  if [[ -d $HERE/../../OmniPM/omni ]]; then
-    mkdir -p "$ROOTFS/usr/lib/python3.13/site-packages"
-    cp -a "$HERE/../../OmniPM/omni" "$ROOTFS/usr/lib/python3.13/site-packages/"
-    printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' > "$ROOTFS/usr/bin/omni"
-    chmod 755 "$ROOTFS/usr/bin/omni"
+  # run with the target's own `omni`. Require the pinned checkout instead of
+  # silently skipping when ../OmniPM is missing or has moved.
+  OMNIPM_DIR=${OMNIPM_DIR:-"$HERE/../../OmniPM"}
+  [[ -f "$OMNIPM_DIR/omni/omnios.py" ]] || {
+    echo "OmniPM checkout not found at $OMNIPM_DIR (set OMNIPM_DIR or clone ../OmniPM)" >&2
+    exit 1
+  }
+  if command -v git >/dev/null 2>&1 && git -C "$OMNIPM_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    omnipm_got=$(git -C "$OMNIPM_DIR" rev-parse HEAD)
+    [[ $omnipm_got == "$OMNIPM_COMMIT" ]] || {
+      echo "OmniPM commit mismatch: expected $OMNIPM_COMMIT, got $omnipm_got in $OMNIPM_DIR" >&2
+      echo "Update OMNIPM_COMMIT in lfs/versions.env after reviewing the OmniPM change." >&2
+      exit 1
+    }
   fi
+  mkdir -p "$ROOTFS/usr/lib/python3.13/site-packages" "$ROOTFS/etc/omni"
+  rm -rf "$ROOTFS/usr/lib/python3.13/site-packages/omni"
+  cp -a "$OMNIPM_DIR/omni" "$ROOTFS/usr/lib/python3.13/site-packages/"
+  rm -rf "$ROOTFS/usr/lib/python3.13/site-packages/omni/__pycache__"
+  printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' > "$ROOTFS/usr/bin/omni"
+  chmod 755 "$ROOTFS/usr/bin/omni"
+  printf '%s\n' "$OMNIPM_COMMIT" > "$ROOTFS/etc/omni/omnipm-commit"
   cp "$HERE/versions.env" "$HERE/base-packages.list" "$ROOTFS/root/"
   cp "$HERE/02-base.sh" "$ROOTFS/root/"
   cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
@@ -459,6 +488,17 @@ PY
         make && make CONFIG_PREFIX="$out" install
         install -Dm755 "$out/bin/busybox" /usr/bin/busybox
         [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh ;;
+      tzdata)
+        # The flat tzdata archive has no zic/zdump; merge the extracted
+        # tzcode tree (staged by the host prep) and install both together.
+        cp -a /sources/tzcode/. .
+        cp -a /sources/tzdata/. .
+        make LOCALTIME=UTC && make LOCALTIME=UTC install ;;
+      kbd)
+        # loadkeys/setfont and console keymaps (needed by systemd-vconsole-setup).
+        # Only src + data: the top-level testsuite build needs autom4te.
+        ./configure --prefix=/usr --disable-nls --disable-vlock --without-pam \
+          && make -C src && make -C src install && make -C data install ;;
       procps-ng)
         ./configure --prefix=/usr --disable-nls --disable-kill \
           && make && make install ;;
@@ -521,6 +561,10 @@ mkdir -p /etc/ssl/certs
 [[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
 echo "==> base build: $((total-failures))/$total packages succeeded"
+if (( failures > 0 )); then
+  echo "ERROR: $failures base package(s) failed; fix them and re-run 02-base.sh" >&2
+  exit 1
+fi
 
 # Essential system files (LFS "system configuration" chapter, compressed)
 cat > /etc/passwd <<EOF
@@ -567,6 +611,14 @@ cat >> /etc/hosts <<EOF
 ::1 localhost ip6-localhost ip6-loopback
 EOF
 touch /var/log/{btmp,lastlog,faillog,wtmp}
-# Remove the sysroot-path shim (see host-side seeding) so /home ships clean.
-rm -rf /home/magikxiii
+# Remove the build-time toolchain path shim (see host-side seeding).
+if [[ -f /root/omnios-tools-prefix ]]; then
+  tp=$(cat /root/omnios-tools-prefix)
+  rm -f "$tp"
+  pdir=$(dirname "$tp")
+  case $pdir in
+    /|/home|/root|/usr) ;;
+    *) rmdir "$pdir" 2>/dev/null || true ;;
+  esac
+fi
 echo "==> base system built in $ROOTFS"

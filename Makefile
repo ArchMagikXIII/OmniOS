@@ -22,7 +22,7 @@ test-vm:
 	  -drive file=work/test-disk.img,if=virtio,format=raw,size=32G -boot d -enable-kvm -vga virtio
 validate:
 	bash -n lfs/*.sh packages/*.sh iso/*.sh
-	python3 -m py_compile calamares/modules/omnios/omnios.py ../OmniPM/omni/omnios.py
+	python3 -m py_compile calamares/modules/omnios/omnios.py
 	python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('calamares/**/*.conf',recursive=True)]" 2>/dev/null || \
 		python3 -c "import glob; print('pyyaml not available; YAML validated in CI instead')"
 	@echo "validate OK"

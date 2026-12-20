@@ -10,6 +10,13 @@ version), and payload paths relative to `/`. Implemented by
 resolve, path-traversal-safe extraction, scriptlets run chrooted into
 the target root, DB at `/var/lib/omni/installed.json`.
 
+**Format decision:** this `.omni` + `.PKGINFO` + `/var/lib/omni` format
+is the OmniOS package format. OmniPM's separate native
+`.omni.tar.zst` + metadata JSON + `/var/lib/omnipkg` format is not used
+by OmniOS. `lfs/02-base.sh` copies OmniPM at the commit pinned by
+`OMNIPM_COMMIT` in `lfs/versions.env` and records it in
+`/etc/omni/omnipm-commit`.
+
 Usage on OmniOS: `omni search <q>`, `omni install <pkg> [--root DIR]`,
 `omni remove <pkg>`. `--root` is what Calamares uses.
 
@@ -25,9 +32,12 @@ omnios-magikos-config (default desktop), foot (default terminal).
 | Group | Options (default first) |
 |---|---|
 | Terminal | foot, kitty, alacritty |
-| Desktop | magikos (Sway+Quickshell), kde, gnome, xfce |
-| WM | sway, hyprland, oxwm |
 | Kernel | cachyos (7.3.9-1, default), cachyos-rc (7.4.rc5-2), stock LFS |
+
+Desktop is fixed to MagikOS (Sway + Quickshell). The KDE, GNOME, Xfce,
+Hyprland and OXWM recipes are marked `EXPERIMENTAL=1`. The default
+`build-packages.sh` run skips them; an explicit recipe name can still
+try them, but they are not offered by the installers.
 
 Kernel recipes repack CachyOS's upstream `.pkg.tar.zst` payloads
 (checksum-pinned in the recipes, pulled from mirror.cachyos.org) into
@@ -35,11 +45,11 @@ Kernel recipes repack CachyOS's upstream `.pkg.tar.zst` payloads
 `/usr/lib/modules/<ver>/vmlinuz` to `/boot/vmlinuz-linux-cachyos{,-rc}`
 since CachyOS relies on mkinitcpio hooks OmniOS does not ship.
 
-Meta packages: `meta-magikos`, `meta-kde`, `meta-gnome`, `meta-xfce`
-(dependencies only; desktop components built by
-`packages/build-desktop.sh`).
+Meta packages: `meta-magikos` is supported. `meta-kde`, `meta-gnome`,
+`meta-xfce` are experimental (dependencies only; desktop components are
+not built by the default recipe run).
 
-OXWM recipe: upstream `zig build -Doptimize=ReleaseSmall --prefix /usr`
-from github.com/tonybanters/oxwm; X11 session file written by the
-recipe. Note OXWM is an X11 WM — with SDDM's Wayland mode it appears as
-an X session; that matches upstream usage (LightDM/GDM/SDDM session list).
+OXWM recipe (experimental): upstream `zig build -Doptimize=ReleaseSmall
+--prefix /usr` from github.com/tonybanters/oxwm; X11 session file written
+by the recipe. It is not offered by the installers until it builds and
+boots end to end.

@@ -9,16 +9,62 @@ set -euo pipefail
 HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
 mkdir -p "$REPO" "$SOURCES"
-ALL=(wayland-protocols wayland pixman libpciaccess libdrm xkeyboard-config \
-     libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput \
-     freetype harfbuzz fontconfig libpng cairo pcre2 glib pango \
-     libjpeg-turbo libtiff json-c scdoc \
-     fish oh-my-posh zig nodejs opencode libdisplay-info wlroots sway hyprland aquamarine limine \
-     oxwm foot kitty alacritty flameshot plymouth sddm quickshell \
-     brave-origin omnios-magikos-config meta-magikos meta-kde meta-gnome meta-xfce \
-     kernel-cachyos kernel-cachyos-rc)
+# Default build order: every recipe, ordered by its DEPENDS. Keeping the
+# historical order as the tie-breaker avoids unnecessary rebuild churn.
+mapfile -t ALL < <(python3 - "$HERE/recipes" <<'PY'
+import os, re, sys
+recipes = sys.argv[1]
+legacy = """wayland-protocols wayland pixman libpciaccess libdrm
+xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput
+freetype harfbuzz fontconfig libpng cairo pcre2 glib pango libjpeg-turbo
+libtiff json-c scdoc fish oh-my-posh zig nodejs opencode libdisplay-info
+wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
+plymouth sddm quickshell brave-origin omnios-magikos-config meta-magikos
+meta-kde meta-gnome meta-xfce kernel-cachyos kernel-cachyos-rc""".split()
+priority = {name: i for i, name in enumerate(legacy)}
+deps, experimental = {}, set()
+for entry in os.listdir(recipes):
+    if not entry.endswith(".recipe"):
+        continue
+    text = open(os.path.join(recipes, entry), encoding="utf-8").read()
+    match = re.search(r'^DEPENDS="([^"]*)"', text, re.M)
+    name = entry[:-7]
+    deps[name] = match.group(1).split() if match else []
+    if re.search(r'^EXPERIMENTAL=1', text, re.M):
+        experimental.add(name)
+order, state = [], {}
+def key(name):
+    return (priority.get(name, len(legacy)), name)
+def visit(name, stack):
+    if state.get(name) == 1:
+        raise SystemExit("recipe dependency cycle: " + " -> ".join(stack + [name]))
+    if state.get(name) == 2:
+        return
+    state[name] = 1
+    for dep in sorted(deps[name], key=key):
+        if dep in deps:
+            visit(dep, stack + [name])
+    state[name] = 2
+    order.append(name)
+for name in sorted(deps, key=key):
+    if name not in experimental:
+        visit(name, [])
+print("\n".join(order))
+PY
+)
 names=("$@")
-[[ ${#names[@]} -gt 0 ]] || names=("${ALL[@]}")
+if [[ ${#names[@]} -eq 0 ]]; then
+  names=("${ALL[@]}")
+else
+  # Warn when an explicit experimental recipe is requested.
+  for n in "${names[@]}"; do
+    r="$HERE/recipes/$n.recipe"
+    [[ -f $r ]] || { echo "no recipe: $n ($r)" >&2; exit 1; }
+    if grep -q '^EXPERIMENTAL=1' "$r"; then
+      echo "==> WARNING: $n is experimental and not part of the default build" >&2
+    fi
+  done
+fi
 # If building inside the LFS rootfs, recipes can use its toolchain/libs.
 # Dogfood mode: each packed .omni is immediately installed into the chroot
 # (with the chroot's own omni) so later recipes link against earlier ones.

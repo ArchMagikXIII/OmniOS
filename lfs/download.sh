@@ -39,6 +39,8 @@ fetch() { # fetch <url> [file]
 fetch "$KERNEL_MIRROR/linux/kernel/v6.x/linux-$LINUX_VER.tar.xz"
 fetch "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-$LINUX_VER.tar.sign" "linux-$LINUX_VER.tar.sign" || true
 fetch "https://cdn.kernel.org/pub/linux/kernel/firmware/linux-firmware-$LINUX_FIRMWARE_VER.tar.xz" || true
+# tzcode contains zic/zdump; 02-base.sh merges it with tzdata from base-packages.list.
+fetch "https://data.iana.org/time-zones/releases/tzcode$TZDATA_VER.tar.gz"
 
 # Base packages from base-packages.list: name  version  full-url
 while read -r name ver url extra; do

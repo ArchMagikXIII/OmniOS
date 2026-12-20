@@ -28,9 +28,20 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 names = [l.split()[0] for l in pathlib.Path(sys.argv[2]).read_text().splitlines()
          if l.strip() and not l.startswith("#")]
-db = {n: {"version": "base", "files": [], "base": True} for n in names}
-(root/"var/lib/omni/installed.json").write_text(json.dumps(db, indent=2, sort_keys=True)+"\n")
-print(f"seeded omni DB with {len(db)} base packages")
+db_path = root / "var/lib/omni/installed.json"
+db = {}
+if db_path.exists():
+    try:
+        db = json.loads(db_path.read_text())
+        if not isinstance(db, dict):
+            db = {}
+    except Exception:
+        db = {}
+# Mark base packages without deleting records for installed omni packages.
+for n in names:
+    db[n] = {"version": "base", "files": [], "base": True}
+db_path.write_text(json.dumps(db, indent=2, sort_keys=True)+"\n")
+print(f"seeded omni DB with {len(names)} base packages, kept {len(db) - len(names)} extra records")
 PY
 # Pack the base rootfs exactly as Calamares unpackfs will consume it.
 mkdir -p "$HERE/../work/iso-staging"

@@ -17,8 +17,9 @@ set -euo pipefail
 HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$HERE/.."
 VERSION="$(cat "$ROOT/version")"
-OUT="$HERE/release"; mkdir -p "$OUT"
+OUT=${OUT:-"$HERE/release"}; mkdir -p "$OUT"
 ISO="$OUT/omnios-$VERSION-x86_64.iso"
+LIVE_DEBUG=${OMNI_LIVE_DEBUG:-0}
 ROOTFS=${ROOTFS:-"$ROOT/work/rootfs"}
 REPO=${REPO:-"$ROOT/work/repo"}
 BASE_SQFS=${BASE_SQFS:-"$ROOT/work/iso-staging/base.squashfs"}
@@ -58,8 +59,21 @@ if [[ -n $CALAMARES_PREFIX ]]; then
 fi
 # Live-only boot files: start Sway + Calamares as a logind session on tty1.
 cp -a "$HERE/live-overlay/." "$STAGE/rootfs-copy/"
-# Live root login on serial console has an empty password.
-sed -i 's/^root:[^:]*:/root::/' "$STAGE/rootfs-copy/etc/shadow"
+# Fresh machine-id on each live boot; installed systems get one from Calamares.
+: > "$STAGE/rootfs-copy/etc/machine-id"
+# Diagnostic serial dump, root serial login and verbose logs are opt-in.
+if [[ $LIVE_DEBUG == 1 ]]; then
+  sed -i 's/^root:[^:]*:/root::/' "$STAGE/rootfs-copy/etc/shadow"
+else
+  rm -f "$STAGE/rootfs-copy/usr/bin/omnios-live-debug.sh"
+  rm -rf "$STAGE/rootfs-copy/etc/systemd/system/systemd-logind.service.d"
+  sed -i '/ExecStartPost=.*omnios-live-debug/d' \
+    "$STAGE/rootfs-copy/etc/systemd/system/omnios-live.service"
+  sed -i 's/sway --debug/sway/' \
+    "$STAGE/rootfs-copy/etc/systemd/system/omnios-live.service"
+  sed -i 's|/usr/bin/calamares -D 8|/usr/bin/calamares|' \
+    "$STAGE/rootfs-copy/etc/omnios-live/sway.conf"
+fi
 mkdir -p "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants"
 ln -sfn /etc/systemd/system/omnios-live.service \
   "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants/omnios-live.service"
@@ -73,8 +87,15 @@ Name=Install OmniOS
 Exec=/usr/bin/calamares
 EOF
 
+# The live session launches Calamares unconditionally; fail early instead of
+# booting to a desktop that cannot start the installer.
+[[ -x "$STAGE/rootfs-copy/usr/bin/calamares" ]] || {
+  echo "missing /usr/bin/calamares in live rootfs (install the calamares package or set CALAMARES_PREFIX)" >&2
+  exit 1
+}
+
 KERNEL=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
-mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" \
+mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \
   -comp zstd ${OMNI_SQFS_LEVEL:+-Xcompression-level "$OMNI_SQFS_LEVEL"} -b 1M -quiet
 cp "$ROOTFS/boot/$KERNEL" "$STAGE/$KERNEL"
 # Live initramfs: static busybox + init script (cpio.gz)
@@ -104,6 +125,12 @@ default_entry: 1
     protocol: linux
     kernel_path: boot():/$KERNEL
     cmdline: omnios.live=LABEL=OMNIOS_LIVE console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+
+/OmniOS Live (text TUI installer, no Sway)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
 EOF
 cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"

@@ -3,6 +3,7 @@ PKGVER=0.2.0
 PKGDESC="OXWM: dwm-inspired dynamic WM in Zig with Lua config (X11)"
 SOURCE_URL="https://github.com/tonybanters/oxwm/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="oxwm-$PKGVER.tar.gz"
+EXPERIMENTAL=1
 DEPENDS="zig libx11 libxft freetype fontconfig libxinerama libinput systemd"
 build() {
   # Upstream build system: zig build -Doptimize=ReleaseSmall --prefix /usr

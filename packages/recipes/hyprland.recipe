@@ -3,6 +3,7 @@ PKGVER=0.47.1
 PKGDESC="Hyprland tiling Wayland compositor"
 SOURCE_URL="https://github.com/hyprwm/Hyprland/releases/download/v$PKGVER/hyprland-$PKGVER.tar.gz"
 SOURCE_FILE="hyprland-$PKGVER.tar.gz"
+EXPERIMENTAL=1
 DEPENDS="aquamarine hyprutils hyprcursor hyprgraphics wlroots wayland-protocols"
 build() {
   # Note: Hyprland's cmake build fetches aquamarine/hypr* subprojects when

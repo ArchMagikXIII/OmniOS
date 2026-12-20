@@ -2,6 +2,7 @@ PKGNAME=meta-kde
 PKGVER=6.2.5
 PKGDESC="KDE Plasma desktop (built from KDE release tarballs)"
 META_ONLY=1
+EXPERIMENTAL=1
 # KDE is ~40 release tarballs (plasma-framework, kwin, plasmashell, ...).
 # They are built by packages/build-kde.sh, which compiles each upstream
 # tarball into .omni packages named kde-* and this meta pulls them in.

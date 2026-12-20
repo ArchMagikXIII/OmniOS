@@ -90,8 +90,17 @@
 - [ ] Calamares VM install: verify packagechooser globalstorage keys,
       Limine ESP install/`root=` UUID, Btrfs swapfile, SDDM autologin
       into Sway+Quickshell, Fish prompt, `omni install` on target.
+      Progress 2026-12-20: test ISO boots live (Sway + Calamares) and
+      the TUI installer completes a minimal install. UEFI (OVMF) and BIOS
+      (SeaBIOS) boot the installed system to systemd. Calamares GUI
+      install with the new BIOS boot partition layout is not re-run yet.
+      Latest test ISO still uses an older `base.squashfs` without `kbd`.
+      See `docs/PROOF.md`.
 
-## Phase 3 — KDE / GNOME / Xfce + Hyprland / OXWM
+## Phase 3 — KDE / GNOME / Xfce + Hyprland / OXWM (experimental)
+
+These recipes are marked `EXPERIMENTAL=1` and are not offered by the
+installers until they build and boot.
 
 - [ ] Xfce component list in `build-desktop.sh` (already enumerated —
       needs a successful compile run + dep fixes).

@@ -2,6 +2,7 @@ PKGNAME=meta-gnome
 PKGVER=47.2
 PKGDESC="GNOME desktop (built from GNOME release tarballs)"
 META_ONLY=1
+EXPERIMENTAL=1
 # GNOME components (mutter, gnome-shell, gdm, ...) are built by
 # packages/build-gnome.sh into gnome-* .omni packages; long build, see
 # docs/ROADMAP.md phase 3. gdm replaces sddm for this meta via scriptlet.

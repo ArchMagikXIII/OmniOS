@@ -46,6 +46,12 @@ fetch_source() { # fetch_source <url> <file> [sha256]
   fi
   if [[ -n $sum ]]; then
     echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
+  else
+    # Record unpinned downloads so a later build can be compared against them.
+    local manifest="$WORK/SHA256SUMS"
+    mkdir -p "$WORK"
+    echo "WARNING: no SHA256 pinned for $file; recording observed checksum" >&2
+    printf '%s  %s\n' "$(sha256sum "$SOURCES/$file" | awk '{print $1}')" "$file" >> "$manifest"
   fi
 }
 
@@ -124,7 +130,12 @@ run_build() { # run_build <recipe-file>
     SRCDIR="$WORK/src/$PKGNAME"; rm -rf "$SRCDIR"
     echo "==> clone $repo @ $ref"
     git clone --depth 1 --branch "$ref" "$repo" "$SRCDIR" \
-      || git clone --depth 1 "$repo" "$SRCDIR"
+      || { echo "GIT CLONE FAILED: $repo @ $ref" >&2; exit 1; }
+    if [[ -n ${GIT_COMMIT:-} ]]; then
+      local got
+      got=$(git -C "$SRCDIR" rev-parse HEAD)
+      [[ $got == "$GIT_COMMIT" ]] || { echo "GIT COMMIT MISMATCH $PKGNAME: expected $GIT_COMMIT, got $got" >&2; exit 1; }
+    fi
     ( cd "$SRCDIR" && build )
   else
     fetch_source "$SOURCE_URL" "${SOURCE_FILE:-$(basename "$SOURCE_URL")}" "${SHA256:-}"

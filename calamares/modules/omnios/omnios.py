@@ -15,10 +15,10 @@ Runs after unpackfs/fstab/users, before bootloader. It:
      installs Limine (BOOTX64.EFI + limine.conf) on the ESP with the
      chosen kernel and initramfs.
 
-Choices arrive via Calamares globalstorage from the three
-packagechooser instances; keys differ slightly across Calamares
-versions, so lookup is deliberately defensive with sane defaults
-matching the packagechooser defaults (foot / magikos / sway).
+Choices arrive via Calamares globalstorage from the terminal and kernel
+packagechooser instances. Desktop (MagikOS Sway + Quickshell) and WM
+(Sway) are fixed until other desktops are buildable. Keys differ slightly
+across Calamares versions, so lookup is deliberately defensive.
 """
 import glob
 import json
@@ -81,19 +81,16 @@ def _run(cmd, root=None, **kw):
 
 
 def _chroot(root, argv):
-    return _run(["chroot", root] + argv)
+    env = dict(os.environ)
+    env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    return _run(["chroot", root] + argv, env=env)
 
 
 DESKTOP_PACKAGES = {
     "magikos": ["meta-magikos"],
-    "kde": ["meta-kde"],
-    "gnome": ["meta-gnome"],
-    "xfce": ["meta-xfce"],
 }
 WM_PACKAGES = {
     "sway": ["sway"],
-    "hyprland": ["hyprland"],
-    "oxwm": ["oxwm"],
 }
 TERMINALS = ("foot", "kitty", "alacritty")
 # stock kernel is compiled into the base by lfs/03-boot.sh (nothing to
@@ -143,7 +140,7 @@ def run():
         libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
 
     # 2. install choices with the target's omni
-    wanted = ["limine"]
+    wanted = ["limine", "pam"]
     wanted += [terminal]
     wanted += KERNEL_PACKAGES[kernel]
     wanted += DESKTOP_PACKAGES[desktop]
@@ -193,19 +190,25 @@ def run():
         swapdir = os.path.join(root, "swap")
         os.makedirs(swapdir, exist_ok=True)
         swapfile = os.path.join(swapdir, "swapfile")
-        if not os.path.exists(swapfile):
-            r = _run(["btrfs", "filesystem", "mkfile", "--size", "2G", swapfile])
-            if r.returncode != 0 or not os.path.exists(swapfile):
-                r = _run(["fallocate", "-l", "2G", swapfile])
-                if r.returncode != 0 or not os.path.exists(swapfile):
-                    _run(["dd", "if=/dev/zero", "of=" + swapfile,
-                          "bs=1M", "count=2048"])
-            _run(["chmod", "600", swapfile])
-            _run(["mkswap", swapfile])
-        if os.path.exists(swapfile) and os.path.getsize(swapfile) > 0:
+        swap_ok = os.path.exists(swapfile) and os.path.getsize(swapfile) > 0
+        if not swap_ok:
+            # btrfs-progs >= 6.1 creates the file with NOCOW and formats it.
+            r = _run(["btrfs", "filesystem", "mkswapfile", "--size", "2G", swapfile])
+            if r.returncode == 0 and os.path.exists(swapfile):
+                _run(["chmod", "600", swapfile])
+                swap_ok = True
+            else:
+                r = _run(["btrfs", "filesystem", "mkfile", "--size", "2G", swapfile])
+                if r.returncode == 0 and os.path.exists(swapfile):
+                    _run(["chmod", "600", swapfile])
+                    r = _run(["mkswap", swapfile])
+                    swap_ok = r.returncode == 0
+        if swap_ok:
             with open(fstab, "a", encoding="utf-8") as fh:
                 fh.write("/swap/swapfile none swap defaults 0 0\n")
             libcalamares.utils.debug("omnios: created swapfile /swap/swapfile (2G)")
+        else:
+            libcalamares.utils.warning("omnios: could not create Btrfs swapfile")
 
     # 6. display manager
     _chroot(root, ["/usr/bin/systemctl", "enable", "sddm.service"])
@@ -250,7 +253,17 @@ def run():
         finally:
             _run(["umount", "-l", devdir])
             shutil.rmtree(wrapdir, ignore_errors=True)
-    _install_limine(root, kernel, kver)
+    try:
+        firmware_type = gs.value("firmwareType")
+    except Exception:
+        firmware_type = None
+    try:
+        efi_mount_point = gs.value("efiSystemPartition")
+    except Exception:
+        efi_mount_point = None
+    _install_limine(root, kernel, kver,
+                    firmware_type=firmware_type,
+                    efi_mount_point=efi_mount_point)
     return None
 
 
@@ -342,26 +355,58 @@ def _parent_disk(part):
     except Exception:
         pass
     name = os.path.basename(part)
-    base = name.rstrip("0123456789")
-    return "/dev/" + base if base != name else part
+    if name[-1:].isdigit():
+        if "p" in name and name.rsplit("p", 1)[0][-1:].isdigit():
+            base = name.rsplit("p", 1)[0]
+        else:
+            base = name.rstrip("0123456789")
+        return "/dev/" + base if base != name else part
+    return part
 
 
-def _copy_limine_files(dest_dir, limine_src, kimg, initrd, conf):
-    """Copy Limine payload, kernel, initramfs and config into dest_dir."""
-    os.makedirs(dest_dir, exist_ok=True)
+def _mount_at(root, mount_point):
+    """Return the target path when mount_point is a separate mount."""
+    p = os.path.join(root, mount_point.lstrip("/"))
+    if os.path.isdir(p) and os.path.ismount(p):
+        return p
+    return None
+
+
+def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False):
+    """Install Limine files at the root of a FAT boot/ESP volume.
+
+    Limine 12 reads only FAT and ISO9660, so the boot files must live on the
+    FAT boot or EFI system partition, not on the Btrfs root.
+    """
+    lim_dir = os.path.join(dest, "limine")
+    os.makedirs(lim_dir, exist_ok=True)
+    # Use copyfile for the FAT volume: copy2/copystat metadata calls can fail
+    # or are meaningless on vfat.
     sys_path = os.path.join(limine_src, "limine-bios.sys")
     if os.path.isfile(sys_path):
-        shutil.copy2(sys_path, os.path.join(dest_dir, "limine-bios.sys"))
+        shutil.copyfile(sys_path, os.path.join(lim_dir, "limine-bios.sys"))
     if kimg:
-        shutil.copy2(kimg, os.path.join(dest_dir, "vmlinuz"))
+        shutil.copyfile(kimg, os.path.join(lim_dir, "vmlinuz"))
     if initrd and os.path.isfile(initrd):
-        shutil.copy2(initrd, os.path.join(dest_dir, "initramfs.img"))
-    with open(os.path.join(dest_dir, "limine.conf"), "w") as fh:
-        fh.write(conf)
+        shutil.copyfile(initrd, os.path.join(lim_dir, "initramfs.img"))
+    for path in (os.path.join(lim_dir, "limine.conf"),
+                 os.path.join(dest, "limine.conf")):
+        with open(path, "w") as fh:
+            fh.write(conf)
+    if efi:
+        efi_dir = os.path.join(dest, "EFI/BOOT")
+        os.makedirs(efi_dir, exist_ok=True)
+        for name in ("BOOTX64.EFI", "BOOTIA32.EFI"):
+            src = os.path.join(limine_src, name)
+            if os.path.isfile(src):
+                shutil.copyfile(src, os.path.join(efi_dir, name))
+        with open(os.path.join(efi_dir, "limine.conf"), "w") as fh:
+            fh.write(conf)
 
 
-def _install_limine(root, kernel, kver):
-    """Install Limine for BIOS (MBR) and UEFI (ESP when one is mounted)."""
+def _install_limine(root, kernel, kver, firmware_type=None,
+                    efi_mount_point=None):
+    """Install Limine for BIOS and UEFI from the target's FAT boot volumes."""
     limine_src = None
     for cand in (os.path.join(root, "usr/share/limine"), "/usr/share/limine"):
         if os.path.isfile(os.path.join(cand, "BOOTX64.EFI")):
@@ -379,47 +424,65 @@ def _install_limine(root, kernel, kver):
         libcalamares.utils.warning(f"omnios: initramfs not found for Limine ({initrd})")
         initrd = None
 
+    # The FAT boot volume is mounted at /boot on every automatic layout. The
+    # UEFI ESP may be separate (/boot/efi); on a BIOS install /boot itself is
+    # an EFI system partition, so a later UEFI boot works without reinstalling.
     conf = ("timeout: 5\n"
             "default_entry: 1\n\n"
             "/OmniOS\n"
             "    protocol: linux\n"
-            "    kernel_path: boot():/boot/limine/vmlinuz\n"
+            "    kernel_path: boot():/limine/vmlinuz\n"
             f"    cmdline: {_root_cmdline(root)}\n"
-            "    module_path: boot():/boot/limine/initramfs.img\n")
+            "    module_path: boot():/limine/initramfs.img\n")
 
-    # BIOS / root filesystem layout: /boot/limine.
-    root_lim = os.path.join(root, "boot/limine")
-    _copy_limine_files(root_lim, limine_src, kimg, initrd, conf)
+    boot_dest = _mount_at(root, "/boot")
+    if boot_dest:
+        _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True)
+        libcalamares.utils.debug(f"omnios: installed Limine boot files on {boot_dest}")
+    else:
+        # Manual layouts without a separate /boot: keep best-effort files on
+        # the root for inspection, but they cannot be read by Limine 12.
+        _install_boot_tree(os.path.join(root, "boot"), limine_src,
+                           kimg, initrd, conf, efi=False)
 
-    # UEFI, when Calamares mounted an EFI system partition.
     esp = None
-    for cand in ("boot/efi", "efi"):
-        p = os.path.join(root, cand)
-        if os.path.isdir(p) and os.path.ismount(p):
+    candidates = []
+    if efi_mount_point:
+        candidates.append(str(efi_mount_point))
+    candidates += ["/boot/efi", "/efi"]
+    seen = set()
+    for cand in candidates:
+        if not cand.startswith("/") or cand in seen:
+            continue
+        seen.add(cand)
+        p = _mount_at(root, cand)
+        if p and p != boot_dest:
             esp = p
             break
     if esp:
-        efi_dir = os.path.join(esp, "EFI/BOOT")
-        os.makedirs(efi_dir, exist_ok=True)
-        shutil.copy2(os.path.join(limine_src, "BOOTX64.EFI"),
-                     os.path.join(efi_dir, "BOOTX64.EFI"))
-        with open(os.path.join(efi_dir, "limine.conf"), "w") as fh:
-            fh.write(conf)
-        _copy_limine_files(os.path.join(esp, "boot/limine"),
-                           limine_src, kimg, initrd, conf)
+        _install_boot_tree(esp, limine_src, kimg, initrd, conf, efi=True)
         libcalamares.utils.debug(f"omnios: installed Limine UEFI files on {esp}")
+    elif not boot_dest:
+        libcalamares.utils.warning(
+            "omnios: no FAT boot/EFI system partition mounted; Limine cannot read the root filesystem")
 
-    # BIOS: install Limine stage1/stage2 to the disk holding the root fs.
+    # BIOS: install the Limine stage1/stage2 to the disk holding the root fs.
+    # On GPT this also works when the machine is UEFI; keep both boot paths.
     part = _root_device(root)
     disk = _parent_disk(part)
-    if disk:
-        r = _run(["/usr/bin/limine", "bios-install", disk])
+    limine_bin = "/usr/bin/limine"
+    if not os.path.exists(limine_bin):
+        limine_bin = os.path.join(root, "usr/bin/limine")
+    if not disk:
+        libcalamares.utils.warning("omnios: root device not found; Limine BIOS not installed")
+    elif not os.path.exists(limine_bin):
+        libcalamares.utils.warning("omnios: limine tool not found; Limine BIOS not installed")
+    else:
+        r = _run([limine_bin, "bios-install", disk])
         libcalamares.utils.debug(
             f"omnios: limine bios-install {disk} rc={r.returncode} {r.stdout} {r.stderr}")
         if r.returncode != 0:
             libcalamares.utils.warning(
                 f"omnios: limine bios-install failed: {r.stdout} {r.stderr}")
-    else:
-        libcalamares.utils.warning("omnios: root device not found; Limine BIOS not installed")
     libcalamares.utils.debug(
-        f"omnios: installed Limine boot files (kernel {os.path.basename(kimg) if kimg else None}, kver {kver})")
+        f"omnios: installed Limine boot files (kernel {os.path.basename(kimg) if kimg else None}, kver {kver}, firmware {firmware_type})")

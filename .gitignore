@@ -5,3 +5,5 @@ iso/release/
 *.omni
 !packages/recipes/*.recipe
 sources/
+__pycache__/
+*.pyc

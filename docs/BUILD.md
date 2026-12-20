@@ -1,12 +1,15 @@
 # Building OmniOS
 
 Requirements on the build host: gcc/g++, make, curl, git, tar, xz, zstd,
-python3, meson, ninja, cmake, cargo (alacritty), zig (oxwm), xorriso,
-squashfs-tools, dosfstools, mtools, qemu-system-x86_64 (VM test),
-~40 GiB free disk, several hours. KDE/GNOME add many hours. The kernel
-(03-boot.sh) is built inside the base rootfs chroot, so bc/flex/bison/
-perl for the kernel come from the base build; pkexec is still needed
-for the chroot and mounts.
+python3, meson, ninja, cmake, cargo (alacritty), zig (experimental oxwm),
+xorriso, squashfs-tools, dosfstools, mtools, qemu-system-x86_64 (VM test),
+~40 GiB free disk, several hours. The kernel (03-boot.sh) is built inside
+the base rootfs chroot, so bc/flex/bison/perl for the kernel come from
+the base build; pkexec is still needed for the chroot and mounts.
+
+`lfs/versions.env` pins the OmniPM commit copied by `lfs/02-base.sh`.
+Point `OMNIPM_DIR` at another checkout if needed, and update
+`OMNIPM_COMMIT` after reviewing an OmniPM change.
 
 ```bash
 make check-host
@@ -14,9 +17,9 @@ make download        # lfs/download.sh: kernel, firmware, base tarballs
 make lfs-toolchain   # 1-3 h: binutils/glibc/gcc passes -> ~/omnios-tools
 make lfs-base        # download (cached) + chroot base build + kernel
 make packages        # .omni repo: fish, omp, node, opencode, sway,
-                     # hyprland, oxwm, terminals, plymouth, sddm,
-                     # quickshell, flameshot, brave-origin, metas
-DESKTOP=xfce make packages   # or kde / gnome (much longer)
+                     # terminals, plymouth, sddm, quickshell, flameshot,
+                     # brave-origin, Calamares, meta-magikos, …
+                     # (experimental recipes are skipped by default)
 make iso             # needs work/staging from lfs-base + work/repo
 make test-vm         # QEMU boot of the live ISO
 ```
@@ -30,6 +33,9 @@ Notes:
 - Package recipes take upstream tarball URLs; pin `SHA256=` in a recipe
   for release builds (engine verifies when set, records otherwise).
 - `brave-origin` recipe needs `BRAVE_ORIGIN_URL` (upstream .deb).
+- Experimental recipes (`EXPERIMENTAL=1`: KDE/GNOME/Xfce metas, Hyprland,
+  OXWM) are not built by `make packages` and are not offered by the
+  installers. `packages/build-desktop.sh` is also experimental.
 - builds inside the LFS rootfs: set `OMNIOS_BUILD_CHROOT=$ROOTFS` when
   running `packages/build-packages.sh` so packages compile against the
   OmniOS base instead of the host.
