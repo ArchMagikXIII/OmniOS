@@ -9,7 +9,7 @@ build() {
   make -C nss BUILD_OPT=1 NSS_USE_SYSTEM_SQLITE=1 \
     NSPR_EXE_SUFFIX= DSO_CFLAGS="" \
     OS_TEST=Linux OS_ARCH=Linux CPU_ARCH=x86_64 \
-    -j"$(nproc)" 2>&1 | tail -5
+    -j"$(nproc)"
   local dist
   dist=$(ls -d ../dist/Linux*/build* ../dist/*/build* 2>/dev/null | head -1)
   [[ -n $dist ]] || dist=$(find .. -maxdepth 3 -name 'libnss3.so' -print 2>/dev/null | head -1 | xargs -r dirname | xargs -r dirname)
