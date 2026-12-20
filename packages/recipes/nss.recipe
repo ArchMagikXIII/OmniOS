@@ -3,12 +3,10 @@ PKGVER=3.101
 PKGDESC="Network Security Services libraries (brave/chromium dependency)"
 SOURCE_URL="https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_101_RTM/src/nss-$PKGVER.tar.gz"
 SOURCE_FILE="nss-$PKGVER.tar.gz"
-DEPENDS="zlib sqlite"
+DEPENDS="zlib sqlite nspr"
 build() {
-  # NSS builds its bundled NSPR; use the system sqlite from the base.
-  make -C nss BUILD_OPT=1 NSS_USE_SYSTEM_SQLITE=1 \
-    NSPR_EXE_SUFFIX= DSO_CFLAGS="" \
-    OS_TEST=Linux OS_ARCH=Linux CPU_ARCH=x86_64 \
+  # System NSPR (nspr package) + system sqlite from the base.
+  make -C nss BUILD_OPT=1 NSS_USE_SYSTEM_SQLITE=1 NSS_USE_SYSTEM_NSPR=1 \
     -j"$(nproc)"
   local dist
   dist=$(ls -d ../dist/Linux*/build* ../dist/*/build* 2>/dev/null | head -1)
