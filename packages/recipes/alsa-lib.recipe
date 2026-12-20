@@ -1,0 +1,5 @@
+PKGNAME=alsa-lib
+PKGVER=1.2.12
+PKGDESC="ALSA sound library"
+SOURCE_URL="https://www.alsa-project.org/files/pub/lib/alsa-lib-$PKGVER.tar.bz2"
+build() { ./configure --prefix=/usr --disable-python && make && make install DESTDIR="$DESTDIR"; }
