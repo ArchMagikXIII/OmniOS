@@ -12,12 +12,34 @@ export MAKEFLAGS=${MAKEFLAGS:--j"$(nproc)"}
 # does not include /usr/lib64/pkgconfig, so meson/cmake dep lookups fail.
 export PKG_CONFIG_PATH=${PKG_CONFIG_PATH:-/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig}
 
+_looks_like_archive() { # _looks_like_archive <file>: magic check for tarballs
+  local f=$1 magic
+  magic=$(head -c 6 "$f" 2>/dev/null | od -An -tx1 | tr -d ' \n')
+  case $magic in
+    1f8b*|28b52ffd*|fd377a585a00*|504b*|425a68*) return 0 ;;  # gzip/zstd/xz/zip/bzip2
+    *) return 1 ;;
+  esac
+}
+
 fetch_source() { # fetch_source <url> <file> [sha256]
   local url=$1 file=$2 sum=${3:-}
   mkdir -p "$SOURCES"
+  # Some hosts serve HTML stubs with HTTP 200 on archive URLs (GitLab bot
+  # protection); never trust a cached non-archive payload for tarballs.
+  case $file in
+    *.tar.*|*.tgz|*.txz|*.zip)
+      if [[ -s $SOURCES/$file ]] && ! _looks_like_archive "$SOURCES/$file"; then
+        echo "==> discarding non-archive cached $file (HTML stub?)"
+        rm -f "$SOURCES/$file"
+      fi ;;
+  esac
   if [[ ! -s $SOURCES/$file ]]; then
     echo "==> fetch $url"
     curl -fL --retry 3 -o "$SOURCES/$file.tmp" "$url" && mv "$SOURCES/$file.tmp" "$SOURCES/$file"
+    case $file in
+      *.tar.*|*.tgz|*.txz|*.zip)
+        _looks_like_archive "$SOURCES/$file" || { echo "FETCHED NON-ARCHIVE: $file ($url)" >&2; rm -f "$SOURCES/$file"; return 1; } ;;
+    esac
   fi
   if [[ -n $sum ]]; then
     echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
