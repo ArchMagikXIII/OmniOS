@@ -325,8 +325,10 @@ PY
           install -Dm755 fixparts /usr/sbin/fixparts ;;
       kmod)
         # Tarball ships libtool macros from a -dirty snapshot (2.5.4.1)
-        # that mismatch the installed libtool 2.5.4 (Error 63): regenerate.
-        autoreconf -fi
+        # that mismatch the installed libtool 2.5.4 (libtool Error 63).
+        # autoreconf can't regenerate (aclocal gtk-doc quirk); align the
+        # LT_INIT version string in aclocal.m4 with the installed libtool.
+        sed -i 's/2\.5\.4\.1-baa1-dirty/2.5.4/g' aclocal.m4
         ./configure --prefix=/usr --sysconfdir=/etc --disable-static \
           --disable-manpages --disable-maintainer-mode \
           --with-openssl --with-zstd \
@@ -411,6 +413,9 @@ PY
           -e 's/^CONFIG_MACSEC=y/# CONFIG_MACSEC is not set/' \
           -e 's/^CONFIG_IEEE80211AX=y/# CONFIG_IEEE80211AX is not set/' \
           -e 's/^CONFIG_IEEE80211BE=y/# CONFIG_IEEE80211BE is not set/' \
+          -e 's/^CONFIG_SAE=y/# CONFIG_SAE is not set/' \
+          -e 's/^CONFIG_AP=y/# CONFIG_AP is not set/' \
+          -e 's/^CONFIG_P2P=y/# CONFIG_P2P is not set/' \
           wpa_supplicant/.config
         ( cd wpa_supplicant && make BINDIR=/usr/sbin && make BINDIR=/usr/sbin install ) ;;
       elfutils)
