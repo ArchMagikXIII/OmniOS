@@ -2,4 +2,4 @@ PKGNAME=pcre2
 PKGVER=10.44
 PKGDESC="Perl-compatible regular expressions (PCRE2)"
 SOURCE_URL="https://github.com/PCRE2Project/pcre2/releases/download/pcre2-$PKGVER/pcre2-$PKGVER.tar.gz"
-build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64 -DCMAKE_BUILD_TYPE=Release -DPCRE2_BUILD_TESTS=OFF -DPCRE2_SUPPORT_UNICODE=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_BUILD_PCRE2_16=ON && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib64 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DPCRE2_BUILD_TESTS=OFF -DPCRE2_SUPPORT_UNICODE=ON -DPCRE2_BUILD_PCRE2_32=ON -DPCRE2_BUILD_PCRE2_16=ON && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

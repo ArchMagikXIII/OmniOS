@@ -58,7 +58,7 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
       CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt \
       MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
       bash /tmp/omnios-packages/build-packages.sh "$n" || { echo "BUILD FAILED (chroot): $n" >&2; exit 1; }
-    chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes "$n" \
+    chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes --force "$n" \
       || { echo "INSTALL FAILED (chroot): $n" >&2; exit 1; }
   done
   mkdir -p "$REPO"; cp -a "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/repo"/. "$REPO/" 2>/dev/null || true
