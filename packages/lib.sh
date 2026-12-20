@@ -1,0 +1,77 @@
+#!/bin/bash
+# OmniOS package build helpers, sourced by build-packages.sh and recipes.
+# A recipe sets PKGNAME/PKGVER/SOURCE_URL/DEPENDS/PROVIDES and defines
+# build() which installs into $DESTDIR (a staging root mirroring /).
+set -euo pipefail
+OMNIOS_ROOT="$(cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORK=${WORK:-"$OMNIOS_ROOT/work/packages"}
+REPO=${REPO:-"$OMNIOS_ROOT/work/repo"}
+SOURCES=${SOURCES:-"$WORK/sources"}
+export MAKEFLAGS=${MAKEFLAGS:--j"$(nproc)"}
+
+fetch_source() { # fetch_source <url> <file> [sha256]
+  local url=$1 file=$2 sum=${3:-}
+  mkdir -p "$SOURCES"
+  if [[ ! -s $SOURCES/$file ]]; then
+    echo "==> fetch $url"
+    curl -fL --retry 3 -o "$SOURCES/$file.tmp" "$url" && mv "$SOURCES/$file.tmp" "$SOURCES/$file"
+  fi
+  if [[ -n $sum ]]; then
+    echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
+  fi
+}
+
+unpack_source() { # unpack_source <file> -> $SRCDIR
+  SRCDIR="$WORK/src/$PKGNAME"
+  rm -rf "$SRCDIR"; mkdir -p "$SRCDIR"
+  case $1 in
+    *.tar.*|*.tgz|*.txz) tar -xf "$SOURCES/$1" -C "$SRCDIR" --strip-components=1 ;;
+    *.zip) unzip -q "$SOURCES/$1" -d "$SRCDIR" ;;
+    *) install -m755 "$SOURCES/$1" "$SRCDIR/$(basename "$1")" ;;  # raw binary release asset
+  esac
+}
+
+pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.omni
+  mkdir -p "$REPO" "$DESTDIR"
+  {
+    echo "pkgname=$PKGNAME"
+    echo "pkgver=$PKGVER"
+    echo "arch=${PKGARCH:-x86_64}"
+    echo "description=${PKGDESC:-}"
+    for d in ${DEPENDS:-}; do echo "depends=$d"; done
+    for p in ${PROVIDES:-}; do echo "provides=$p"; done
+  } > "$DESTDIR/.PKGINFO"
+  if [[ -n ${INSTALL_SCRIPT:-} && -f $INSTALL_SCRIPT ]]; then
+    install -m644 "$INSTALL_SCRIPT" "$DESTDIR/.INSTALL"
+  elif declare -F scriptlet >/dev/null; then
+    scriptlet > "$DESTDIR/.INSTALL"
+  fi
+  local out="$REPO/$PKGNAME-$PKGVER.omni"
+  ( cd "$DESTDIR" && tar --sort=name --owner=0 --group=0 --numeric-owner \
+      -I 'zstd -19 -T0 -q' -cf "$out" . )
+  echo "==> packed $out"
+}
+
+index_repo() { # index_repo: refresh index.txt consumed by omni repo fetch
+  mkdir -p "$REPO"
+  ( cd "$REPO" && ls *.omni 2>/dev/null | sort > index.txt )
+  echo "==> repo index: $(wc -l < "$REPO/index.txt") packages"
+}
+
+run_build() { # run_build <recipe-file>
+  local recipe=$1
+  # shellcheck disable=SC1090
+  . "$recipe"
+  DESTDIR="$WORK/stage/$PKGNAME"; rm -rf "$DESTDIR"; mkdir -p "$DESTDIR"
+  if [[ ${META_ONLY:-0} == 1 ]]; then
+    echo "==> meta package $PKGNAME (depends: $DEPENDS)"
+  elif [[ ${NO_FETCH:-0} == 1 ]]; then
+    SRCDIR="$DESTDIR"; echo "==> $PKGNAME: no-fetch recipe"
+    ( cd "$DESTDIR" && build )
+  else
+    fetch_source "$SOURCE_URL" "${SOURCE_FILE:-$(basename "$SOURCE_URL")}" "${SHA256:-}"
+    unpack_source "${SOURCE_FILE:-$(basename "$SOURCE_URL")}"
+    ( cd "$SRCDIR" && build )
+  fi
+  pack_omni
+}

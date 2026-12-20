@@ -1,0 +1,13 @@
+PKGNAME=kitty
+PKGVER=0.39.1
+PKGDESC="GPU-accelerated terminal emulator"
+SOURCE_URL="https://github.com/kovidgoyal/kitty/releases/download/v$PKGVER/kitty-$PKGVER-x86_64.txz"
+DEPENDS="wayland"
+build() {
+  # Upstream binary tarball layout: kitten/, kitty/, ...
+  mkdir -p "$DESTDIR/usr/lib/kitty" "$DESTDIR/usr/bin"
+  cp -a ./* "$DESTDIR/usr/lib/kitty/"
+  ln -sf ../lib/kitty/kitty "$DESTDIR/usr/bin/kitty"
+  ln -sf ../lib/kitty/kitten "$DESTDIR/usr/bin/kitten"
+  install -Dm644 kitty.desktop "$DESTDIR/usr/share/applications/kitty.desktop" 2>/dev/null || true
+}

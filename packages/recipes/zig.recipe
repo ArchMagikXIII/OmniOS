@@ -1,0 +1,7 @@
+PKGNAME=zig
+PKGVER=0.14.1
+PKGDESC="Zig compiler (build dependency for oxwm; kept for source installs)"
+SOURCE_URL="https://ziglang.org/download/$PKGVER/zig-x86_64-linux-$PKGVER.tar.xz"
+build() {
+  install -Dm755 "$SRCDIR/zig" "$DESTDIR/usr/bin/zig"
+}

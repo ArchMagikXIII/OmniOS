@@ -1,0 +1,9 @@
+[font]
+base-size = 14
+font-family = "JetBrainsMono Nerd Font"
+
+[bar]
+size-horizontal = 28
+scale-with-font = false
+icon-slot = 30
+icon-font = 16

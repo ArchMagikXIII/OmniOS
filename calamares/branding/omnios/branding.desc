@@ -1,0 +1,27 @@
+# OmniOS Calamares branding (componentName must match settings.conf)
+componentName: omnios
+componentPrettyName: OmniOS
+brandingStyle: qi
+welcomeStyleInstallation: true
+welcome:
+  stylesheet: ""
+  welcomeImage: "welcome.jpg"
+  productUrl: "https://github.com/ArchMagikXIII/OmniOS"
+  supportUrl: "https://github.com/ArchMagikXIII/OmniPM/issues"
+  knownIssuesUrl: "https://github.com/ArchMagikXIII/OmniOS/issues"
+  releaseNotesUrl: "https://github.com/ArchMagikXIII/OmniOS/releases"
+productWelcome: "Welcome to OmniOS — an independent Linux built from source, installed with Calamares and managed with omni."
+shortProductDescription: "OmniOS 0.1 — LFS base, Btrfs, Calamares installer, omni package manager."
+shortVersion: "0.1.0"
+version: "0.1.0"
+bootloaderEntryName: "OmniOS"
+productLogo: "logo.png"
+windowIcon: "logo.png"
+windowSize: 1000px,600px
+windowExpands: true
+slideshow: ""
+strings:
+  productName: "OmniOS"
+  shortProductDescription: "OmniOS"
+  version: "0.1.0"
+  bootloaderEntryName: "OmniOS"

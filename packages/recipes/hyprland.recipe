@@ -1,0 +1,13 @@
+PKGNAME=hyprland
+PKGVER=0.47.1
+PKGDESC="Hyprland tiling Wayland compositor"
+SOURCE_URL="https://github.com/hyprwm/Hyprland/releases/download/v$PKGVER/hyprland-$PKGVER.tar.gz"
+SOURCE_FILE="hyprland-$PKGVER.tar.gz"
+DEPENDS="aquamarine hyprutils hyprcursor hyprgraphics wlroots wayland-protocols"
+build() {
+  # Note: Hyprland's cmake build fetches aquamarine/hypr* subprojects when
+  # they are not preinstalled; the aquamarine recipe covers the common case.
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}

@@ -1,0 +1,7 @@
+PKGNAME=meta-xfce
+PKGVER=4.20
+PKGDESC="Xfce desktop (built from Xfce release tarballs)"
+META_ONLY=1
+# Xfce core (xfwm4, xfdesktop, xfce4-session, ...) built by
+# packages/build-xfce.sh into xfce-* .omni packages.
+DEPENDS="xfce-xfwm4 xfce-xfdesktop xfce-xfce4-session xfce-thunar sddm plymouth foot fish nodejs opencode brave-origin flameshot"

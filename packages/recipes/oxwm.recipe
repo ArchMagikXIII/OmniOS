@@ -1,0 +1,22 @@
+PKGNAME=oxwm
+PKGVER=0.2.0
+PKGDESC="OXWM: dwm-inspired dynamic WM in Zig with Lua config (X11)"
+SOURCE_URL="https://github.com/tonybanters/oxwm/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="oxwm-$PKGVER.tar.gz"
+DEPENDS="zig libx11 libxft freetype fontconfig libxinerama libinput systemd"
+build() {
+  # Upstream build system: zig build -Doptimize=ReleaseSmall --prefix /usr
+  zig build -Doptimize=ReleaseSmall --prefix/usr
+  make install DESTDIR="$DESTDIR" PREFIX=/usr 2>/dev/null || \
+    cp -a zig-out/* "$DESTDIR/" 2>/dev/null || true
+  # Session file so SDDM lists OXWM (upstream puts one in xsessions)
+  mkdir -p "$DESTDIR/usr/share/xsessions"
+  cat > "$DESTDIR/usr/share/xsessions/oxwm.desktop" <<'EOF'
+[Desktop Entry]
+Name=OXWM
+Comment=OXWM dynamic window manager (Zig, Lua config)
+Exec=oxwm
+Type=Application
+DesktopNames=OXWM
+EOF
+}

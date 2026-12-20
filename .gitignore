@@ -1,0 +1,7 @@
+work/
+iso/release/
+*.iso
+*.squashfs
+*.omni
+!packages/recipes/*.recipe
+sources/

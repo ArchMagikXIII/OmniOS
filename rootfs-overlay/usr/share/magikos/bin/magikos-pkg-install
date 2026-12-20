@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# magikos:summary=Show a fuzzy-finder TUI for picking new packages to install.
+# magikos:requires-sudo=true
+
+source magikos-pkg-backend
+
+preview_cmd='pacman -Sii {1}'
+
+fzf_args=(
+  --multi
+  --preview "$preview_cmd"
+  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label-pos='bottom'
+  --preview-window 'down:65%:wrap'
+  --bind 'alt-p:toggle-preview'
+  --bind 'alt-d:preview-half-page-down,alt-u:preview-half-page-up'
+  --bind 'alt-k:preview-up,alt-j:preview-down'
+  --color 'pointer:green,marker:green'
+)
+
+pkg_names=$(pkg_list_available | fzf "${fzf_args[@]}")
+
+if [[ -n $pkg_names ]]; then
+  source magikos-sudo-keepalive
+
+  # Convert newline-separated selections to space-separated for the backend
+  echo "$pkg_names" | tr '\n' ' ' | xargs sudo "${PKG_INSTALL_CMD[@]}"
+  magikos-show-done
+fi

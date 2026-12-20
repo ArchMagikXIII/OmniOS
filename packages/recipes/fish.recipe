@@ -1,0 +1,11 @@
+PKGNAME=fish
+PKGVER=4.1.2
+PKGDESC="The friendly interactive shell (OmniOS default shell)"
+SOURCE_URL="https://github.com/fish-shell/fish-shell/releases/download/$PKGVER/fish-$PKGVER.tar.xz"
+DEPENDS="ncurses pcre2"
+build() {
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_DOCDIR=/usr/share/doc/fish
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}

@@ -1,0 +1,18 @@
+PKGNAME=kernel-cachyos-rc
+PKGVER=7.4.rc5-2
+PKGDESC="CachyOS kernel (release candidate) — optimised upstream kernel repacked as .omni"
+SOURCE_URL="https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-rc-$PKGVER-x86_64.pkg.tar.zst"
+SOURCE_FILE="linux-cachyos-rc-$PKGVER-x86_64.pkg.tar.zst"
+SHA256=33e4cf406b55b794f16a325c517a42779655672107cde48185010083e6fb01ed
+DEPENDS="kmod coreutils"
+build() {
+  tar -I zstd -xf "$SOURCES/$SOURCE_FILE" -C "$DESTDIR"
+  rm -f "$DESTDIR/.PKGINFO" "$DESTDIR/.MTREE" "$DESTDIR/.BUILDINFO" "$DESTDIR/.INSTALL"
+  rm -rf "$DESTDIR/usr/lib/initcpio" "$DESTDIR/etc/mkinitcpio.d" 2>/dev/null || true
+  mkdir -p "$DESTDIR/boot"
+  for img in "$DESTDIR"/usr/lib/modules/*/vmlinuz; do
+    [[ -f $img ]] && install -m644 "$img" "$DESTDIR/boot/vmlinuz-linux-cachyos-rc"
+  done
+  mkdir -p "$DESTDIR/usr/share/doc/kernel-cachyos-rc"
+  printf 'Upstream: CachyOS linux-cachyos-rc %s (mirror.cachyos.org)\nRelease-candidate kernel; repacked for OmniOS install-time kernel choice.\n' "$PKGVER" > "$DESTDIR/usr/share/doc/kernel-cachyos-rc/README.omnios"
+}

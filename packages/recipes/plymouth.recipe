@@ -1,0 +1,28 @@
+PKGNAME=plymouth
+PKGVER=24.004.60
+PKGDESC="Boot splash (MagikOS theme shipped by omnios-magikos-config)"
+SOURCE_URL="https://www.freedesktop.org/software/plymouth/releases/plymouth-$PKGVER.tar.xz"
+DEPENDS="cairo pango libdrm"
+build() {
+  ./configure --prefix=/usr --with-logo=/usr/share/pixmaps/omnios-logo.png
+  make
+  make install DESTDIR="$DESTDIR"
+  # OmniOS theme + daemon config (borrowed MagikOS setup, rebranded)
+  mkdir -p "$DESTDIR/usr/share/plymouth/themes/omnios" "$DESTDIR/etc/plymouth"
+  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/plymouth/themes/omnios/." \
+        "$DESTDIR/usr/share/plymouth/themes/omnios/"
+  install -m644 "$OMNIOS_ROOT/rootfs-overlay/etc/plymouth/plymouthd.conf" \
+        "$DESTDIR/etc/plymouth/plymouthd.conf"
+  install -Dm644 "$OMNIOS_ROOT/rootfs-overlay/usr/share/omnios/wallpapers/Logo.png" \
+        "$DESTDIR/usr/share/pixmaps/omnios-logo.png"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  plymouth-set-default-theme omnios 2>/dev/null || true
+}
+post_upgrade() {
+  plymouth-set-default-theme omnios 2>/dev/null || true
+}
+EOF
+}

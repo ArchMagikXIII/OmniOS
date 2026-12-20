@@ -1,0 +1,11 @@
+PKGNAME=foot
+PKGVER=1.19.2
+PKGDESC="Fast, lightweight Wayland terminal (OmniOS default terminal)"
+SOURCE_URL="https://codeberg.org/dnkl/foot/archive/$PKGVER.tar.gz"
+SOURCE_FILE="foot-$PKGVER.tar.gz"
+DEPENDS="wayland pixman freetype fontconfig"
+build() {
+  meson setup build --prefix=/usr --buildtype=plain -Dterminfo=disabled
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

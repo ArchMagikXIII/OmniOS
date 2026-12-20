@@ -1,0 +1,5 @@
+#!/bin/bash
+
+# magikos:summary=Print the name of the built-in laptop display, including disabled outputs.
+
+swaymsg -t get_outputs -r 2>/dev/null | jq -r '.[] | select(.name | test("^(eDP|LVDS|DSI)-")).name' | head -n 1

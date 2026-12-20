@@ -1,0 +1,11 @@
+PKGNAME=quickshell
+PKGVER=0.1.0
+PKGDESC="Quickshell desktop shell framework (MagikOS bar/OSD runs on it)"
+SOURCE_URL="https://git.sr.ht/~outfoxxed/quickshell/archive/$PKGVER.tar.gz"
+SOURCE_FILE="quickshell-$PKGVER.tar.gz"
+DEPENDS="qt6-base qt6-wayland qt6-declarative wayland-protocols"
+build() {
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "magikos.dev-gallery",
+  "name": "Dev gallery",
+  "version": "1.0.0",
+  "author": "Magikos",
+  "description": "Visual reference for magikos-shell common UI components. Summon with: magikos-shell shell summon magikos.dev-gallery '{}' (or run: magikos dev ui-preview).",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "GalleryPanel.qml"
+  }
+}

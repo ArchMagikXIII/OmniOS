@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "magikos.nightlight",
+  "name": "Night Light",
+  "version": "1.0.0",
+  "author": "Magikos",
+  "description": "Owns the wlsunset night light temperature for the bar indicator and CLI.",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

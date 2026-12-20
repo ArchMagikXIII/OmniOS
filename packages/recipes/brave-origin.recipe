@@ -1,0 +1,24 @@
+PKGNAME=brave-origin
+PKGVER=1.0.0
+PKGDESC="Brave Origin browser (OmniOS default browser, Super+Shift+Return)"
+# Brave Origin ships upstream as a .deb (the MagikOS brave-origin-bin AUR
+# package repacks exactly that). OmniOS is not Debian-based: this recipe
+# unpacks the upstream .deb payload into an .omni package. Pin the exact
+# upstream .deb URL + SHA256 here once chosen for a release build.
+SOURCE_URL="${BRAVE_ORIGIN_URL:?set BRAVE_ORIGIN_URL to the upstream brave-origin .deb}"
+SOURCE_FILE="brave-origin.deb"
+build() {
+  # $SRCDIR holds the raw .deb (lib.sh copies non-archive assets as-is)
+  mkdir -p "$WORK/deb-extract"
+  ( cd "$WORK/deb-extract" && ar x "$SRCDIR/brave-origin.deb" && \
+    tar -xf data.tar.* -C "$DESTDIR" )
+  # Repacked payloads must not fight libc paths owned by the base system;
+  # keep /opt payload + /usr/bin/brave-origin wrapper + desktop file.
+  mkdir -p "$DESTDIR/usr/share/applications"
+  sed 's|^Exec=brave-origin|Exec=/usr/bin/brave-origin|' \
+    "$DESTDIR/opt/brave-origin/brave-origin.desktop" \
+    > "$DESTDIR/usr/share/applications/brave-origin.desktop" 2>/dev/null || \
+  cp "$DESTDIR/opt/brave-origin/brave-origin.desktop" "$DESTDIR/usr/share/applications/" 2>/dev/null || true
+  printf '#!/bin/sh\nexec /opt/brave-origin/brave-origin "$@"\n' > "$DESTDIR/usr/bin/brave-origin"
+  chmod 755 "$DESTDIR/usr/bin/brave-origin"
+}

@@ -1,0 +1,25 @@
+PKGNAME=omnios-magikos-config
+PKGVER=0.1.0
+PKGDESC="MagikOS Sway+Quickshell config, Fish+OMP Night Owl, wallpapers, Plymouth theme"
+META_ONLY=0
+NO_FETCH=1
+SOURCE_URL="local:config/default-user"
+DEPENDS="sway quickshell fish oh-my-posh flameshot plymouth sddm brave-origin foot"
+build() {
+  mkdir -p "$DESTDIR/usr/share"
+  # System-wide MagikOS payload borrowed from ../MagikOS at scaffold time:
+  # shell (Quickshell) + bin (magikos-* tools) live at /usr/share/magikos.
+  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/magikos" "$DESTDIR/usr/share/"
+  # Default-user config templates (planted per-user by the omnios
+  # Calamares module and by scriptlet): /usr/share/omnios/default-user/
+  mkdir -p "$DESTDIR/usr/share/omnios/default-user"
+  cp -a "$OMNIOS_ROOT/config/default-user/." "$DESTDIR/usr/share/omnios/default-user/"
+  # Wallpapers (boot splash + desktop backgrounds)
+  mkdir -p "$DESTDIR/usr/share/omnios/wallpapers"
+  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/omnios/wallpapers/." \
+        "$DESTDIR/usr/share/omnios/wallpapers/"
+  # Plymouth theme (also shipped by the plymouth recipe build)
+  mkdir -p "$DESTDIR/usr/share/plymouth/themes/omnios"
+  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/plymouth/themes/omnios/." \
+        "$DESTDIR/usr/share/plymouth/themes/omnios/"
+}

@@ -1,0 +1,8 @@
+PKGNAME=oh-my-posh
+PKGVER=26.14.2
+PKGDESC="Prompt theme engine (Night Owl theme vendored by omnios-magikos-config)"
+SOURCE_URL="https://github.com/JanDeDobbeleer/oh-my-posh/releases/download/v$PKGVER/posh-linux-amd64"
+SOURCE_FILE="posh-linux-amd64"
+build() {
+  install -Dm755 "$SRCDIR/posh-linux-amd64" "$DESTDIR/usr/bin/oh-my-posh"
+}

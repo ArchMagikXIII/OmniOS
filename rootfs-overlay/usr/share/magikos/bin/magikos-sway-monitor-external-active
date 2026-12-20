@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# magikos:summary=Returns true when the compositor has an active external monitor
+# magikos:hidden=true
+
+swaymsg -t get_outputs -r 2>/dev/null | jq -e '.[] | select(.name | test("^(eDP|LVDS|DSI)-") | not) | select(.active == true)' >/dev/null 2>&1

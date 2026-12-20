@@ -1,0 +1,21 @@
+PKGNAME=sddm
+PKGVER=0.21.0
+PKGDESC="Display manager (with Plymouth wait drop-in; MagikOS setup)"
+SOURCE_URL="https://github.com/sddm/sddm/releases/download/v$PKGVER/sddm-$PKGVER.tar.gz"
+DEPENDS="qt6-base qt6-declarative qt6-wayland polkit elogind systemd"
+build() {
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_JOURNAL_SYSTEM=TRUE -DUSE_QT6=TRUE
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+  # MagikOS drop-ins borrowed verbatim: theme=magikos->omnios, wayland/sway,
+  # and the sddm.service.d wait-for-plymouth guard.
+  mkdir -p "$DESTDIR/etc/sddm.conf.d" "$DESTDIR/etc/systemd/system/sddm.service.d"
+  cp "$OMNIOS_ROOT/rootfs-overlay/etc/sddm.conf.d/10-wayland.conf" \
+     "$DESTDIR/etc/sddm.conf.d/10-wayland.conf"
+  sed 's/Current=magikos/Current=omnios/' \
+     "$OMNIOS_ROOT/rootfs-overlay/etc/sddm.conf.d/10-theme.conf" \
+     > "$DESTDIR/etc/sddm.conf.d/10-theme.conf"
+  cp "$OMNIOS_ROOT/rootfs-overlay/etc/systemd/system/sddm.service.d/10-wait-for-plymouth.conf" \
+     "$DESTDIR/etc/systemd/system/sddm.service.d/10-wait-for-plymouth.conf"
+}

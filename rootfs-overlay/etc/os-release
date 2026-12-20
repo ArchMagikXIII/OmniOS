@@ -1,0 +1,8 @@
+NAME="OmniOS"
+PRETTY_NAME="OmniOS 0.1.0"
+ID=omnios
+ID_LIKE=""
+BUILD_ID="lfs"
+VERSION_ID="0.1.0"
+HOME_URL="https://github.com/ArchMagikXIII/OmniOS"
+BUG_REPORT_URL="https://github.com/ArchMagikXIII/OmniPM/issues"

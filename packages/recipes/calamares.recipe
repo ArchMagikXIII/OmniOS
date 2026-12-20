@@ -1,0 +1,15 @@
+PKGNAME=calamares
+PKGVER=3.3.14
+PKGDESC="Calamares installer (live ISO only; not installed by default)"
+SOURCE_URL="https://github.com/calamares/calamares/releases/download/v$PKGVER/calamares-$PKGVER.tar.gz"
+DEPENDS="qt6-base qt6-declarative kcoreaddons kpmcore"
+build() {
+  # Calamares is a live-environment tool. Install it staged so
+  # iso/build-iso.sh can overlay $DESTDIR/usr onto the live rootfs when
+  # CALAMARES_PREFIX points here. It is deliberately not a dependency of
+  # the installed system.
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_LIBDIR=lib -DWITH_QT6=ON -DBUILD_TESTING=OFF
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}

@@ -1,0 +1,527 @@
+#!/bin/bash
+# Chapter 7/8-style base system build inside the OmniOS rootfs chroot.
+# Host side (default): prepares $ROOTFS, mounts pseudo-fs, enters chroot
+# and re-runs this script with --in-chroot. In-chroot side: builds every
+# package in base-packages.list in order with /usr prefix.
+set -euo pipefail
+HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/versions.env"
+ROOTFS=${ROOTFS:-"$HERE/../work/rootfs"}
+SRC_DIR=${SRC_DIR:-"$HERE/../work/sources"}
+
+if [[ ${1:-} != --in-chroot ]]; then
+  echo "==> preparing $ROOTFS"
+  TOOLS_SRC=${OMNIOS_PREFIX:-$HOME/omnios-tools}
+  mkdir -p "$ROOTFS"/{usr/{lib,lib64,bin,sbin,include},proc,sys,dev/run,run,dev/pts,sys/fs/cgroup,etc,root,sources,tmp/lfs,var/{log,cache,lib}}
+  ln -sfn usr/lib "$ROOTFS/lib" 2>/dev/null || true
+  ln -sfn usr/bin "$ROOTFS/bin" 2>/dev/null || true
+  ln -sfn usr/lib64 "$ROOTFS/lib64" 2>/dev/null || true
+  ln -sfn ../run "$ROOTFS/var/run" 2>/dev/null || true
+  # Dynamic linker search paths (ldconfig cache is built after glibc).
+  printf '/usr/lib\n/usr/lib64\n' > "$ROOTFS/etc/ld.so.conf"
+  # Extract source dirs on the host: the in-chroot bootstrap tar may lack
+  # xz/zstd support. Do not copy the tarballs themselves into the rootfs
+  # (large, and not needed after extraction). Match real archive suffixes
+  # only (.tar.sign is not an archive) and use the tarball's own top-level
+  # dir name. Skip kernel/firmware: 03-boot.sh handles those directly.
+  # Start clean so stale, partly extracted dirs from older runs cannot
+  # hide files such as configure or build-aux.
+  rm -rf "$ROOTFS/sources"; mkdir -p "$ROOTFS/sources"
+  for t in "$SRC_DIR"/*.tar.gz "$SRC_DIR"/*.tar.xz "$SRC_DIR"/*.tar.bz2 "$SRC_DIR"/*.tgz; do
+    [[ -f $t ]] || continue
+    case $(basename "$t") in linux-*|linux-firmware-*) continue ;; esac
+    top=$(tar -tf "$t" 2>/dev/null | head -1 | cut -d/ -f1 || true)
+    [[ -n $top ]] || { echo "SKIP bad archive $t" >&2; continue; }
+    case $top in linux-*|linux-firmware-*) continue ;; esac
+    d="$ROOTFS/sources/$top"
+    # Always re-extract pristine: older in-place builds polluted these dirs.
+    rm -rf "$d"; mkdir -p "$d"
+    tar --no-same-owner -xf "$t" -C "$d" --strip-components=1 || true
+  done
+  cp "$SRC_DIR/SHA256SUMS" "$ROOTFS/sources/" 2>/dev/null || true
+  # libxcrypt's release tarball ships configure.ac only; generate configure
+  # here with the host's autotools (in-chroot autoconf is not built yet).
+  if [[ -f $ROOTFS/sources/libxcrypt-4.4.38/configure.ac && \
+        ! -x $ROOTFS/sources/libxcrypt-4.4.38/configure ]] && command -v autoreconf >/dev/null; then
+    ( cd "$ROOTFS/sources/libxcrypt-4.4.38" && autoreconf -fi ) >/dev/null 2>&1 || true
+  fi
+  # Seed /tools with the cross toolchain (relocated whole tree: gcc/binutils
+  # find their sysroot relative to argv0) + glibc runtime for /usr.
+  if [[ ! -e $ROOTFS/tools/bin/gcc ]]; then
+    echo "==> seeding /tools from $TOOLS_SRC"
+    mkdir -p "$ROOTFS/tools"; rsync -a "$TOOLS_SRC"/. "$ROOTFS/tools/"
+  fi
+  # Some Makefiles (lz4, zstd) hardcode `cc`; the toolchain only ships gcc.
+  ln -sfn gcc "$ROOTFS/tools/bin/cc"
+  mkdir -p "$ROOTFS/usr/lib64"
+  cp -a "$TOOLS_SRC/usr/lib64/." "$ROOTFS/usr/lib64/" 2>/dev/null || true
+  cp -a "$TOOLS_SRC/usr/include/." "$ROOTFS/usr/include/" 2>/dev/null || true
+  cp -a "$TOOLS_SRC/$(uname -m)-pc-linux-gnu/include/." "$ROOTFS/usr/include/" 2>/dev/null || true
+  # Point the cross toolchain's sysroot target dirs at /usr. Stage-1
+  # packages are built before the native gcc and must see headers/libs
+  # that earlier packages installed into /usr (zlib, openssl, ncurses,
+  # readline, libffi, ...). Without these symlinks the cross compiler only
+  # looks in /tools/usr/{include,lib64} and misses them.
+  if [[ -d $ROOTFS/tools/usr && ! -L $ROOTFS/tools/usr/include ]]; then
+    rm -rf "$ROOTFS/tools/usr/include" "$ROOTFS/tools/usr/lib64" "$ROOTFS/tools/usr/lib"
+    ln -sfn /usr/include "$ROOTFS/tools/usr/include"
+    ln -sfn /usr/lib64 "$ROOTFS/tools/usr/lib64"
+    ln -sfn /usr/lib "$ROOTFS/tools/usr/lib"
+  fi
+  # /bin/sh must exist before any configure script can run in-chroot.
+  ln -sfn /tools/bin/bash "$ROOTFS/usr/bin/sh"
+  # The cross toolchain was configured with absolute sysroot/prefix under
+  # $HOME/omnios-tools; inside the chroot that path must resolve to /tools
+  # or gcc/g++/ld cannot find headers and libraries. Seeded here, removed
+  # again at the end of the in-chroot build.
+  mkdir -p "$ROOTFS/home/magikxiii"
+  ln -sfn /tools "$ROOTFS/home/magikxiii/omnios-tools"
+  # Temporary bootstrap tools (bash/make/coreutils/perl...) cross-built.
+  ROOTFS="$ROOTFS" SRC_DIR="$SRC_DIR" "$HERE/bootstrap-tools.sh" || \
+    { echo "bootstrap-tools failed; fix and re-run 02-base.sh" >&2; exit 1; }
+  cp -a "$HERE/../rootfs-overlay/." "$ROOTFS/" 2>/dev/null || true
+  cp "$HERE/versions.env" "$HERE/base-packages.list" "$ROOTFS/root/"
+  cp "$HERE/02-base.sh" "$ROOTFS/root/"
+  cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
+  # Run the in-chroot build. As real root use chroot with per-device bind
+  # mounts (user namespaces cannot bind host device nodes writable).
+  # Unprivileged, use bubblewrap: it creates a working /dev inside its
+  # own user namespace. This lets a normal user run the whole build.
+  RUN_ENV=(HOME=/root TERM="${TERM:-xterm}" PATH=/tools/bin:/usr/bin:/usr/sbin
+    LD_LIBRARY_PATH=/tools/lib:/usr/lib:/usr/lib64)
+  if [[ $EUID -eq 0 ]]; then
+    echo "==> entering chroot"
+    mount -t proc proc "$ROOTFS/proc" 2>/dev/null || true
+    mount -t sysfs sysfs "$ROOTFS/sys" 2>/dev/null || true
+    rm -f "$ROOTFS/dev/null" "$ROOTFS/dev/zero" "$ROOTFS/dev/full" "$ROOTFS/dev/random" "$ROOTFS/dev/urandom" 2>/dev/null || true
+    if mount -t tmpfs tmpfs "$ROOTFS/dev" 2>/dev/null; then
+      mkdir -p "$ROOTFS/dev/pts" "$ROOTFS/dev/shm"
+      mount -t devpts devpts "$ROOTFS/dev/pts" 2>/dev/null || true
+      for d in null zero full random urandom tty; do
+        touch "$ROOTFS/dev/$d"; mount --bind "/dev/$d" "$ROOTFS/dev/$d" 2>/dev/null || true
+      done
+      ln -sfn /proc/self/fd "$ROOTFS/dev/fd" 2>/dev/null || true
+      ln -sfn /proc/self/fd/0 "$ROOTFS/dev/stdin" 2>/dev/null || true
+      ln -sfn /proc/self/fd/1 "$ROOTFS/dev/stdout" 2>/dev/null || true
+      ln -sfn /proc/self/fd/2 "$ROOTFS/dev/stderr" 2>/dev/null || true
+      mount -t tmpfs tmpfs "$ROOTFS/dev/shm" 2>/dev/null || true
+    fi
+    rc=0
+    chroot "$ROOTFS" /tools/bin/env -i "${RUN_ENV[@]}" \
+      /tools/bin/bash /root/02-base.sh --in-chroot || rc=$?
+    umount -R "$ROOTFS/dev" 2>/dev/null || true
+    umount -R "$ROOTFS/sys" 2>/dev/null || true
+    umount -R "$ROOTFS/proc" 2>/dev/null || true
+    exit $rc
+  elif command -v bwrap >/dev/null; then
+    echo "==> entering rootfs via bubblewrap (rootless)"
+    bwrap --unshare-user --uid 0 --gid 0 \
+      --bind "$ROOTFS" / --dev /dev --proc /proc --ro-bind /sys /sys \
+      --tmpfs /tmp --tmpfs /run \
+      /tools/bin/env -i "${RUN_ENV[@]}" \
+      /tools/bin/bash /root/02-base.sh --in-chroot
+    exit $?
+  else
+    echo "need root (sudo), or install bubblewrap to build rootless" >&2
+    exit 1
+  fi
+fi
+
+# ---------------- in-chroot build ----------------
+export LC_ALL=C
+export FORCE_UNSAFE_CONFIGURE=1
+export SOURCES=/sources
+MAKEFLAGS=${MAKEFLAGS:--j"$(nproc)"}; export MAKEFLAGS
+# meson defaults to libdir=lib64 on this image; autotools uses lib.
+PKGCONF_PATH=/usr/lib/pkgconfig:/usr/lib64/pkgconfig:/usr/share/pkgconfig
+
+build_one() { # build_one <name> <version>
+  local name=$1 ver=$2
+  echo "==> base: $name $ver"
+  local dir="/tmp/lfs/$name"
+  # Prefer pre-extracted source dirs (host side extracted them); fall back
+  # to tarballs (filenames vary: Python-, NetworkManager-, sqlite-autoconf-).
+  local extracted
+  extracted=$(ls -d "$SOURCES"/*/ 2>/dev/null | grep -i "/${name}[-_][^/]*${ver}/" | head -1 || true)
+  [[ -z $extracted ]] && extracted=$(ls -d "$SOURCES"/*/ 2>/dev/null | grep -i -- "${ver}/" | head -1 || true)
+  # Tarballs whose top-level dir has no version (e.g. icu4c -> icu/).
+  [[ -z $extracted && -d "$SOURCES/$name" ]] && extracted="$SOURCES/$name/"
+  if [[ -n $extracted ]]; then
+    # Always build in a fresh copy: building in-place in /sources leaves
+    # stale artifacts (corrupt config.status etc.) across reruns.
+    rm -rf "$dir"; mkdir -p "$dir"
+    cp -a "${extracted%/}/." "$dir"/
+  else
+    local src
+    src=$(ls "$SOURCES/" 2>/dev/null | grep -i "^${name}[-_][^/]*${ver}\.tar\." | head -1 || true)
+    [[ -z $src ]] && src=$(ls "$SOURCES/" 2>/dev/null | grep -i -- "${ver}\.tar\." | head -1 || true)
+    [[ -n $src ]] || { echo "SKIP $name: no source in $SOURCES" >&2; return 1; }
+    rm -rf "$dir"; mkdir -p "$dir"
+    tar --no-same-owner -xf "$SOURCES/$src" -C "$dir" --strip-components=1
+  fi
+  ( cd "$dir"
+    export PKG_CONFIG_PATH=$PKGCONF_PATH
+    case $name in
+      man-pages) make prefix=/usr install ;;
+      bzip2)
+        # Default Makefile only installs the static lib; some later
+        # packages (systemd, python _bz2) need the shared library.
+        make -f Makefile-libbz2_so
+        install -Dm755 bzip2-shared /tmp/bzip2-shared
+        install -Dm644 libbz2.so.1.0.8 /usr/lib/libbz2.so.1.0.8
+        ln -sfn libbz2.so.1.0.8 /usr/lib/libbz2.so.1.0
+        ln -sfn libbz2.so.1.0.8 /usr/lib/libbz2.so
+        make clean && make && make PREFIX=/usr install
+        install -m755 /tmp/bzip2-shared /usr/bin/bzip2 ;;
+      lz4) make && make PREFIX=/usr install ;;
+      zstd) make && make PREFIX=/usr install ;;
+      ncurses)
+        ./configure --prefix=/usr --mandir=/usr/share/man --with-shared \
+          --without-debug --without-normal --without-ada --enable-widec \
+          --disable-stripping --enable-pc-files \
+          --with-pkg-config-libdir=/usr/lib/pkgconfig && make && make install
+        # Wide-char build installs only libncursesw.so / ncursesw.pc.
+        # readline links -lncurses; procps-ng asks pkg-config (ncursesw
+        # first, then ncurses). Provide the non-wide aliases.
+        for l in ncurses form panel menu; do
+          [[ -e /usr/lib/lib${l}w.so ]] && ln -sfn "lib${l}w.so" "/usr/lib/lib${l}.so"
+          [[ -f /usr/lib/pkgconfig/${l}w.pc ]] && ln -sfn "${l}w.pc" "/usr/lib/pkgconfig/${l}.pc"
+        done
+        ln -sfn libncursesw.so /usr/lib/libcurses.so
+        # Wide-char headers install flat in /usr/include but some sources
+        # (gptfdisk) include <ncursesw/ncurses.h>.
+        ln -sfn . /usr/include/ncursesw ;;
+      readline)
+        ./configure --prefix=/usr --disable-static --with-curses && make SHLIB_LIBS=-lncursesw && make install ;;
+      bash)
+        CFLAGS="-O2 -std=gnu89 -Wno-implicit-function-declaration -Wno-int-conversion" \
+          ./configure --prefix=/usr --without-bash-malloc \
+          --with-installed-readline --bindir=/usr/bin && make && make install ;;
+      perl)
+        ./Configure -des -Dprefix=/usr -Dusethreads -Duseshrplib \
+          -Doptimize="-O2" && make && make install ;;
+      pkgconf)
+        ./configure --prefix=/usr \
+          --with-pkg-config-dir=/usr/lib/pkgconfig:/usr/share/pkgconfig \
+          && make && make install
+        # Some build systems call `pkg-config`; provide the alias if the
+        # install did not create it.
+        [[ -e /usr/bin/pkg-config ]] || ln -sfn pkgconf /usr/bin/pkg-config ;;
+      openssl)
+        ./Configure --prefix=/usr --openssldir=/etc/ssl --libdir=lib \
+          shared zlib && make && make install_sw ;;
+      python)
+        ./configure --prefix=/usr --enable-shared --with-ensurepip=yes \
+          && make && make install ;;
+      markupsafe|jinja2)
+        # Pure-Python modules needed by systemd's meson build. MarkupSafe's
+        # _native.py fallback works without compiling the C speedups.
+        site=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+        mkdir -p "$site/$name"
+        cp -a "src/$name/." "$site/$name/" ;;
+      cpio)
+        ./configure --prefix=/usr --disable-nls && make && make install ;;
+      libxcrypt)
+        [[ -x configure ]] || autoreconf -fi
+        ./configure --prefix=/usr --disable-obsolete-api \
+          && make && make install ;;
+      glibc)
+        # Native glibc rebuild (fresh objdir: stale config.status breaks
+        # reruns, like the toolchain build).
+        rm -rf /tmp/lfs/glibc-obj
+        mkdir -p /tmp/lfs/glibc-obj && cd /tmp/lfs/glibc-obj
+        echo "rootsbindir=/usr/sbin" > configparms
+        "$dir/configure" --prefix=/usr --disable-werror \
+          || return 1
+        # Drop the post-install test: it links against every glibc
+        # soname, including -lnsl/-lnss_dns which have no dev symlink
+        # here, and would fail after a good install.
+        sed -i '/test-installation\.pl/d' "$dir/Makefile"
+        make && make install ;;
+      binutils)
+        ./configure --prefix=/usr --disable-nls --disable-werror \
+          --disable-gprofng --enable-plugin && make && make install ;;
+      gcc)
+        for p in gmp mpfr mpc isl; do
+          f=$(ls -d /sources/${p}-*/ 2>/dev/null | head -1)
+          [[ -n $f ]] && cp -a "${f%/}" "$p"
+        done
+        ./configure --prefix=/usr --enable-languages=c,c++ --disable-multilib \
+          --disable-bootstrap --disable-nls --disable-werror \
+          && make && make install ;;
+      flex)
+        ./configure --prefix=/usr --disable-nls && make && make install ;;
+      bc)
+        # bc's fix-libmath_h script calls `ed` (not in the base). Do the
+        # same line edits with python3 (already installed at this point).
+        cat > bc/fix-libmath_h <<'PY'
+#!/usr/bin/env python3
+lines = open('libmath.h').read().splitlines()
+out = ['{"' + lines[0] + '",']
+out += ['"' + l + '",' for l in lines[1:-1]]
+out[-1] = out[-1][:-1] + ',0}'
+open('libmath.h', 'w').write('\n'.join(out) + '\n')
+PY
+        chmod +x bc/fix-libmath_h
+        ./configure --prefix=/usr && make && make install ;;
+      gperf)
+        ./configure --prefix=/usr --disable-c++ && make && make install ;;
+      meson)
+        # Meson is pure Python and its setup.py needs setuptools, which
+        # Python 3.13's ensurepip no longer ships. Install the package
+        # directory and entry script directly.
+        site=$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+        mkdir -p "$site"
+        cp -a mesonbuild "$site/"
+        install -Dm755 meson.py /usr/bin/meson ;;
+      ninja) python3 configure.py --bootstrap && install -m755 ninja /usr/bin/ ;;
+      cmake)
+        ./bootstrap --prefix=/usr --parallel="$(nproc)" && make && make install ;;
+      sqlite)
+        ./configure --prefix=/usr --disable-static \
+          CFLAGS="-O2 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_COLUMN_METADATA" \
+          && make && make install ;;
+      libxml2)
+        ./configure --prefix=/usr --without-python --disable-static \
+          && make && make install ;;
+      glib)
+        meson setup build --prefix=/usr --buildtype=plain \
+          -Dtests=false -Dnls=disabled -Dselinux=disabled \
+          -Dman=false -Dintrospection=disabled -Ddocumentation=false \
+          && ninja -C build && ninja -C build install ;;
+      icu)
+        # The icu4c tarball has the configure script in source/.
+        cd source && ./configure --prefix=/usr && make && make install ;;
+      libcap)
+        # No PAM and no Go in the base: skip pam_cap and the Go bindings.
+        make PAM_CAP=no GOLANG=no && \
+          make PAM_CAP=no GOLANG=no RAISE_SETFCAP=no lib=/usr/lib PKGCONFIGDIR=/usr/lib/pkgconfig \
+            install ;;
+      attr)
+        ./configure --prefix=/usr --disable-static && make && make install ;;
+      acl)
+        ./configure --prefix=/usr --disable-static && make && make install ;;
+      shadow)
+        ./configure --prefix=/usr --without-libbsd --disable-nls \
+          --disable-static --with-group-name-max-length=32 \
+          && make && make install ;;
+      util-linux)
+        ./configure --prefix=/usr --disable-nls --disable-liblastlog2 \
+          --disable-makeinstall-chown --without-python --disable-static \
+          && make && make install ;;
+      e2fsprogs)
+        ./configure --prefix=/usr --sysconfdir=/etc --disable-nls \
+          --disable-uuidd --enable-symlink-install && make && make install ;;
+      btrfs-progs)
+        # Base has no libudev/lzo yet; convert and python bindings are optional.
+        ./configure --prefix=/usr --disable-documentation --disable-static \
+          --disable-libudev --disable-lzo --disable-convert --disable-python \
+          && make && make install ;;
+      gptfdisk)
+        # Skip sgdisk (needs popt); gdisk/cgdisk/fixparts have no extra deps.
+        make gdisk cgdisk fixparts && \
+          install -Dm755 gdisk /usr/sbin/gdisk && \
+          install -Dm755 cgdisk /usr/sbin/cgdisk && \
+          install -Dm755 fixparts /usr/sbin/fixparts ;;
+      kmod)
+        # --disable-maintainer-mode stops make from re-running aclocal
+        # (the release tarball's generated files must be used as-is).
+        ./configure --prefix=/usr --sysconfdir=/etc --disable-static \
+          --disable-manpages --disable-maintainer-mode \
+          --with-openssl --with-zstd \
+          && make && make install ;;
+      systemd)
+        # Merged /usr (split-usr is deprecated/auto), no man/html/translation
+        # builds, no BPF. Needs python3 + jinja2 (installed earlier) + gperf.
+        meson setup build --prefix=/usr --buildtype=plain \
+          -Ddefault-dnssec=no -Dtests=false \
+          -Dman=false -Dhtml=false -Dtranslations=false \
+          -Dbpf-framework=false \
+          && ninja -C build && ninja -C build install ;;
+      dbus)
+        meson setup build --prefix=/usr --buildtype=plain \
+          -Dinstalled_tests=false -Dmodular_tests=disabled \
+          -Ddoxygen_docs=disabled -Dducktype_docs=disabled \
+          -Dxml_docs=disabled -Dselinux=disabled -Dapparmor=disabled \
+          -Dlibaudit=disabled \
+          && ninja -C build && ninja -C build install ;;
+      duktape)
+        make -f Makefile.sharedlibrary && \
+          make -f Makefile.sharedlibrary install INSTALL_PREFIX=/usr LIBDIR=/lib ;;
+      polkit)
+        meson setup build --prefix=/usr --buildtype=plain -Dtests=false \
+          -Dman=false -Dexamples=false -Dgtk_doc=false -Dintrospection=false \
+          -Dsession_tracking=libsystemd-login -Djs_engine=duktape \
+          -Dauthfw=shadow \
+          && ninja -C build && ninja -C build install ;;
+      sudo)
+        ./configure --prefix=/usr --libexecdir=/usr/lib \
+          --with-env-editor --disable-nls && make && make install ;;
+      curl)
+        ./configure --prefix=/usr --with-openssl --without-libpsl \
+          --disable-static --disable-docs && make && make install ;;
+      wget)
+        ./configure --prefix=/usr --sysconfdir=/etc --without-libpsl \
+          --with-ssl=openssl --disable-nls && make && make install ;;
+      git)
+        # No gettext in the base: skip po/ (msgfmt would be needed).
+        # configure writes NO_GETTEXT= to config.mak.autogen; flip it.
+        ./configure --prefix=/usr --sysconfdir=/etc \
+          --with-gitconfig=/etc/gitconfig --without-python \
+          && sed -i 's/^NO_GETTEXT=.*/NO_GETTEXT=YesPlease/' config.mak.autogen \
+          && make NO_GETTEXT=YesPlease \
+          && make NO_GETTEXT=YesPlease install ;;
+      jq)
+        ./configure --prefix=/usr --disable-docs --disable-maintainer-mode \
+          --with-oniguruma=builtin && make && make install ;;
+      rsync)
+        ./configure --prefix=/usr --disable-md2man --disable-openssl \
+          --disable-xxhash && make && make install ;;
+      openssh)
+        ./configure --prefix=/usr --sysconfdir=/etc/ssh \
+          --with-privsep-path=/var/empty/sshd \
+          --disable-strip && make && make install-nokeys ;;
+      networkmanager)
+        # xsltproc (for manpages) is absent and docs=false; meson still
+        # insists on finding it at configure time, so make it optional.
+        sed -i "s/find_program('xsltproc')/find_program('xsltproc', required: false)/" meson.build
+        meson setup build --prefix=/usr --buildtype=plain \
+          -Dsession_tracking=systemd -Dpolkit=true -Dwifi=true \
+          -Dsystemd_journal=true -Dselinux=false -Dlibaudit=no \
+          -Dovs=false -Dppp=false -Dmodem_manager=false \
+          -Dnm_cloud_setup=false -Debpf=false -Dteamdctl=false \
+          -Dtests=no -Ddocs=false -Dintrospection=false -Dvapi=false \
+          -Dnmcli=true -Dnmtui=false -Dqt=false -Dlibpsl=false \
+          -Dcrypto=null -Dconcheck=true -Dreadline=libreadline \
+          && ninja -C build && ninja -C build install ;;
+      iwd)
+        ./configure --prefix=/usr --enable-systemd-service \
+          --with-dbus-datadir=/usr/share/dbus-1 \
+          --with-dbus-busdir=/usr/share/dbus-1/system-services \
+          --with-systemd-unitdir=/usr/lib/systemd/system \
+          --disable-manual-pages && make && make install ;;
+      wpa_supplicant)
+        cp -a wpa_supplicant/defconfig wpa_supplicant/.config
+        # No libnl in the base: build without nl80211/macsec (iwd owns
+        # nl80211 Wi-Fi); keep wired/WEXT drivers.
+        sed -i -e 's/^CONFIG_DRIVER_NL80211=y/# CONFIG_DRIVER_NL80211 is not set/' \
+          -e 's/^CONFIG_LIBNL32=y/# CONFIG_LIBNL32 is not set/' \
+          -e 's/^CONFIG_DRIVER_MACSEC_LINUX=y/# CONFIG_DRIVER_MACSEC_LINUX is not set/' \
+          -e 's/^CONFIG_MACSEC=y/# CONFIG_MACSEC is not set/' \
+          wpa_supplicant/.config
+        ( cd wpa_supplicant && make BINDIR=/usr/sbin && make BINDIR=/usr/sbin install ) ;;
+      elfutils)
+        ./configure --prefix=/usr --disable-nls --disable-debuginfod \
+          --disable-libdebuginfod --program-prefix=eu- \
+          && make && make install ;;
+      busybox)
+        out=$(mktemp -d)
+        make defconfig
+        # BusyBox has no olddefconfig target: edit .config directly. Build
+        # static; install only the busybox binary (no applet links).
+        sed -i 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/; \
+          s/^CONFIG_INSTALL_APPLET_SYMLINKS=y/# CONFIG_INSTALL_APPLET_SYMLINKS is not set/; \
+          s/^# CONFIG_INSTALL_APPLET_DONT is not set/CONFIG_INSTALL_APPLET_DONT=y/' .config
+        make && make CONFIG_PREFIX="$out" install
+        install -Dm755 "$out/bin/busybox" /usr/bin/busybox
+        [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh ;;
+      procps-ng)
+        ./configure --prefix=/usr --disable-nls --disable-kill \
+          && make && make install ;;
+      psmisc)
+        ./configure --prefix=/usr --disable-nls && make && make install ;;
+      dracut)
+        ./configure --prefix=/usr --sysconfdir=/etc --disable-documentation \
+          && make && make install ;;
+      *)
+        if [[ -x configure ]]; then
+          ./configure --prefix=/usr && make && make install
+        elif [[ -f meson.build ]]; then
+          meson setup build --prefix=/usr --buildtype=plain && ninja -C build && ninja -C build install
+        elif [[ -f CMakeLists.txt ]]; then
+          cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release && cmake --build build && cmake --install build
+        else
+          echo "SKIP $name: no recognised build system" >&2
+        fi ;;
+    esac )
+  local rc=$?
+  # Refresh the loader cache so newly installed /usr/lib libraries are
+  # visible to the next package's configure tests and binaries.
+  if [[ $rc -eq 0 && -x /usr/sbin/ldconfig ]]; then
+    /usr/sbin/ldconfig 2>/dev/null || true
+  fi
+  return $rc
+}
+
+# Native rebuilds (glibc early, binutils/gcc after perl) are in the list;
+# only the gcc prerequisite tarballs are skipped as standalone packages.
+failures=0; total=0
+DONE=/root/base-done; touch "$DONE"
+while read -r name ver urlt extra; do
+  [[ -n ${name:-} && $name != \#* ]] || continue
+  [[ $name == linux-headers ]] && continue   # headers seeded from toolchain sysroot
+  case $name in gmp|mpfr|mpc|isl) continue ;; esac  # gcc prerequisites (built via gcc)
+  if grep -qx "$name" "$DONE"; then
+    echo "==> base: $name $ver (cached)"; total=$((total+1)); continue
+  fi
+  total=$((total+1))
+  if build_one "$name" "$ver"; then
+    echo "$name" >> "$DONE"
+    [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
+  else
+    echo "WARNING: $name failed, continuing" >&2; failures=$((failures+1))
+  fi
+done < /root/base-packages.list
+# /usr/bin/sh must survive without /tools once /tools is removed/deprecated.
+[[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
+[[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
+echo "==> base build: $((total-failures))/$total packages succeeded"
+
+# Essential system files (LFS "system configuration" chapter, compressed)
+cat > /etc/passwd <<EOF
+root:x:0:0:root:/root:/bin/bash
+systemd-network:x:101:103:systemd Network Management:/run/systemd/netif:/usr/sbin/nologin
+systemd-resolve:x:102:104:systemd Resolver:/run/systemd/resolve:/usr/sbin/nologin
+systemd-journal-gateway:x:103:105:systemd Journal Gateway:/run/systemd/journal-gateway:/usr/sbin/nologin
+messagebus:x:104:106:system Message Bus:/nonexistent:/usr/sbin/nologin
+polkitd:x:105:107:systemd PolicyKit Daemon:/run/polkitd:/usr/sbin/nologin
+sshd:x:106:65534::/var/empty/sshd:/usr/sbin/nologin
+EOF
+echo "root:x:19565:0:99999:7:::" > /etc/shadow; chmod 640 /etc/shadow
+cat > /etc/group <<EOF
+root:x:0:
+bin:x:1:root
+sys:x:100:
+kmem:x:101:
+wheel:x:102:root
+tty:x:103:
+disk:x:104:
+lp:x:105:
+video:x:106:
+audio:x:107:
+netdev:x:108:
+users:x:109:
+utmp:x:110:
+input:x:111:
+systemd-network:x:103:
+systemd-resolve:x:104:
+systemd-journal:x:105:
+messagebus:x:106:
+polkitd:x:107:
+sshd:x:106:
+EOF
+mkdir -p /var/empty/sshd; chmod 711 /var/empty/sshd
+ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true
+# Default shell is Fish, but bash must exist for system scripts; root gets fish too.
+grep -q "^/usr/bin/fish$" /etc/shells || echo "/usr/bin/fish" >> /etc/shells
+grep -q "^/bin/bash$" /etc/shells || echo "/bin/bash" >> /etc/shells
+
+echo "omnios" > /etc/hostname
+cat >> /etc/hosts <<EOF
+127.0.0.1 localhost
+::1 localhost ip6-localhost ip6-loopback
+EOF
+touch /var/log/{btmp,lastlog,faillog,wtmp}
+# Remove the sysroot-path shim (see host-side seeding) so /home ships clean.
+rm -rf /home/magikxiii
+echo "==> base system built in $ROOTFS"

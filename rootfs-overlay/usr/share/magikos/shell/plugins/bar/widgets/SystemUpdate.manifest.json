@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "magikos.system-update",
+  "name": "Magikos update",
+  "version": "1.0.0",
+  "author": "Magikos",
+  "description": "Indicates available Magikos updates",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "SystemUpdate.qml"
+  },
+  "barWidget": {
+    "displayName": "Magikos update",
+    "description": "Indicates available Magikos updates",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

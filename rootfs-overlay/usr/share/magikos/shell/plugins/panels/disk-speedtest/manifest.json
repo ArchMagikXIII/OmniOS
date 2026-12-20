@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "magikos.disk-speedtest",
+  "name": "Disk speed test",
+  "version": "1.0.0",
+  "author": "Magikos",
+  "description": "Live disk write and read speed dials. Summon with: magikos-shell shell summon magikos.disk-speedtest",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "Panel.qml"
+  }
+}

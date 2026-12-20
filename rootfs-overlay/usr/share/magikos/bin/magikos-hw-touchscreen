@@ -1,0 +1,6 @@
+#!/bin/bash
+
+# magikos:summary=Print the detected touchscreen or tablet device name
+
+device=$(swaymsg -t get_seats -r | jq -r '[.[].devices[] | select(.type == "touch" or .type == "tablet_tool") | .name] | first // empty')
+[[ -n $device ]] && echo "$device"

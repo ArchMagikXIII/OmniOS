@@ -1,0 +1,12 @@
+PKGNAME=alacritty
+PKGVER=0.15.1
+PKGDESC="GPU-accelerated terminal written in Rust"
+SOURCE_URL="https://github.com/alacritty/alacritty/releases/download/v$PKGVER/Alacritty-v$PKGVER.tar.gz"
+SOURCE_FILE="Alacritty-v$PKGVER.tar.gz"
+DEPENDS="wayland freetype fontconfig"
+build() {
+  cargo build --release --locked
+  install -Dm755 target/release/alacritty "$DESTDIR/usr/bin/alacritty"
+  install -Dm644 alacritty.yml "$DESTDIR/usr/share/doc/alacritty/example.yml" 2>/dev/null || true
+  install -Dm644 extra/linux/Alacritty.desktop "$DESTDIR/usr/share/applications/Alacritty.desktop" 2>/dev/null || true
+}

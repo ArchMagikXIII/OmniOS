@@ -1,0 +1,7 @@
+#!/bin/bash
+# magikos-branding-about — show MagikOS ASCII art
+# magikos:summary=Show the MagikOS ASCII art used by the About screen
+
+export MAGIKOS_PATH="${MAGIKOS_PATH:-/usr/share/magikos}"
+
+cat "$MAGIKOS_PATH/config/branding/about.txt" 2>/dev/null || echo "MagikOS"

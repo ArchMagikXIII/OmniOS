@@ -1,0 +1,23 @@
+#!/bin/bash
+
+# magikos:summary=Reinstall all default Magikos packages from the stable channel
+# magikos:requires-sudo=true
+
+
+export MAGIKOS_PATH="${MAGIKOS_PATH:-/usr/share/magikos}"
+
+set -e
+
+source magikos-pkg-backend
+
+# Reinstall all default Magikos packages from the stable channel and downgrade any packages that are too new.
+
+# Set the package repository to the stable mirrors
+magikos-refresh-pacman
+
+# Downgrade any packages to the stable setup
+sudo env MAGIKOS_UPDATE_PACMAN=1 pacman -Suu --noconfirm
+
+# Ensure all packages are installed
+mapfile -t packages < <(grep -v '^#' "$MAGIKOS_PATH/install/magikos-base.packages" | grep -v '^$')
+sudo "${PKG_INSTALL_CMD[@]}" "${packages[@]}"

@@ -1,0 +1,11 @@
+PKGNAME=aquamarine
+PKGVER=0.8.0
+PKGDESC="Hyprland graphics backend library"
+SOURCE_URL="https://github.com/hyprwm/aquamarine/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="aquamarine-$PKGVER.tar.gz"
+DEPENDS="wayland libdrm mesa libinput libxkbcommon pixman"
+build() {
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}

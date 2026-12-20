@@ -1,0 +1,11 @@
+PKGNAME=wlroots
+PKGVER=0.19.1
+PKGDESC="Wayland compositor library (sway/hyprland dependency)"
+SOURCE_URL="https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$PKGVER/wlroots-$PKGVER.tar.gz"
+SOURCE_FILE="wlroots-$PKGVER.tar.gz"
+DEPENDS="wayland pixman libinput libxkbcommon mesa libdrm hwdata"
+build() {
+  meson setup build --prefix=/usr --buildtype=plain
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

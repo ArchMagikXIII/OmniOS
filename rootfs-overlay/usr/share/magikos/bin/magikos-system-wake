@@ -1,0 +1,9 @@
+#!/bin/bash
+
+# magikos:summary=Wake displays and restore brightness after idle
+# magikos:group=system
+# magikos:name=wake
+# magikos:examples=magikos system wake
+
+magikos-brightness-display on
+magikos-brightness-keyboard restore

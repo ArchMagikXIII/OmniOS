@@ -1,0 +1,100 @@
+# OmniOS base system build order (chapter-8-style, systemd variant).
+# Format: name<TAB>version<TAB>full-url (filename may differ from
+# name-version, e.g. Python-, NetworkManager-, sqlite-autoconf-).
+# Order matters: every package must come after the ones it needs.
+# Stage 1: bootstrap prerequisites (pure C/POSIX, buildable with /tools).
+linux-headers		6.12.8	https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.8.tar.xz
+man-pages		6.9.1	https://www.kernel.org/pub/linux/docs/man-pages/man-pages-6.9.1.tar.xz
+zlib			1.3.1	https://zlib.net/fossils/zlib-1.3.1.tar.gz
+bzip2			1.0.8	https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz
+xz			5.6.3	https://github.com/tukaani-project/xz/releases/download/v5.6.3/xz-5.6.3.tar.xz
+lz4			1.10.0	https://github.com/lz4/lz4/releases/download/v1.10.0/lz4-1.10.0.tar.gz
+zstd			1.5.6	https://github.com/facebook/zstd/releases/download/v1.5.6/zstd-1.5.6.tar.gz
+libffi			3.4.6	https://github.com/libffi/libffi/releases/download/v3.4.6/libffi-3.4.6.tar.gz
+expat			2.6.4	https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz
+ncurses			6.5	https://invisible-mirror.net/archives/ncurses/ncurses-6.5.tar.gz
+readline		8.2	https://ftp.gnu.org/gnu/readline/readline-8.2.tar.gz
+m4			1.4.19	https://ftp.gnu.org/gnu/m4/m4-1.4.19.tar.xz
+bison			3.8.2	https://ftp.gnu.org/gnu/bison/bison-3.8.2.tar.xz
+gawk			5.3.0	https://ftp.gnu.org/gnu/gawk/gawk-5.3.0.tar.xz
+bash			5.2.37	https://ftp.gnu.org/gnu/bash/bash-5.2.37.tar.gz
+diffutils		3.10	https://ftp.gnu.org/gnu/diffutils/diffutils-3.10.tar.xz
+coreutils		9.5	https://ftp.gnu.org/gnu/coreutils/coreutils-9.5.tar.xz
+file			5.45	https://astron.com/pub/file/file-5.45.tar.gz
+findutils		4.9.0	https://ftp.gnu.org/gnu/findutils/findutils-4.9.0.tar.xz
+grep			3.11	https://ftp.gnu.org/gnu/grep/grep-3.11.tar.xz
+gzip			1.13	https://ftp.gnu.org/gnu/gzip/gzip-1.13.tar.gz
+make			4.4.1	https://ftp.gnu.org/gnu/make/make-4.4.1.tar.gz
+patch			2.7.6	https://ftp.gnu.org/gnu/patch/patch-2.7.6.tar.xz
+sed			4.9	https://ftp.gnu.org/gnu/sed/sed-4.9.tar.xz
+tar			1.35	https://ftp.gnu.org/gnu/tar/tar-1.35.tar.xz
+cpio			2.15	https://ftp.gnu.org/gnu/cpio/cpio-2.15.tar.gz
+# perl links crypt() and needs crypt.h + libcrypt (glibc 2.40 has none).
+libxcrypt		4.4.38	https://github.com/besser82/libxcrypt/releases/download/v4.4.38/libxcrypt-4.4.38.tar.xz
+perl			5.40.0	https://www.cpan.org/src/5.0/perl-5.40.0.tar.xz
+autoconf		2.72	https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.xz
+automake		1.17	https://ftp.gnu.org/gnu/automake/automake-1.17.tar.xz
+libtool			2.5.4	https://ftp.gnu.org/gnu/libtool/libtool-2.5.4.tar.xz
+autoconf-archive	2024.10.16	https://ftp.gnu.org/gnu/autoconf-archive/autoconf-archive-2024.10.16.tar.xz
+pkgconf			2.3.0	https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz
+openssl			3.4.1	https://www.openssl.org/source/openssl-3.4.1.tar.gz
+python			3.13.1	https://www.python.org/ftp/python/3.13.1/Python-3.13.1.tar.xz
+# systemd's meson build imports jinja2 (and markupsafe) through python3.
+markupsafe		3.0.4	https://files.pythonhosted.org/packages/38/9b/e422a865e1d5d57d0e509b4e0bf1c1a70a7f6382c29a5aa428df994c8bc8/markupsafe-3.0.4.tar.gz
+jinja2			3.1.6	https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz
+# Stage 2: native toolchain + core libraries.
+glibc			2.40	https://ftp.gnu.org/gnu/glibc/glibc-2.40.tar.xz
+binutils		2.43.1	https://ftp.gnu.org/gnu/binutils/binutils-2.43.1.tar.xz
+gcc			14.2.0	https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/gcc-14.2.0.tar.xz
+flex			2.6.4	https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz
+gperf			3.1	https://ftp.gnu.org/gnu/gperf/gperf-3.1.tar.gz
+# texinfo before bc: bc's make builds bc.info with makeinfo.
+texinfo			7.2	https://ftp.gnu.org/gnu/texinfo/texinfo-7.2.tar.xz
+bc			1.07.1	https://ftp.gnu.org/gnu/bc/bc-1.07.1.tar.gz
+meson			1.6.0	https://github.com/mesonbuild/meson/releases/download/1.6.0/meson-1.6.0.tar.gz
+ninja			1.12.1	https://github.com/ninja-build/ninja/archive/refs/tags/v1.12.1.tar.gz
+cmake			3.31.3	https://github.com/Kitware/CMake/releases/download/v3.31.3/cmake-3.31.3.tar.gz
+sqlite			3480000	https://www.sqlite.org/2025/sqlite-autoconf-3480000.tar.gz
+libxml2			2.13.4	https://download.gnome.org/sources/libxml2/2.13/libxml2-2.13.4.tar.xz
+icu			76.1	https://github.com/unicode-org/icu/releases/download/release-76-1/icu4c-76_1-src.tgz
+pcre2			10.44	https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.44/pcre2-10.44.tar.bz2
+# Stage 3: userspace, storage, system services.
+libcap			2.75	https://cdn.kernel.org/pub/linux/libs/security/linux-privs/libcap2/libcap-2.75.tar.xz
+attr			2.5.2	https://download.savannah.nongnu.org/releases/attr/attr-2.5.2.tar.gz
+acl			2.3.2	https://download.savannah.nongnu.org/releases/acl/acl-2.3.2.tar.xz
+shadow			4.16.0	https://github.com/shadow-maint/shadow/releases/download/4.16.0/shadow-4.16.0.tar.xz
+util-linux		2.40.4	https://www.kernel.org/pub/linux/utils/util-linux/v2.40/util-linux-2.40.4.tar.xz
+glib			2.82.4	https://download.gnome.org/sources/glib/2.82/glib-2.82.4.tar.xz
+kmod			34.1	https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.1.tar.xz
+e2fsprogs		1.47.1	https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.1/e2fsprogs-1.47.1.tar.gz
+btrfs-progs		6.12	https://cdn.kernel.org/pub/linux/kernel/people/kdave/btrfs-progs/btrfs-progs-v6.12.tar.xz
+dosfstools		4.2	https://github.com/dosfstools/dosfstools/releases/download/v4.2/dosfstools-4.2.tar.gz
+gptfdisk		1.0.10	https://sourceforge.net/projects/gptfdisk/files/gptfdisk/1.0.10/gptfdisk-1.0.10.tar.gz
+systemd			257.2	https://github.com/systemd/systemd/archive/refs/tags/v257.2.tar.gz
+dbus			1.16.2	https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz
+duktape			2.7.0	https://duktape.org/duktape-2.7.0.tar.xz
+polkit			124	https://gitlab.freedesktop.org/polkit/polkit/-/archive/124/polkit-124.tar.gz
+sudo			1.9.16p2	https://www.sudo.ws/dist/sudo-1.9.16p2.tar.gz
+# Stage 4: network + tools.
+curl			8.11.1	https://curl.se/download/curl-8.11.1.tar.xz
+wget			1.24.5	https://ftp.gnu.org/gnu/wget/wget-1.24.5.tar.gz
+git			2.48.1	https://www.kernel.org/pub/software/scm/git/git-2.48.1.tar.xz
+jq			1.7.1	https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-1.7.1.tar.gz
+rsync			3.4.2	https://rsync.samba.org/ftp/rsync/src/rsync-3.4.2.tar.gz
+openssh			9.9p1	https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.9p1.tar.gz
+libndp			1.9	http://libndp.org/files/libndp-1.9.tar.gz
+networkmanager		1.51.4	https://download.gnome.org/sources/NetworkManager/1.51/NetworkManager-1.51.4.tar.xz
+iwd			2.20	https://www.kernel.org/pub/linux/network/wireless/iwd-2.20.tar.xz
+wpa_supplicant		2.11	https://w1.fi/releases/wpa_supplicant-2.11.tar.gz
+libarchive		3.7.7	https://www.libarchive.org/downloads/libarchive-3.7.7.tar.gz
+elfutils		0.192	https://sourceware.org/elfutils/ftp/0.192/elfutils-0.192.tar.bz2
+busybox			1.37.0	https://busybox.net/downloads/busybox-1.37.0.tar.bz2
+procps-ng		4.0.4	https://sourceforge.net/projects/procps-ng/files/Production/procps-ng-4.0.4.tar.xz
+psmisc			23.7	https://sourceforge.net/projects/psmisc/files/psmisc/psmisc-23.7.tar.xz
+dracut			107	https://github.com/dracut-ng/dracut/archive/refs/tags/107.tar.gz
+# --- cross-toolchain prerequisites (downloaded here, built by 01-toolchain.sh
+# and linked into the native gcc build in 02-base.sh) ---
+gmp			6.3.0	https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
+mpfr			4.2.1	https://ftp.gnu.org/gnu/mpfr/mpfr-4.2.1.tar.xz
+mpc			1.3.1	https://ftp.gnu.org/gnu/mpc/mpc-1.3.1.tar.gz
+isl			0.27	https://libisl.sourceforge.io/isl-0.27.tar.xz

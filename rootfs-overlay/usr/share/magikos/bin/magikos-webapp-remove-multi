@@ -1,0 +1,88 @@
+#!/bin/bash
+
+# magikos:summary=Remove multiple web apps desktop launchers
+# magikos:args=[names]
+
+set -e
+
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+OLD_ICON_DIR="$HOME/.local/share/applications/icons"
+DESKTOP_DIR="$HOME/.local/share/applications/"
+
+# Find all web apps
+WEB_APPS=()
+while IFS= read -r -d '' file; do
+  if grep -q '^Exec=.*\(magikos-launch-webapp\|magikos-webapp-handler\).*' "$file"; then
+    WEB_APPS+=("$(basename "${file%.desktop}")")
+  fi
+done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0)
+
+if ((${#WEB_APPS[@]} == 0)); then
+  echo "No web apps to remove."
+  exit 1
+fi
+
+# Sort webapps for consistent display
+mapfile -t SORTED_WEB_APPS < <(printf '%s\n' "${WEB_APPS[@]}" | sort)
+
+# magikos-menu-select has no multi-select mode, so the apps are numbered and
+# read back as one space-separated line of indices.
+select_multiple_simple() {
+  local to_remove=()
+  
+  echo "Select web apps to remove:" 
+  echo ""
+  
+  # Show all apps with indices for selection
+  for i in "${!SORTED_WEB_APPS[@]}"; do
+    printf "%2d) %s\n" $((i+1)) "${SORTED_WEB_APPS[i]}"
+  done
+  
+  echo ""
+  echo "Enter numbers separated by spaces (e.g., '1 3 5') or 'q' to quit:"
+  
+  read -rp "Selection: " selection
+  
+  if [[ "$selection" == "q" ]]; then
+    echo "Operation cancelled."
+    exit 0
+  fi
+  
+  # Process selections 
+  for num in $selection; do
+    num=$((num - 1))  # Convert to 0-based index; a bare ((num--)) exits on 0
+
+    if [[ $num -ge 0 && $num -lt ${#SORTED_WEB_APPS[@]} ]]; then
+      to_remove+=("${SORTED_WEB_APPS[num]}")
+    else
+      echo "Invalid selection: $((num+1))"
+    fi
+  done
+  
+  if [[ ${#to_remove[@]} -gt 0 ]]; then
+    echo ""
+    echo "Removing the following webapps:"
+    printf '• %s\n' "${to_remove[@]}"
+    
+    # Actually remove them
+    for app in "${to_remove[@]}"; do
+      icon_name=$(printf '%s\n' "$app" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
+      rm -f "$DESKTOP_DIR/$app.desktop"
+      rm -f "$ICON_DIR/$icon_name.png" "$ICON_DIR/$app.png" "$OLD_ICON_DIR/$app.png"
+      
+      if [[ ${MAGIKOS_REMOVE_NOTIFY:-true} != "false" ]]; then
+        magikos-notification-send -g  "Web app removed" "$app"
+      fi
+    done
+    
+    echo ""
+    echo "Update desktop database..."
+    update-desktop-database "$DESKTOP_DIR" &>/dev/null
+  else
+    echo "No valid selections."
+  fi
+}
+
+select_multiple_simple
+
+echo "Multi-select webapp removal complete."

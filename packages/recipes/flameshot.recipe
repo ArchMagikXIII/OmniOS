@@ -1,0 +1,10 @@
+PKGNAME=flameshot
+PKGVER=13.3.0
+PKGDESC="Screenshot tool with annotation (bound to Print in MagikOS Sway config)"
+SOURCE_URL="https://github.com/flameshot-org/flameshot/releases/download/v$PKGVER/flameshot-$PKGVER.tar.gz"
+DEPENDS="qt6-base qt6-svg qt6-wayland"
+build() {
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+}
