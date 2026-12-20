@@ -13,7 +13,7 @@ build() {
     -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=disabled \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
     -Dllvm=disabled -Dlibunwind=disabled \
-    -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=disabled -Dshader-cache=disabled
+    -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=false -Dshader-cache=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
 }
