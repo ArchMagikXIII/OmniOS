@@ -1,0 +1,6 @@
+PKGNAME=libgudev
+PKGVER=238
+PKGDESC="GObject bindings for libudev (libwacom dependency)"
+SOURCE_URL="https://download.gnome.org/sources/libgudev/$PKGVER/libgudev-$PKGVER.tar.xz"
+DEPENDS="glib systemd"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Dgtk_doc=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
