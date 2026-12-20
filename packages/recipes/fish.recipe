@@ -5,7 +5,7 @@ SOURCE_URL="https://github.com/fish-shell/fish-shell/releases/download/$PKGVER/f
 DEPENDS="ncurses pcre2"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_DOCDIR=/usr/share/doc/fish
+    -DCMAKE_INSTALL_DOCDIR=/usr/share/doc/fish -DFISH_USE_SYSTEM_PCRE2=ON
   cmake --build build
   DESTDIR="$DESTDIR" cmake --install build
 }
