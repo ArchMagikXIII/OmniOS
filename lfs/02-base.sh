@@ -324,8 +324,9 @@ PY
           install -Dm755 cgdisk /usr/sbin/cgdisk && \
           install -Dm755 fixparts /usr/sbin/fixparts ;;
       kmod)
-        # --disable-maintainer-mode stops make from re-running aclocal
-        # (the release tarball's generated files must be used as-is).
+        # Tarball ships libtool macros from a -dirty snapshot (2.5.4.1)
+        # that mismatch the installed libtool 2.5.4 (Error 63): regenerate.
+        autoreconf -fi
         ./configure --prefix=/usr --sysconfdir=/etc --disable-static \
           --disable-manpages --disable-maintainer-mode \
           --with-openssl --with-zstd \
@@ -408,6 +409,8 @@ PY
           -e 's/^CONFIG_LIBNL32=y/# CONFIG_LIBNL32 is not set/' \
           -e 's/^CONFIG_DRIVER_MACSEC_LINUX=y/# CONFIG_DRIVER_MACSEC_LINUX is not set/' \
           -e 's/^CONFIG_MACSEC=y/# CONFIG_MACSEC is not set/' \
+          -e 's/^CONFIG_IEEE80211AX=y/# CONFIG_IEEE80211AX is not set/' \
+          -e 's/^CONFIG_IEEE80211BE=y/# CONFIG_IEEE80211BE is not set/' \
           wpa_supplicant/.config
         ( cd wpa_supplicant && make BINDIR=/usr/sbin && make BINDIR=/usr/sbin install ) ;;
       elfutils)
@@ -468,7 +471,7 @@ while read -r name ver urlt extra; do
   # Perl's Configure probes locales by running them; without a generated
   # locale archive it mis-detects LC_ALL categories and generates a
   # broken locale.c (PERL_LC_ALL_CATEGORY_POSITIONS_INIT undeclared).
-  [[ $name == perl ]] && localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true
+  [[ $name == perl ]] && { mkdir -p /usr/lib/locale; localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true; }
   if build_one "$name" "$ver"; then
     echo "$name" >> "$DONE"
     [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
