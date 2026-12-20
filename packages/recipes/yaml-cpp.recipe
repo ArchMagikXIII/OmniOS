@@ -1,5 +1,6 @@
 PKGNAME=yaml-cpp
 PKGVER=0.8.0
 PKGDESC="YAML parser/emitter C++ library (Calamares configuration)"
-SOURCE_URL="https://github.com/jbeder/yaml-cpp/releases/download/$PKGVER/yaml-cpp-$PKGVER.tar.gz"
+SOURCE_URL="https://github.com/jbeder/yaml-cpp/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="yaml-cpp-$PKGVER.tar.gz"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DYAML_BUILD_SHARED_LIBS=ON -DYAML_CPP_BUILD_TESTS=OFF -DYAML_CPP_BUILD_TOOLS=OFF -DYAML_CPP_BUILD_CONTRIB=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }
