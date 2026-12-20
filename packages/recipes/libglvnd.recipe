@@ -3,4 +3,4 @@ PKGVER=1.7.0
 PKGDESC="GL Vendor-Native Dispatch library (libGL/libEGL dispatch)"
 SOURCE_URL="https://gitlab.freedesktop.org/glvnd/libglvnd/-/archive/v$PKGVER/libglvnd-v$PKGVER.tar.gz"
 SOURCE_FILE="libglvnd-v$PKGVER.tar.gz"
-build() { meson setup build --prefix=/usr --buildtype=plain -Dx11=false -Dtests=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { meson setup build --prefix=/usr --buildtype=plain -Dx11=disabled -Dtests=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
