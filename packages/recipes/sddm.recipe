@@ -19,4 +19,8 @@ build() {
      > "$DESTDIR/etc/sddm.conf.d/10-theme.conf"
   cp "$OMNIOS_ROOT/rootfs-overlay/etc/systemd/system/sddm.service.d/10-wait-for-plymouth.conf" \
      "$DESTDIR/etc/systemd/system/sddm.service.d/10-wait-for-plymouth.conf"
+  # MagikOS SDDM theme (borrowed, rebranded omnios in rootfs-overlay).
+  mkdir -p "$DESTDIR/usr/share/sddm/themes/omnios"
+  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/sddm/themes/omnios/." \
+        "$DESTDIR/usr/share/sddm/themes/omnios/"
 }
