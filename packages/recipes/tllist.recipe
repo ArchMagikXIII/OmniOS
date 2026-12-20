@@ -1,5 +1,5 @@
 PKGNAME=tllist
-PKGVER=3.2.0
+PKGVER=1.1.0
 PKGDESC="Header-only generic linked list library (fcft dependency)"
 SOURCE_URL="https://codeberg.org/dnkl/tllist/archive/$PKGVER.tar.gz"
 SOURCE_FILE="tllist-$PKGVER.tar.gz"
