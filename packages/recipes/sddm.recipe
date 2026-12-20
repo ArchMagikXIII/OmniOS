@@ -6,7 +6,7 @@ SOURCE_FILE="sddm-$PKGVER.tar.gz"
 DEPENDS="qt6-base qt6-declarative qt6-wayland polkit pam systemd"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
-    -DENABLE_JOURNAL_SYSTEM=TRUE -DUSE_QT6=TRUE
+    -DENABLE_JOURNAL_SYSTEM=TRUE -DBUILD_WITH_QT6=ON
   cmake --build build
   DESTDIR="$DESTDIR" cmake --install build
   # MagikOS drop-ins borrowed verbatim: theme=magikos->omnios, wayland/sway,
