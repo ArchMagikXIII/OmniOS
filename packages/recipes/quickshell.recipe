@@ -3,7 +3,7 @@ PKGVER=0.2.1
 PKGDESC="Quickshell desktop shell framework (MagikOS bar/OSD runs on it)"
 SOURCE_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v$PKGVER.tar.gz"
 SOURCE_FILE="quickshell-v$PKGVER.tar.gz"
-DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam"
+DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam cli11"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
   cmake --build build
