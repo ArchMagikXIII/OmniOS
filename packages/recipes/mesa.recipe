@@ -5,14 +5,15 @@ SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
 DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd"
 build() {
   # Wayland-only Mesa: no X11 (libxcb stack is a later phase), no Vulkan
-  # (would need LLVM/SPIRV), no llvmpipe (needs LLVM). softpipe covers
-  # software rendering in VMs (virtio-gpu via virgl also included).
+  # (needs LLVM/SPIRV), no llvmpipe/radeonsi (need LLVM), no iris (forces
+  # libclc). softpipe (software) + virgl (virtio-gpu, QEMU) cover VMs;
+  # hardware drivers return with an LLVM+libclc phase.
   meson setup build --prefix=/usr --buildtype=plain \
-    -Dplatforms=wayland -Dgallium-drivers=iris,radeonsi,softpipe,virgl \
+    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl \
     -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=disabled \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
     -Dllvm=disabled -Dlibunwind=disabled \
-    -Dgallium-nine=false -Dmesa-clc=disabled -Dgallium-opencl=disabled -Dgallium-rusticl=disabled -Dshader-cache=disabled
+    -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=disabled -Dshader-cache=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
 }
