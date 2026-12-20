@@ -3,7 +3,10 @@
 # A recipe sets PKGNAME/PKGVER/SOURCE_URL/DEPENDS/PROVIDES and defines
 # build() which installs into $DESTDIR (a staging root mirroring /).
 set -euo pipefail
-OMNIOS_ROOT="$(cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Host layout: <root>/packages/lib.sh. Chroot layout: build tree root
+# itself contains lib.sh + recipes/ + rootfs-overlay/ (see build-packages.sh).
+OMNIOS_ROOT="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[[ $(basename "$OMNIOS_ROOT") == packages ]] && OMNIOS_ROOT="$(dirname "$OMNIOS_ROOT")"
 WORK=${WORK:-"$OMNIOS_ROOT/work/packages"}
 REPO=${REPO:-"$OMNIOS_ROOT/work/repo"}
 SOURCES=${SOURCES:-"$WORK/sources"}
