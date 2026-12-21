@@ -2,5 +2,5 @@ PKGNAME=gdk-pixbuf
 PKGVER=2.42.12
 PKGDESC="Image loading library (swaybar icons)"
 SOURCE_URL="https://download.gnome.org/sources/gdk-pixbuf/2.42/gdk-pixbuf-$PKGVER.tar.xz"
-DEPENDS="glib libpng libjpeg-turbo libtiff"
+DEPENDS="glib libpng libjpeg-turbo libtiff shared-mime-info"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Dman=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

@@ -14,14 +14,14 @@ package is compiled from its upstream release by the recipes in
   from source, Btrfs root with `@`, `@home`, `@var_log`, `@var_cache`
   subvolumes, optional swap (partition or swapfile). The live ISO and
   installed system boot with **Limine** in both BIOS and UEFI mode;
-  installed systems use the **CachyOS regular** kernel by default
-  (CachyOS RC optional).
+  installed systems use the **stock LFS** kernel by default
+  (CachyOS regular / RC optional).
 - **Installer**: the Limine boot menu offers Calamares (GUI) and a text
   **TUI installer** that works without Sway. GPT partitioning is automatic:
   1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 512 MiB FAT `/boot`, Btrfs `/`.
 - **Choices at install time**:
   - Terminal: **Foot** (default), Kitty, Alacritty
-  - Kernel: **CachyOS regular** (default), CachyOS RC, or the stock LFS kernel
+  - Kernel: **stock LFS** (default), CachyOS regular, or CachyOS RC
 - **Desktop**: **MagikOS Sway + Quickshell** with Sway (fixed default).
   KDE Plasma, GNOME, Xfce, Hyprland and OXWM recipes are experimental
   and are not offered by Calamares or the TUI installer yet.

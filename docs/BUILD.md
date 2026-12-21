@@ -21,12 +21,25 @@ make check-host
 make download        # lfs/download.sh: kernel, firmware, base tarballs
 make lfs-toolchain   # 1-3 h: binutils/glibc/gcc passes -> ~/omnios-tools
 make lfs-base        # download (cached) + chroot base build + kernel
-make packages        # .omni repo: fish, omp, node, opencode, sway,
-                     # terminals, plymouth, sddm, quickshell, flameshot,
-                     # brave-origin, Calamares, meta-magikos, …
-                     # (experimental recipes are skipped by default)
-make iso             # needs work/staging from lfs-base + work/repo
+# Packages must be built *inside* the base rootfs and installed there
+# (dogfood): the live ISO ships that rootfs, so sway/calamares/foot have
+# to already be in it. A host `make packages` alone only produces
+# work/repo .omni files and `make iso` will (correctly) refuse to build.
+# This step needs root (chroot + mounts):
+pkexec env OMNIOS_BUILD_CHROOT=$PWD/work/rootfs \
+  ./packages/build-packages.sh   # builds+installs each recipe in order
+pkexec ./tools/make-base-squashfs.sh              # pristine base.squashfs (strips dogfood pkgs)
+make iso             # ROOTFS=work/rootfs REPO=work/repo by default
 make test-vm         # QEMU boot of the live ISO
+```
+
+For a quicker rebuild of an already-dogfooded rootfs (the proven
+tonight path), build only changed recipes the same way and rebuild
+the ISO from it:
+
+```bash
+OMNI_LIVE_DEBUG=0 ROOTFS=$PWD/work/rootfs-user OUT=$PWD/work/iso-test \
+  REPO=$PWD/work/test-repo ./iso/build-iso.sh
 ```
 
 Notes:
@@ -46,6 +59,8 @@ Notes:
   installers. `packages/build-desktop.sh` is also experimental.
 - builds inside the LFS rootfs: set `OMNIOS_BUILD_CHROOT=$ROOTFS` when
   running `packages/build-packages.sh` so packages compile against the
-  OmniOS base instead of the host.
-- Calamares: build the `calamares` recipe (or any Calamares 3.3+ Qt6
-  build), then `CALAMARES_PREFIX=<prefix> make iso`.
+  OmniOS base instead of the host (each recipe gets its own process in
+  this mode; host mode isolates recipes in a subshell per recipe).
+- Calamares: build the `calamares` recipe in the dogfood rootfs above.
+  `CALAMARES_PREFIX` only overlays Calamares files onto the live copy
+  and is not a substitute for the dogfood build.

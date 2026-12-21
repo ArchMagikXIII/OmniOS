@@ -9,8 +9,10 @@ Runs after unpackfs/fstab/users, before bootloader. It:
   3. plants the default-user MagikOS config (Sway bindings incl. the
      chosen terminal, Fish + Oh-My-Posh Night Owl, wallpapers);
   4. sets the user's shell to Fish;
-  5. ensures a Btrfs swapfile when no swap was configured;
-  6. enables SDDM (Plymouth services come from the packages themselves);
+  5. ensures a Btrfs swapfile when no swap was configured (unless the
+     user explicitly chose swap=none);
+  6. guarantees an admin path (wheel sudoers drop-in, group membership)
+     and enables SDDM + NetworkManager/iwd + resolved explicitly;
   7. regenerates the initramfs (dracut, Plymouth module included) and
      installs Limine (BOOTX64.EFI + limine.conf) on the ESP with the
      chosen kernel and initramfs.
@@ -77,7 +79,15 @@ def _root():
 
 def _run(cmd, root=None, **kw):
     libcalamares.utils.debug("omnios: " + " ".join(cmd))
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=1800, **kw)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=1800, **kw)
+    except subprocess.TimeoutExpired:
+        # Fail closed instead of raising mid-install (the disk is
+        # already erased by then); callers check returncode.
+        import types
+        return types.SimpleNamespace(
+            returncode=124, stdout="",
+            stderr=f"timed out after 1800s: {' '.join(cmd)}")
 
 
 def _chroot(root, argv):
@@ -102,6 +112,107 @@ KERNEL_PACKAGES = {
 }
 
 
+def _swap_is_none():
+    """True when the user explicitly chose 'no swap' in Calamares.
+
+    The partition module stores the choice under a swapChoice-ish key
+    whose value stringifies differently across versions ("none",
+    "NoSwap", 0), so match defensively on key name + a set of spellings.
+    """
+    for k in _all_keys():
+        if "swapchoice" not in k.lower().replace("_", "").replace("-", ""):
+            continue
+        try:
+            v = _gs().value(k)
+        except Exception:
+            continue
+        if isinstance(v, bool):
+            return not v
+        if str(v).strip().lower() in ("none", "noswap", "no", "0", "false"):
+            return True
+    return False
+
+
+def _ensure_groups(root, names):
+    """Append any missing groups to the target /etc/group.
+
+    Users-module defaultGroups normally creates these, but the base
+    system predates render/seat/network, so guarantee them here for the
+    usermod below. New GIDs are the lowest free >= 200.
+    """
+    path = os.path.join(root, "etc/group")
+    existing, used = set(), set()
+    try:
+        lines = open(path, encoding="utf-8", errors="ignore").read().splitlines()
+    except Exception:
+        lines = []
+    for line in lines:
+        f = line.split(":")
+        if len(f) >= 3:
+            existing.add(f[0])
+            try:
+                used.add(int(f[2]))
+            except ValueError:
+                pass
+    missing = [n for n in names if n not in existing]
+    if missing:
+        gid = 200
+        with open(path, "a", encoding="utf-8") as fh:
+            for n in missing:
+                while gid in used:
+                    gid += 1
+                fh.write(f"{n}:x:{gid}:\n")
+                used.add(gid)
+    return missing
+
+
+def _fix_gid_collisions(root):
+    """Repair legacy base GID collisions in the target /etc/group.
+
+    Old bases assigned video=106 (messagebus), audio=107 (polkitd),
+    tty/disk/lp/systemd-* the same 103-105 range. On a fresh install
+    no files depend on those numbers yet (membership is by name), so
+    renumber the conventional groups to the tree's canonical GIDs.
+    The systemd-*/messagebus/polkitd GIDs stay: they are those
+    users' primary groups and the D-Bus helper is setgid messagebus.
+    """
+    desired = {"tty": 112, "disk": 113, "lp": 114, "video": 115,
+               "audio": 116, "netdev": 117, "sshd": 121}
+    path = os.path.join(root, "etc/group")
+    try:
+        lines = open(path, encoding="utf-8", errors="ignore").read().splitlines()
+    except Exception:
+        return
+    used = set()
+    for line in lines:
+        f = line.split(":")
+        if len(f) >= 3 and f[0] not in desired:
+            try:
+                used.add(int(f[2]))
+            except ValueError:
+                pass
+    changed = False
+    out = []
+    for line in lines:
+        f = line.split(":")
+        if len(f) >= 3 and f[0] in desired and f[0] != "":
+            want = desired[f[0]]
+            if want not in used:
+                try:
+                    if int(f[2]) != want:
+                        f[2] = str(want)
+                        line = ":".join(f)
+                        changed = True
+                except ValueError:
+                    pass
+            used.add(want if f[0] in desired else 0)
+        out.append(line)
+    if changed:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(out) + "\n")
+        libcalamares.utils.debug("omnios: repaired legacy GID collisions in target /etc/group")
+
+
 def run():
     root = _root()
     gs = _gs()
@@ -112,7 +223,7 @@ def run():
     wm = _choice("packagechooser_wm", "packagechooser-wm",
                  default="sway", contains="wm")
     kernel = _choice("packagechooser_kernel", "packagechooser-kernel",
-                     default="cachyos", contains="kernel")
+                     default="stock", contains="kernel")
     if terminal not in TERMINALS:
         terminal = "foot"
     if desktop not in DESKTOP_PACKAGES:
@@ -120,8 +231,11 @@ def run():
     if wm not in WM_PACKAGES:
         wm = "sway"
     if kernel not in KERNEL_PACKAGES:
-        kernel = "cachyos"
+        kernel = "stock"
     username = _choice("username", "userName", "user", contains="user")
+    if not username:
+        return ("No username was provided by the users module",
+                "omnios job cannot configure the user's home, shell or groups without a username")
     libcalamares.utils.debug(
         f"omnios: choices terminal={terminal} desktop={desktop} wm={wm} kernel={kernel} user={username}")
 
@@ -131,13 +245,31 @@ def run():
         if os.path.isdir(cand) and glob.glob(os.path.join(cand, "*.omni")):
             live_repo = cand
             break
-    if live_repo:
-        dest = os.path.join(root, "opt/omnios/repo")
-        os.makedirs(dest, exist_ok=True)
-        for f in glob.glob(os.path.join(live_repo, "*.omni")) + \
-                glob.glob(os.path.join(live_repo, "index.txt")):
-            shutil.copy2(f, dest)
-        libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
+    if not live_repo:
+        return ("Offline package repo not found on the live media",
+                "looked in /run/omnios/repo, /opt/omnios/repo, /usr/share/omnios/repo; "
+                "refusing to report success for an install with no packages")
+    dest = os.path.join(root, "opt/omnios/repo")
+    os.makedirs(dest, exist_ok=True)
+    for f in glob.glob(os.path.join(live_repo, "*.omni")) + \
+            glob.glob(os.path.join(live_repo, "index.txt")):
+        shutil.copy2(f, dest)
+    libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
+
+    # Manual/LUKS layouts are unsupported: this job assumes a FAT /boot
+    # (and ESP) that Limine can read. Fail here rather than "succeeding"
+    # into an unbootable system.
+    crypttab = os.path.join(root, "etc/crypttab")
+    if os.path.isfile(crypttab):
+        # The base ships a comment-only crypttab; only real entries count.
+        try:
+            entries = [l for l in open(crypttab, encoding="utf-8", errors="ignore")
+                       if l.strip() and not l.strip().startswith("#")]
+        except Exception:
+            entries = []
+        if entries:
+            return ("Encrypted (LUKS) installs are not supported",
+                    "the omnios job requires an unencrypted Btrfs root with a separate FAT /boot")
 
     # 2. install choices with the target's omni
     # Sway -> libinput -> libwacom -> libgudev are runtime deps; list the
@@ -185,6 +317,26 @@ def run():
             wall_dst = os.path.join(home, "Pictures/Wallpapers")
             if os.path.isdir(wall_src):
                 shutil.copytree(wall_src, wall_dst, dirs_exist_ok=True)
+            # Background.qml displays whatever
+            # ~/.local/state/magikos/current/background points at; without
+            # this symlink the desktop is black on first login.
+            # Prefer jpg/png: Quickshell 0.2.1's Qt image plugin cannot
+            # decode webp ("Unsupported image format" -> black desktop).
+            wallpapers = sorted(
+                (f for f in glob.glob(os.path.join(wall_dst, "*"))
+                 if os.path.isfile(f) and f.rsplit(".", 1)[-1].lower()
+                 in ("jpg", "jpeg", "png", "webp")),
+                key=lambda f: (("jpg", "jpeg", "png", "webp").index(
+                    f.rsplit(".", 1)[-1].lower()), f))
+            if wallpapers:
+                first = wallpapers[0]
+                link = os.path.join(home, ".local/state/magikos/current/background")
+                os.makedirs(os.path.dirname(link), exist_ok=True)
+                if os.path.islink(link) or os.path.exists(link):
+                    os.unlink(link)
+                # Absolute path inside the *installed* system.
+                target = "/home/" + username + "/Pictures/Wallpapers/" + os.path.basename(first)
+                os.symlink(target, link)
         # Files copied by root must belong to the user, not root. Read the
         # target's passwd (the live chroot does not know the new user).
         uid = gid = None
@@ -198,7 +350,8 @@ def run():
         except Exception as exc:
             libcalamares.utils.warning(f"omnios: could not read target passwd: {exc}")
         if uid is None:
-            libcalamares.utils.warning(f"omnios: target user {username} not found; home left root-owned")
+            return (f"Target user {username} not found in /etc/passwd",
+                    "refusing to leave the new home root-owned")
         elif os.path.isdir(home):
             try:
                 for dirpath, dirnames, filenames in os.walk(home):
@@ -206,8 +359,12 @@ def run():
                     for name in dirnames + filenames:
                         os.lchown(os.path.join(dirpath, name), uid, gid)
             except Exception as exc:
-                libcalamares.utils.warning(f"omnios: could not chown {home}: {exc}")
-        _chroot(root, ["/usr/sbin/usermod", "-s", "/usr/bin/fish", username])
+                return (f"Could not chown {home} to {username}",
+                        str(exc))
+        r = _chroot(root, ["/usr/sbin/usermod", "-s", "/usr/bin/fish", username])
+        if r.returncode != 0:
+            return (f"Failed to set shell for {username}",
+                    (r.stdout or "") + (r.stderr or ""))
 
     # 5. Btrfs swapfile fallback (host storage, before chroot services)
     fstab = os.path.join(root, "etc/fstab")
@@ -215,7 +372,9 @@ def run():
     if os.path.isfile(fstab):
         has_swap = any(" swap " in line or "\tswap\t" in line
                        for line in open(fstab, encoding="utf-8", errors="ignore"))
-    if not has_swap:
+    if _swap_is_none():
+        libcalamares.utils.debug("omnios: swap choice is 'none'; not creating a swapfile")
+    elif not has_swap:
         swapdir = os.path.join(root, "swap")
         os.makedirs(swapdir, exist_ok=True)
         swapfile = os.path.join(swapdir, "swapfile")
@@ -239,12 +398,46 @@ def run():
         else:
             libcalamares.utils.warning("omnios: could not create Btrfs swapfile")
 
-    # 6. display manager
-    _chroot(root, ["/usr/bin/systemctl", "enable", "sddm.service"])
+    # 6. admin path + network + display manager. None of this may be
+    # left to distro presets: an installed system with no sudo grant
+    # or no enabled network stack is a failed install.
+    _fix_gid_collisions(root)
+    _ensure_groups(root, ["wheel", "render", "seat", "network"])
+    sudoers_dir = os.path.join(root, "etc/sudoers.d")
+    os.makedirs(sudoers_dir, exist_ok=True)
+    sudoers = os.path.join(sudoers_dir, "00-wheel")
+    with open(sudoers, "w", encoding="utf-8") as fh:
+        fh.write("%wheel ALL=(ALL:ALL) ALL\n")
+    os.chmod(sudoers, 0o440)
+    if os.path.exists(os.path.join(root, "usr/sbin/visudo")):
+        r = _chroot(root, ["/usr/sbin/visudo", "-cf", "/etc/sudoers.d/00-wheel"])
+        if r.returncode != 0:
+            return ("Installed sudoers drop-in failed validation",
+                    (r.stdout or "") + (r.stderr or ""))
+    r = _chroot(root, ["/usr/sbin/usermod", "-aG", "wheel,render,seat,network", username])
+    if r.returncode != 0:
+        return (f"Failed to add {username} to wheel/render/seat/network",
+                (r.stdout or "") + (r.stderr or ""))
+    # iwd owns Wi-Fi (NetworkManager's default wpa_supplicant backend is
+    # built without nl80211); say so explicitly.
+    nm_dir = os.path.join(root, "etc/NetworkManager/conf.d")
+    os.makedirs(nm_dir, exist_ok=True)
+    with open(os.path.join(nm_dir, "10-omnios.conf"), "w", encoding="utf-8") as fh:
+        fh.write("[device]\nwifi.backend=iwd\n")
+    for unit in ("sddm.service", "NetworkManager.service", "iwd.service",
+                 "systemd-resolved.service", "dbus.socket"):
+        r = _chroot(root, ["/usr/bin/systemctl", "enable", unit])
+        libcalamares.utils.debug(f"omnios: systemctl enable {unit} rc={r.returncode}")
+        if r.returncode != 0:
+            return (f"Failed to enable {unit}",
+                    (r.stdout or "") + (r.stderr or ""))
 
     # 7. initramfs (for the chosen kernel, explicitly: chroot uname is the
     # live kernel) + boot entry
     kver = _chosen_kver(root, kernel)
+    if not kver:
+        return (f"No kernel modules found for the chosen kernel ({kernel})",
+                "refusing to write a Limine entry pointing at a kernel/initramfs pair that was never built")
     if kver:
         devdir = os.path.join(root, "dev")
         os.makedirs(devdir, exist_ok=True)
@@ -269,19 +462,33 @@ def run():
                      "exec /usr/bin/cp \"$@\"\n")
         os.chmod(cp_wrap, 0o755)
         _run(["mount", "--bind", "/dev", devdir])
+        depmod_err = None
+        dracut_r = None
         try:
+            depmod_found = False
             for depmod in ("/usr/sbin/depmod", "/usr/bin/depmod"):
                 if os.path.exists(os.path.join(root, depmod.lstrip("/"))):
-                    _chroot(root, [depmod, kver])
+                    depmod_found = True
+                    r = _chroot(root, [depmod, kver])
+                    if r.returncode != 0:
+                        depmod_err = (r.stdout or "") + (r.stderr or "")
                     break
-            denv = dict(os.environ)
-            denv["PATH"] = "/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin"
-            r = _run(["chroot", root, "/usr/bin/dracut", "--force", "--kver", kver,
-                      f"/boot/initramfs-{kver}.img"], env=denv)
-            libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={r.returncode} {r.stdout} {r.stderr}")
+            if not depmod_found:
+                depmod_err = "depmod not found in target"
+            if depmod_err is None:
+                denv = dict(os.environ)
+                denv["PATH"] = "/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                dracut_r = _run(["chroot", root, "/usr/bin/dracut", "--force", "--kver", kver,
+                                 f"/boot/initramfs-{kver}.img"], env=denv)
+                libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={dracut_r.returncode} {dracut_r.stdout} {dracut_r.stderr}")
         finally:
             _run(["umount", "-l", devdir])
             shutil.rmtree(wrapdir, ignore_errors=True)
+        if depmod_err is not None:
+            return (f"depmod failed for kernel {kver}", depmod_err)
+        if dracut_r is None or dracut_r.returncode != 0:
+            out = ((dracut_r.stdout or "") + (dracut_r.stderr or "")) if dracut_r else "dracut did not run"
+            return (f"dracut failed for kernel {kver}", out)
     try:
         firmware_type = gs.value("firmwareType")
     except Exception:
@@ -290,9 +497,11 @@ def run():
         efi_mount_point = gs.value("efiSystemPartition")
     except Exception:
         efi_mount_point = None
-    _install_limine(root, kernel, kver,
-                    firmware_type=firmware_type,
-                    efi_mount_point=efi_mount_point)
+    err = _install_limine(root, kernel, kver,
+                          firmware_type=firmware_type,
+                          efi_mount_point=efi_mount_point)
+    if err:
+        return err
     return None
 
 
@@ -308,7 +517,9 @@ def _chosen_kver(root, kernel):
         match = [n for n in names if "cachyos" in n and "rc" not in n]
     else:
         match = [n for n in names if "cachyos" not in n]
-    return (match or names or [None])[0]
+    # No any-kernel fallback: pairing a chosen kernel image with another
+    # kernel's modules/initramfs produces an unbootable install.
+    return match[0] if match else None
 
 
 def _kernel_boot_image(root, kernel, kver):
@@ -331,7 +542,8 @@ def _kernel_boot_image(root, kernel, kver):
         pref = [p for p in cands if "cachyos" in os.path.basename(p) and "rc" not in os.path.basename(p)]
     else:
         pref = [p for p in cands if "cachyos" not in os.path.basename(p)]
-    return (pref or cands or [None])[0]
+    # No any-vmlinuz fallback (see _chosen_kver).
+    return pref[0] if pref else None
 
 
 def _root_cmdline(root):
@@ -433,6 +645,43 @@ def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False):
             fh.write(conf)
 
 
+def _bios_boot_partition_index(disk):
+    """GPT index (1-based) of the BIOS boot partition on disk, or None.
+
+    Matches the BIOS-boot type GUID via lsblk; falls back to the
+    smallest partition <= 2 MiB (the automatic layout's 1 MiB
+    bios_grub partition).
+    """
+    guid = "21686148-6449-6e6f-744e-656564454649"
+    try:
+        out = subprocess.check_output(
+            ["lsblk", "-rbno", "NAME,SIZE,PARTTYPE", disk],
+            text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return None
+    parts = []
+    for line in out.splitlines():
+        f = line.split()
+        if len(f) < 2:
+            continue
+        name, size = f[0], f[1]
+        parttype = f[2] if len(f) > 2 else ""
+        base = os.path.basename(name)
+        num = base.rsplit("p", 1)[-1] if base.startswith("nvme") or base.startswith("mmcblk") else "".join(ch for ch in base[len(os.path.basename(disk)):] if ch.isdigit())
+        try:
+            ndx = int(num) if num else None
+            ssize = int(size)
+        except ValueError:
+            continue
+        if ndx:
+            parts.append((ndx, ssize, parttype.lower()))
+    for ndx, _size, parttype in parts:
+        if parttype == guid:
+            return ndx
+    small = [(size, ndx) for ndx, size, _t in parts if size <= 2 * 1024 * 1024]
+    return min(small)[1] if small else None
+
+
 def _install_limine(root, kernel, kver, firmware_type=None,
                     efi_mount_point=None):
     """Install Limine for BIOS and UEFI from the target's FAT boot volumes."""
@@ -442,16 +691,18 @@ def _install_limine(root, kernel, kver, firmware_type=None,
             limine_src = cand
             break
     if not limine_src:
-        libcalamares.utils.warning("omnios: Limine payload not found; boot files not installed")
-        return
+        return ("Limine boot payload not found in the target",
+                "looked in <target>/usr/share/limine and /usr/share/limine; "
+                "refusing to report success for an unbootable install")
 
     kimg = _kernel_boot_image(root, kernel, kver)
     if not kimg:
-        libcalamares.utils.warning("omnios: no kernel image found for Limine config")
+        return (f"No kernel image found for the chosen kernel ({kernel})",
+                "refusing to write a Limine entry pointing at a kernel that was never installed")
     initrd = os.path.join(root, f"boot/initramfs-{kver}.img") if kver else None
     if not (initrd and os.path.isfile(initrd)):
-        libcalamares.utils.warning(f"omnios: initramfs not found for Limine ({initrd})")
-        initrd = None
+        return (f"Initramfs not found for kernel {kver}",
+                f"expected {initrd}; dracut did not produce it")
 
     # The FAT boot volume is mounted at /boot on every automatic layout. The
     # UEFI ESP may be separate (/boot/efi); on a BIOS install /boot itself is
@@ -469,10 +720,12 @@ def _install_limine(root, kernel, kver, firmware_type=None,
         _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True)
         libcalamares.utils.debug(f"omnios: installed Limine boot files on {boot_dest}")
     else:
-        # Manual layouts without a separate /boot: keep best-effort files on
-        # the root for inspection, but they cannot be read by Limine 12.
-        _install_boot_tree(os.path.join(root, "boot"), limine_src,
-                           kimg, initrd, conf, efi=False)
+        # Manual layouts without a separate FAT /boot: Limine 12 cannot
+        # read the Btrfs root, so this layout cannot boot. Fail instead
+        # of silently writing files Limine will never see.
+        return ("No FAT /boot partition is mounted",
+                "the omnios job requires the automatic layout (separate FAT /boot); "
+                "manual layouts without one are unsupported")
 
     esp = None
     candidates = []
@@ -502,16 +755,43 @@ def _install_limine(root, kernel, kver, firmware_type=None,
     limine_bin = "/usr/bin/limine"
     if not os.path.exists(limine_bin):
         limine_bin = os.path.join(root, "usr/bin/limine")
+    # BIOS boot needs the stage1/stage2 on the disk; without it a BIOS
+    # machine cannot boot at all. On a known-UEFI install the ESP
+    # fallback loader is the boot path, so a BIOS failure is a warning.
+    # (Calamares reports the firmware as "uefi"/"efi"/"bios" depending
+    # on version; normalize before comparing.)
+    fw = str(firmware_type).lower() if firmware_type else ""
+    bios_fatal = fw not in ("uefi", "efi")
     if not disk:
-        libcalamares.utils.warning("omnios: root device not found; Limine BIOS not installed")
+        msg = "omnios: root device not found; Limine BIOS not installed"
+        if bios_fatal:
+            return ("Root device not found; cannot install BIOS bootloader", msg)
+        libcalamares.utils.warning(msg)
     elif not os.path.exists(limine_bin):
-        libcalamares.utils.warning("omnios: limine tool not found; Limine BIOS not installed")
+        msg = "omnios: limine tool not found; Limine BIOS not installed"
+        if bios_fatal:
+            return ("Limine tool not found; cannot install BIOS bootloader", msg)
+        libcalamares.utils.warning(msg)
     else:
-        r = _run([limine_bin, "bios-install", disk])
-        libcalamares.utils.debug(
-            f"omnios: limine bios-install {disk} rc={r.returncode} {r.stdout} {r.stderr}")
-        if r.returncode != 0:
-            libcalamares.utils.warning(
-                f"omnios: limine bios-install failed: {r.stdout} {r.stderr}")
+        # Plain autodetect matches the BIOS-boot GUID bytewise and can
+        # miss KPMcore-written partitions; pass the index explicitly,
+        # then retry with --force, before declaring failure.
+        attempts = [[limine_bin, "bios-install", disk]]
+        ndx = _bios_boot_partition_index(disk)
+        if ndx:
+            attempts.append([limine_bin, "bios-install", disk, str(ndx)])
+            attempts.append([limine_bin, "bios-install", "--force", disk, str(ndx)])
+        r = None
+        for cmd in attempts:
+            r = _run(cmd)
+            libcalamares.utils.debug(
+                f"omnios: limine {' '.join(cmd[1:])} rc={r.returncode} {r.stdout} {r.stderr}")
+            if r.returncode == 0:
+                break
+        if r is None or r.returncode != 0:
+            out = ((r.stdout or "") + (r.stderr or "")) if r else "bios-install did not run"
+            if bios_fatal:
+                return (f"limine bios-install failed on {disk}", out)
+            libcalamares.utils.warning(f"omnios: limine bios-install failed: {out}")
     libcalamares.utils.debug(
         f"omnios: installed Limine boot files (kernel {os.path.basename(kimg) if kimg else None}, kver {kver}, firmware {firmware_type})")

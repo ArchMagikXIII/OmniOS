@@ -125,15 +125,25 @@ index_repo() { # index_repo: refresh index.txt consumed by omni repo fetch
 
 run_build() { # run_build <recipe-file>
   local recipe=$1
+  # Run each recipe in a subshell: recipes set top-level variables
+  # (SHA256, DEPENDS, SOURCE_FILE, META_ONLY, NO_FETCH, GIT_COMMIT, ...)
+  # and define build()/scriptlet(). Sourcing them into this shell leaks
+  # those into every later recipe (e.g. mtdev's SHA256 mismatches the
+  # next tarball, plymouth's scriptlet() runs for all later packages).
+  (
+  unset PKGNAME PKGVER PKGARCH PKGDESC SOURCE_URL SOURCE_FILE SHA256 \
+        DEPENDS PROVIDES META_ONLY NO_FETCH GIT_COMMIT EXPERIMENTAL \
+        INSTALL_SCRIPT VER_US
+  unset -f build scriptlet
   # shellcheck disable=SC1090
   . "$recipe"
   DESTDIR="$WORK/stage/$PKGNAME"; rm -rf "$DESTDIR"; mkdir -p "$DESTDIR"
   if [[ ${META_ONLY:-0} == 1 ]]; then
-    echo "==> meta package $PKGNAME (depends: $DEPENDS)"
+    echo "==> meta package $PKGNAME (depends: ${DEPENDS:-})"
   elif [[ ${NO_FETCH:-0} == 1 ]]; then
     SRCDIR="$DESTDIR"; echo "==> $PKGNAME: no-fetch recipe"
     ( cd "$DESTDIR" && build )
-  elif [[ $SOURCE_URL == git+* ]]; then
+  elif [[ ${SOURCE_URL:-} == git+* ]]; then
     # git+<repo>@<tag-or-branch>: shallow clone straight into SRCDIR
     # (some hosts serve HTML stubs instead of archive tarballs).
     local repo=${SOURCE_URL#git+} ref=${SOURCE_URL##*@}
@@ -154,4 +164,5 @@ run_build() { # run_build <recipe-file>
     ( cd "$SRCDIR" && build )
   fi
   pack_omni
+  )
 }

@@ -594,21 +594,28 @@ bin:x:1:root
 sys:x:100:
 kmem:x:101:
 wheel:x:102:root
-tty:x:103:
-disk:x:104:
-lp:x:105:
-video:x:106:
-audio:x:107:
-netdev:x:108:
 users:x:109:
 utmp:x:110:
 input:x:111:
+# Conventional groups moved off 103-107: those GIDs are the primary
+# groups of the systemd-*/messagebus/polkitd system users above, and
+# sharing them granted e.g. every `video` member messagebus rights
+# (the D-Bus launch helper is 4750 root:messagebus).
+tty:x:112:
+disk:x:113:
+lp:x:114:
+video:x:115:
+audio:x:116:
+netdev:x:117:
+render:x:118:
+seat:x:119:
+network:x:120:
 systemd-network:x:103:
 systemd-resolve:x:104:
 systemd-journal:x:105:
 messagebus:x:106:
 polkitd:x:107:
-sshd:x:106:
+sshd:x:121:
 EOF
 mkdir -p /var/empty/sshd; chmod 711 /var/empty/sshd
 ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf 2>/dev/null || true

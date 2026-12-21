@@ -130,7 +130,8 @@ pick_kver() {
     cachyos)    for n in "${names[@]}"; do [[ $n == *cachyos* && $n != *rc* ]] && match+=("$n"); done ;;
     *)          for n in "${names[@]}"; do [[ $n != *cachyos* ]] && match+=("$n"); done ;;
   esac
-  (( ${#match[@]} )) || match=("${names[@]}")
+  # No any-kernel fallback: a wrong pairing is unbootable.
+  (( ${#match[@]} )) || { printf '\n'; return 0; }
   printf '%s\n' "${match[0]:-}"
 }
 
@@ -146,7 +147,8 @@ pick_kernel_image() {
     *)          for n in "${cands[@]}"; do [[ $n != *cachyos* ]] && pref+=("$n"); done
                 [[ -f $TARGET/boot/vmlinuz-$kver ]] && pref=("vmlinuz-$kver" "${pref[@]}") ;;
   esac
-  (( ${#pref[@]} )) || pref=("${cands[@]}")
+  # No any-vmlinuz fallback (see pick_kver).
+  (( ${#pref[@]} )) || { printf '\n'; return 0; }
   printf '%s\n' "${pref[0]:-}"
 }
 
@@ -169,20 +171,22 @@ install_boot_tree() {
 }
 
 do_install() {
-  local disk username password desktop kernel wm terminal
+  local disk username password root_password desktop kernel wm terminal
   disk=$(choose_disk) || return 0
   desktop=$(choose_menu "Desktop (MagikOS = Sway + Quickshell)" \
     "magikos  MagikOS (Sway + Quickshell)" \
     "minimal  Base only, no desktop") || return 0
   kernel=$(choose_menu "Kernel" \
-    "cachyos     CachyOS kernel (default)" \
-    "cachyos-rc  CachyOS kernel (RC)" \
-    "stock       OmniOS stock kernel") || return 0
+    "stock       OmniOS stock kernel (default)" \
+    "cachyos     CachyOS kernel" \
+    "cachyos-rc  CachyOS kernel (RC)") || return 0
   terminal=foot
   wm=sway
 
   username=$(read_username) || return 0
   password=$(read_password) || return 0
+  say "Root password (separate from the $username password)"
+  root_password=$(read_password) || return 0
 
   say "Install summary"
   printf '  Disk:     %s\n  Desktop:  %s\n  Kernel:   %s\n  Username: %s\n' \
@@ -282,7 +286,9 @@ EOF
   mount -t tmpfs tmpfs "$TARGET/run" >>"$LOG" 2>&1 || { err "mount /run failed"; unmount_target; exec 9>&-; return 1; }
   mount -t tmpfs -o mode=1777 tmpfs "$TARGET/tmp" >>"$LOG" 2>&1 || { err "mount /tmp failed"; unmount_target; exec 9>&-; return 1; }
 
-  local -a wanted=(limine pam "$terminal")
+  # libwacom/libgudev are Sway runtime deps listed explicitly for
+  # prebuilt repos with older metadata (missing them broke the greeter).
+  local -a wanted=(limine pam libwacom libgudev "$terminal")
   case $kernel in
     cachyos) wanted+=(kernel-cachyos) ;;
     cachyos-rc) wanted+=(kernel-cachyos-rc) ;;
@@ -304,7 +310,21 @@ EOF
   done
 
   say "Creating user $username"
-  local groups="" g
+  # Repair legacy GID collisions (video=messagebus etc.) in old bases.
+  sed -i 's/^video:x:106:/video:x:115:/; s/^audio:x:107:/audio:x:116:/; s/^tty:x:103:/tty:x:112:/; s/^disk:x:104:/disk:x:113:/; s/^lp:x:105:/lp:x:114:/; s/^sshd:x:106:/sshd:x:121:/' "$TARGET/etc/group"
+  # Older base images lack render/seat/network; create them in the
+  # target (lowest free GID >= 200) so membership below is guaranteed.
+  local g
+  for g in render seat network; do
+    if ! grep -q "^$g:" "$TARGET/etc/group"; then
+      local ngid=200
+      while awk -F: -v g="$ngid" '$3 == g {found=1} END {exit !found}' "$TARGET/etc/group"; do
+        ngid=$((ngid + 1))
+      done
+      echo "$g:x:$ngid:" >>"$TARGET/etc/group"
+    fi
+  done
+  local groups="" 
   for g in wheel audio video input users render seat network bluetooth storage power lp; do
     grep -q "^$g:" "$TARGET/etc/group" && groups+="${groups:+,}$g"
   done
@@ -312,23 +332,62 @@ EOF
   [[ -n $groups ]] && useradd_args+=(-G "$groups")
   chroot "$TARGET" /usr/sbin/useradd "${useradd_args[@]}" "$username" >>"$LOG" 2>&1 || { err "useradd failed"; unmount_target; exec 9>&-; return 1; }
   printf '%s:%s\n' "$username" "$password" | chroot "$TARGET" /usr/sbin/chpasswd >>"$LOG" 2>&1 || { err "chpasswd failed"; unmount_target; exec 9>&-; return 1; }
+  printf 'root:%s\n' "$root_password" | chroot "$TARGET" /usr/sbin/chpasswd >>"$LOG" 2>&1 || { err "setting root password failed"; unmount_target; exec 9>&-; return 1; }
+  # Guaranteed admin path, independent of presets/defaults.
+  mkdir -p "$TARGET/etc/sudoers.d"
+  printf '%%wheel ALL=(ALL:ALL) ALL\n' >"$TARGET/etc/sudoers.d/00-wheel"
+  chmod 440 "$TARGET/etc/sudoers.d/00-wheel"
+  if [[ -x $TARGET/usr/sbin/visudo ]]; then
+    chroot "$TARGET" /usr/sbin/visudo -cf /etc/sudoers.d/00-wheel >>"$LOG" 2>&1 || { err "sudoers drop-in failed validation"; unmount_target; exec 9>&-; return 1; }
+  fi
 
   local home="$TARGET/home/$username"
   if [[ -d "$TARGET/usr/share/omnios/default-user" && -d $home ]]; then
     mkdir -p "$home/.config"
     cp -a "$TARGET/usr/share/omnios/default-user/." "$home/.config/" >>"$LOG" 2>&1 || true
+    # Sway's Super+Return uses the chosen terminal (foot here).
+    [[ -f $home/.config/sway/bindings.conf ]] && \
+      sed -i -E 's/exec (kitty|alacritty)( |$)/exec foot\2/' "$home/.config/sway/bindings.conf"
+    # Wallpapers + the symlink Background.qml reads (else black desktop).
+    if [[ -d $TARGET/usr/share/omnios/wallpapers ]]; then
+      mkdir -p "$home/Pictures/Wallpapers"
+      cp -a "$TARGET/usr/share/omnios/wallpapers/." "$home/Pictures/Wallpapers/" >>"$LOG" 2>&1 || true
+      local first_wall
+      # Prefer jpg/png: Quickshell 0.2.1 cannot decode webp.
+      first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) | sort | head -1)
+      [[ -n $first_wall ]] || first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f | sort | head -1)
+      if [[ -n $first_wall ]]; then
+        mkdir -p "$home/.local/state/magikos/current"
+        ln -sfn "/home/$username/Pictures/Wallpapers/$(basename "$first_wall")" \
+          "$home/.local/state/magikos/current/background"
+      fi
+    fi
     local uid gid
     uid=$(awk -F: -v u="$username" '$1 == u {print $3}' "$TARGET/etc/passwd")
     gid=$(awk -F: -v u="$username" '$1 == u {print $4}' "$TARGET/etc/passwd")
     chown -R "$uid:$gid" "$home"
   fi
   if [[ -x $TARGET/usr/bin/fish ]]; then
-    chroot "$TARGET" /usr/sbin/usermod -s /usr/bin/fish "$username" >>"$LOG" 2>&1 || true
+    chroot "$TARGET" /usr/sbin/usermod -s /usr/bin/fish "$username" >>"$LOG" 2>&1 || { err "usermod shell failed"; unmount_target; exec 9>&-; return 1; }
   fi
 
-  if [[ -f "$TARGET/usr/lib/systemd/system/sddm.service" ]]; then
-    chroot "$TARGET" /usr/bin/systemctl enable sddm.service >>"$LOG" 2>&1 || warn "Could not enable sddm.service"
+  # Explicit enablement (no preset reliance): display manager for the
+  # desktop install, and one network stack with iwd owning Wi-Fi.
+  if [[ $desktop == magikos ]]; then
+    if [[ -f "$TARGET/usr/lib/systemd/system/sddm.service" || -f "$TARGET/usr/lib64/systemd/system/sddm.service" ]]; then
+      chroot "$TARGET" /usr/bin/systemctl enable sddm.service >>"$LOG" 2>&1 || { err "Could not enable sddm.service"; unmount_target; exec 9>&-; return 1; }
+    else
+      err "sddm.service not found in target (checked usr/lib and usr/lib64)"
+      unmount_target; exec 9>&-; return 1
+    fi
   fi
+  mkdir -p "$TARGET/etc/NetworkManager/conf.d"
+  printf '[device]\nwifi.backend=iwd\n' >"$TARGET/etc/NetworkManager/conf.d/10-omnios.conf"
+  local unit
+  for unit in NetworkManager.service iwd.service systemd-resolved.service dbus.socket; do
+    chroot "$TARGET" /usr/bin/systemctl enable "$unit" >>"$LOG" 2>&1 || { err "Could not enable $unit"; unmount_target; exec 9>&-; return 1; }
+  done
   chroot "$TARGET" /usr/bin/systemd-machine-id-setup >>"$LOG" 2>&1 || {
     tr -d '-' </proc/sys/kernel/random/uuid >"$TARGET/etc/machine-id" 2>/dev/null || true
   }
@@ -345,12 +404,15 @@ EOF
   kver=$(pick_kver "$kernel")
   [[ -n $kver ]] || { err "No kernel modules found in target"; unmount_target; exec 9>&-; return 1; }
   local v
+  local depmod_found=0
   for v in /usr/sbin/depmod /usr/bin/depmod; do
     if [[ -x $TARGET$v ]]; then
-      chroot "$TARGET" "$v" "$kver" >>"$LOG" 2>&1 || true
+      depmod_found=1
+      chroot "$TARGET" "$v" "$kver" >>"$LOG" 2>&1 || { err "depmod failed for $kver"; unmount_target; exec 9>&-; return 1; }
       break
     fi
   done
+  (( depmod_found )) || { err "depmod not found in target"; unmount_target; exec 9>&-; return 1; }
   local wrapdir="$TARGET/tmp/dracut-bin"
   mkdir -p "$wrapdir"
   cat >"$wrapdir/cp" <<'WRAP'
@@ -397,11 +459,12 @@ default_entry: 1
   install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1
   install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1
   if command -v limine >/dev/null 2>&1; then
-    limine bios-install "$disk" >>"$LOG" 2>&1 || warn "limine bios-install failed (UEFI files are still installed)"
+    limine bios-install "$disk" >>"$LOG" 2>&1 || { err "limine bios-install failed"; unmount_target; exec 9>&-; return 1; }
   elif [[ -x "$TARGET/usr/bin/limine" ]]; then
-    chroot "$TARGET" /usr/bin/limine bios-install "$disk" >>"$LOG" 2>&1 || warn "limine bios-install failed (UEFI files are still installed)"
+    chroot "$TARGET" /usr/bin/limine bios-install "$disk" >>"$LOG" 2>&1 || { err "limine bios-install failed"; unmount_target; exec 9>&-; return 1; }
   else
-    warn "limine tool not found; BIOS boot was not installed (UEFI files are still installed)"
+    err "limine tool not found; BIOS boot cannot be installed"
+    unmount_target; exec 9>&-; return 1
   fi
 
   sync

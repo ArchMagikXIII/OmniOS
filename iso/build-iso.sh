@@ -92,6 +92,34 @@ ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
   echo "missing /usr/libexec/dbus-daemon-launch-helper in live rootfs; Calamares cannot detect disks" >&2
   exit 1
 }
+# Preflight the proven live stack instead of booting to a broken desktop:
+# Sway + foot + omni must be in the rootfs, Calamares modules present,
+# and the kernel's modules must match the kernel image being shipped.
+for b in usr/bin/sway usr/bin/foot usr/bin/omni; do
+  [[ -x "$STAGE/rootfs-copy/$b" ]] || {
+    echo "missing /$b in live rootfs (dogfood-install the desktop packages into ROOTFS first)" >&2
+    exit 1
+  }
+done
+[[ -d "$STAGE/rootfs-copy/usr/lib/calamares/modules" ]] || {
+  echo "missing Calamares modules in live rootfs" >&2
+  exit 1
+}
+_ship_kernel=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
+_ship_kver=${_ship_kernel#vmlinuz-}
+[[ -d "$STAGE/rootfs-copy/usr/lib/modules/$_ship_kver" ]] || {
+  echo "kernel/modules mismatch: shipping $_ship_kernel but no /usr/lib/modules/$_ship_kver in rootfs" >&2
+  exit 1
+}
+# The live session owns the seat; a dogfooded rootfs may have SDDM
+# enabled, which would race omnios-live for it.
+ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/sddm.service"
+# Scrub build/user state from a dogfooded rootfs before it ships.
+rm -rf "$STAGE/rootfs-copy/root"/* "$STAGE/rootfs-copy/root"/.[!.]* \
+       "$STAGE/rootfs-copy/home"/* "$STAGE/rootfs-copy/tmp"/* \
+       "$STAGE/rootfs-copy/kbuild" "$STAGE/rootfs-copy/src" \
+       "$STAGE/rootfs-copy/tools" "$STAGE/rootfs-copy/sources" 2>/dev/null || true
+rm -f "$STAGE/rootfs-copy"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
 
 KERNEL=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
 mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \

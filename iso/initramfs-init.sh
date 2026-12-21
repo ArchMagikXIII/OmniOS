@@ -17,15 +17,30 @@ LABEL=OMNIOS_LIVE
 for arg in $(cat /proc/cmdline); do
   case $arg in omnios.live=*) LABEL=${arg#omnios.live=} ;; esac
 done
+# cmdline is omnios.live=LABEL=OMNIOS_LIVE; blkid -L wants the bare label.
+BLKID_LABEL=${LABEL#LABEL=}
+
+# USB/NVMe storage may be modules on kernels without them built in
+# (the shipped fragment forces them =y); try loading when available.
+if command -v modprobe >/dev/null; then
+  for m in xhci_pci ehci_pci ohci_pci usb_storage sd_mod sr_mod nvme mmc_block mpi3mr; do
+    modprobe "$m" 2>/dev/null || true
+  done
+fi
 
 dev=""
-for i in 1 2 3 4 5 6 7 8 9 10 15 20 30; do
+_tries=0
+while [ $_tries -lt 40 ]; do
+  _tries=$((_tries + 1))
   # blkid by LABEL if available, else probe common devices
   if command -v blkid >/dev/null; then
-    dev=$(blkid -L "$LABEL" 2>/dev/null || true)
+    dev=$(blkid -L "$BLKID_LABEL" 2>/dev/null || true)
   fi
   [ -n "$dev" ] && break
-  for cand in /dev/sr0 /dev/sr1 /dev/sd*/part* /dev/loop*; do
+  # Probe whole devices and partitions: CD (sr*), USB/SATA (sd*,
+  # sd*/part* is not a thing -- partitions are sdXN), NVMe
+  # (nvmeXnY, nvmeXnYpN), MMC (mmcblkN, mmcblkNpN), loop.
+  for cand in /dev/sr0 /dev/sr1 /dev/sd* /dev/nvme* /dev/mmcblk* /dev/loop*; do
     [ -b "$cand" ] || continue
     mount -t iso9660 -o ro "$cand" /run/mnt 2>/dev/null && \
       [ -f /run/mnt/omnios.squashfs ] && { dev=$cand; break; }

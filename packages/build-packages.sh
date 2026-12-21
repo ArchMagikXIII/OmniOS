@@ -23,7 +23,18 @@ plymouth sddm quickshell brave-origin omnios-magikos-config meta-magikos
 meta-kde meta-gnome meta-xfce kernel-cachyos kernel-cachyos-rc""".split()
 priority = {name: i for i, name in enumerate(legacy)}
 # Names provided by the base system rather than a package recipe.
-base_provides = set("""coreutils dbus elfutils expat kmod libffi libxcrypt
+# Derived from lfs/base-packages.list when present (host layout); the
+# chroot/dogfood layout copies only packages/, so fall back to the
+# historical list there.
+base_provides = set()
+_base_list = os.path.join(os.path.dirname(recipes), "..", "lfs", "base-packages.list")
+if os.path.exists(_base_list):
+    for _line in open(_base_list, encoding="utf-8"):
+        _line = _line.strip()
+        if _line and not _line.startswith("#"):
+            base_provides.add(_line.split()[0].lower())
+if not base_provides:
+    base_provides = set("""coreutils dbus elfutils expat kmod libffi libxcrypt
 libxml2 ncurses openssl polkit python sqlite systemd xz zlib zstd""".split())
 deps, experimental = {}, set()
 for entry in os.listdir(recipes):
@@ -48,7 +59,8 @@ def visit(name, stack):
         if dep in deps:
             visit(dep, stack + [name])
         elif dep not in base_provides:
-            print(f"warning: recipe {name} depends on unknown package {dep}", file=sys.stderr)
+            raise SystemExit(f"recipe {name} depends on unknown package {dep} "
+                             "(not a recipe, not in lfs/base-packages.list)")
     state[name] = 2
     order.append(name)
 for name in sorted(deps, key=key):

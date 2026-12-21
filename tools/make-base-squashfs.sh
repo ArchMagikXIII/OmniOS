@@ -13,10 +13,17 @@ STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 echo "==> staging copy of $ROOTFS"
 mkdir -p "$STAGE/rootfs"
+command -v mksquashfs >/dev/null || { echo "missing tool: mksquashfs (install squashfs-tools)" >&2; exit 1; }
 tar -C "$ROOTFS" --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./run \
-  --exclude=./tmp --exclude=./tools \
+  --exclude=./tmp --exclude=./tools --exclude=./sources --exclude=./src \
+  --exclude=./kbuild \
   -cf - . | tar -C "$STAGE/rootfs" -xf -
 mkdir -p "$STAGE/rootfs"/{proc,sys,dev,run,tmp}
+# Scrub build-machine/user state that must never ship in an install image.
+rm -rf "$STAGE/rootfs/root"/* "$STAGE/rootfs/root"/.[!.]* \
+       "$STAGE/rootfs/home"/* "$STAGE/rootfs/tmp"/* 2>/dev/null || true
+rm -f "$STAGE/rootfs"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
+: >"$STAGE/rootfs/etc/machine-id" 2>/dev/null || true
 # Installed-system resolv.conf: symlink to the systemd-resolved stub
 # (the build-time copy with public DNS servers must not ship).
 ln -sfn /run/systemd/resolve/stub-resolv.conf "$STAGE/rootfs/etc/resolv.conf"

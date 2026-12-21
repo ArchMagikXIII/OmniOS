@@ -1,0 +1,6 @@
+# OmniOS install-time enablement is explicit (both installers run
+# `systemctl enable`); this preset covers systems provisioned without
+# an installer ever running preset-all semantics. iwd owns Wi-Fi.
+enable NetworkManager.service
+enable iwd.service
+enable systemd-resolved.service

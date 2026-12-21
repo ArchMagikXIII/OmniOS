@@ -1,6 +1,7 @@
 PKGNAME=aquamarine
 PKGVER=0.8.0
 PKGDESC="Hyprland graphics backend library"
+EXPERIMENTAL=1
 SOURCE_URL="https://github.com/hyprwm/aquamarine/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="aquamarine-$PKGVER.tar.gz"
 DEPENDS="wayland libdrm mesa libinput libxkbcommon pixman"

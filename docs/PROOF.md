@@ -107,3 +107,50 @@
 - SDDM login is manual; autologin was not configured or tested.
 - The KPMcore patch is in the recipe and the test rootfs; the
   root-owned `work/repo/kpmcore-26.12.0.omni` was not rebuilt.
+
+## 2026-12-21 — Track B audit fixes, re-proven GUI install (tonight ISO)
+
+- **Code:** `92c1913` plus the Track B fix commit (recipe subshell
+  isolation, DEPENDS honesty, stock-kernel default, fail-closed
+  Calamares job, admin/network enablement, USB live-boot probing,
+  desktop finish).
+- **Image:** `work/iso-tonight/omnios-0.1.0-x86_64.iso`
+- **SHA256:** `fd60485cfcf93052ee57edcc4a1f96b014790604e23c4fbc94dad2ca4b5f3387`
+- **Build:** proven artifacts (`work/rootfs-user` + `work/test-repo` +
+  old `work/iso-staging/base.squashfs`) with the fixed tree; the
+  `omnios-magikos-config` package was rebuilt on the host and
+  installed into both. The earlier proof ISO
+  (`34fd56ba…`, `work/iso-test`) is untouched.
+
+### What was verified this run (QEMU/UEFI, fresh 25 GiB disk)
+
+- Defaults are now the proven path, preselected without input:
+  erase disk, GPT, swap=file, **stock kernel**, foot terminal.
+- GUI install completed to the Finish page with the fail-closed
+  omnios job passing every check (repo/user/usermod/sudoers visudo/
+  unit enables/depmod/dracut/kernel+initramfs/Limine incl. explicit
+  BIOS-boot partition index). Two real bugs were caught by the new
+  checks during development and fixed: a comment-only `crypttab`
+  false-triggering the LUKS guard, and `limine bios-install`
+  autodetect missing the KPMcore-written BIOS boot partition.
+- Installed system booted without the ISO: SDDM MagikOS theme,
+  login as `omni`, Sway + Quickshell bar/clock, **wallpaper renders**
+  (jpg seeding; webp is unsupported by QS 0.2.1), Super+Return opens
+  foot/fish.
+- On the installed system: `id` shows wheel/render/seat/network;
+  `sudo id` → root; `systemctl is-enabled` reports enabled for
+  sddm, NetworkManager, iwd, systemd-resolved, dbus.socket;
+  GIDs repaired (video=115, audio=116).
+
+### Known limits (unchanged)
+
+- `systemd-vconsole-setup.service` still fails: the install base is
+  the old squashfs without kbd/tzdata. A fresh `make lfs-base` +
+  `tools/make-base-squashfs.sh` is still pending.
+- `iwd.service` fails in QEMU (no wireless hardware there).
+- Quickshell logs warnings for network/bluetooth/audio panels
+  (services not built into QS 0.2.1); bluetooth/power bar widgets
+  were trimmed from the default layout.
+- USB-stick live boot fixed in the initramfs (LABEL parsing +
+  sd*/nvme/mmcblk probing + storage `=y` fragment) but not yet
+  tested on physical USB hardware.
