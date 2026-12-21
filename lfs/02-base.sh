@@ -498,7 +498,10 @@ PY
         yes '' | make oldconfig >/dev/null 2>&1 || true
         # oldconfig may re-enable TC (default y); its TCA_CBQ_* constants
         # were removed from kernel 6.12 headers. Disable after oldconfig.
-        sed -i 's/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
+        # Also force STATIC=y here: the live initramfs contains only the
+        # busybox binary, so a dynamic build fails to exec /init (ENOENT
+        # for the loader).
+        sed -i 's/^CONFIG_TC=y/# CONFIG_TC is not set/; s/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' .config
         make && make CONFIG_PREFIX="$out" install
         install -Dm755 "$out/bin/busybox" /usr/bin/busybox
         [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh
