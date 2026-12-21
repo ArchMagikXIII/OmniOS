@@ -403,7 +403,7 @@ PY
         meson setup build --prefix=/usr --buildtype=plain \
           -Ddefault-dnssec=no -Dtests=false \
           -Dman=false -Dhtml=false -Dtranslations=false \
-          -Dbpf-framework=false -Dlibsystemd=true \
+          -Dbpf-framework=false \
           && ninja -C build && ninja -C build install ;;
       dbus)
         meson setup build --prefix=/usr --buildtype=plain \
@@ -504,6 +504,12 @@ PY
         # tzcode tree (staged by the host prep) and install both together.
         cp -a /sources/tzcode/. .
         cp -a /sources/tzdata/. .
+        # tzcode's Makefile defaults to CC=c99, which glibc 2.40 no
+        # longer installs; provide the traditional wrapper.
+        if [ ! -x /usr/bin/c99 ]; then
+          printf '#!/bin/sh\nexec gcc -std=c99 "$@"\n' > /usr/bin/c99
+          chmod 755 /usr/bin/c99
+        fi
         make LOCALTIME=UTC && make LOCALTIME=UTC install ;;
       kbd)
         # loadkeys/setfont and console keymaps (needed by systemd-vconsole-setup).
@@ -553,7 +559,9 @@ while read -r name ver urlt extra; do
   # Perl's Configure probes locales by running them; without a generated
   # locale archive it mis-detects LC_ALL categories and generates a
   # broken locale.c (PERL_LC_ALL_CATEGORY_POSITIONS_INIT undeclared).
-  [[ $name == perl ]] && { mkdir -p /usr/lib/locale; localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true; }
+  # NOTE: must use the *new* /usr/bin/localedef; bare `localedef` resolves
+  # to /tools' bootstrap binary (different sysroot) and fails silently.
+  [[ $name == perl ]] && { mkdir -p /usr/lib/locale; /usr/bin/localedef -i POSIX -f UTF-8 C.UTF-8 2>/dev/null || true; /usr/bin/localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true; }
   if build_one "$name" "$ver"; then
     echo "$name" >> "$DONE"
     [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
