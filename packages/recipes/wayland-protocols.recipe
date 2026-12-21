@@ -2,4 +2,5 @@ PKGNAME=wayland-protocols
 PKGVER=1.41
 PKGDESC="Wayland protocol XML definitions"
 SOURCE_URL="https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/$PKGVER/downloads/wayland-protocols-$PKGVER.tar.xz"
+DEPENDS="wayland"
 build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
