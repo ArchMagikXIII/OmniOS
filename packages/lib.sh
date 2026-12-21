@@ -51,6 +51,7 @@ fetch_source() { # fetch_source <url> <file> [sha256]
     # later builds so a changed upstream payload is not silently accepted.
     local manifest="$WORK/SHA256SUMS" hash recorded
     mkdir -p "$WORK"
+    [[ -f $manifest ]] || : > "$manifest"
     hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
     recorded=$(awk -v f="$file" '$2 == f {print $1}' "$manifest" 2>/dev/null | tail -1)
     if [[ -n $recorded ]]; then
