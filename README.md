@@ -20,7 +20,7 @@ package is compiled from its upstream release by the recipes in
   **TUI installer** that works without Sway. GPT partitioning is automatic:
   1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 512 MiB FAT `/boot`, Btrfs `/`.
 - **Choices at install time**:
-  - Terminal: **Foot** (default), Kitty, Alacritty
+  - Terminal: **Foot** (default), Kitty
   - Kernel: **stock LFS** (default), CachyOS regular, or CachyOS RC
 - **Desktop**: **MagikOS Sway + Quickshell** with Sway (fixed default).
   KDE Plasma, GNOME, Xfce, Hyprland and OXWM recipes are experimental

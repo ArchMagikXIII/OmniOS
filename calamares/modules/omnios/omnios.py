@@ -102,7 +102,7 @@ DESKTOP_PACKAGES = {
 WM_PACKAGES = {
     "sway": ["sway"],
 }
-TERMINALS = ("foot", "kitty", "alacritty")
+TERMINALS = ("foot", "kitty")  # alacritty not offered: recipe is EXPERIMENTAL
 # stock kernel is compiled into the base by lfs/03-boot.sh (nothing to
 # install); cachyos choices install the repacked .omni payloads.
 KERNEL_PACKAGES = {

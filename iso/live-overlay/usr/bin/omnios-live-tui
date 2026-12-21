@@ -458,14 +458,29 @@ default_entry: 1
   say "Installing Limine boot files"
   install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1
   install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1
+  # TUI layout is fixed: p1 is the 1 MiB BIOS boot partition. Pass its
+  # index explicitly (autodetect can miss KPMcore-written GUIDs), with
+  # a --force retry, matching the Calamares job.
+  local limine_bin=""
   if command -v limine >/dev/null 2>&1; then
-    limine bios-install "$disk" >>"$LOG" 2>&1 || { err "limine bios-install failed"; unmount_target; exec 9>&-; return 1; }
+    limine_bin=$(command -v limine)
   elif [[ -x "$TARGET/usr/bin/limine" ]]; then
-    chroot "$TARGET" /usr/bin/limine bios-install "$disk" >>"$LOG" 2>&1 || { err "limine bios-install failed"; unmount_target; exec 9>&-; return 1; }
+    limine_bin="chroot:$TARGET/usr/bin/limine"
   else
     err "limine tool not found; BIOS boot cannot be installed"
     unmount_target; exec 9>&-; return 1
   fi
+  local bios_ok=0
+  for args in "$disk" "$disk 1" "--force $disk 1"; do
+    if [[ $limine_bin == chroot:* ]]; then
+      # shellcheck disable=SC2086
+      chroot "$TARGET" /usr/bin/limine bios-install $args >>"$LOG" 2>&1 && { bios_ok=1; break; }
+    else
+      # shellcheck disable=SC2086
+      $limine_bin bios-install $args >>"$LOG" 2>&1 && { bios_ok=1; break; }
+    fi
+  done
+  (( bios_ok )) || { err "limine bios-install failed"; unmount_target; exec 9>&-; return 1; }
 
   sync
   unmount_target
