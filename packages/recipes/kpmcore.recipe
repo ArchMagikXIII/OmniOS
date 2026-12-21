@@ -3,7 +3,7 @@ PKGVER=26.12.0
 PKGDESC="Partition management library for KDE applications (Calamares)"
 SOURCE_URL="git+https://invent.kde.org/system/kpmcore.git@v$PKGVER"
 GIT_COMMIT="2a5bdd76a32fa115dbed13fc4572db2bf950f8a2"
-DEPENDS="extra-cmake-modules kcoreaddons kconfig ki18n qt6-base parted polkit-qt6"
+DEPENDS="extra-cmake-modules kcoreaddons kconfig ki18n kwidgetsaddons qt6-base parted polkit-qt6"
 build() {
   # KPMcore 26.12.0 ignores the languages argument. Calamares passes {"C"}
   # to get untranslated names ("btrfs", "fat32"), and its fstab module
