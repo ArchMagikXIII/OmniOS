@@ -115,6 +115,11 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
       touch "$OMNIOS_BUILD_CHROOT/dev/$d"
       mount --bind "/dev/$d" "$OMNIOS_BUILD_CHROOT/dev/$d" 2>/dev/null || true
     done
+    # Bash process substitution (mapfile < <(...)) needs /dev/fd -> /proc/self/fd.
+    ln -sfn /proc/self/fd "$OMNIOS_BUILD_CHROOT/dev/fd"
+    ln -sfn /proc/self/fd/0 "$OMNIOS_BUILD_CHROOT/dev/stdin"
+    ln -sfn /proc/self/fd/1 "$OMNIOS_BUILD_CHROOT/dev/stdout"
+    ln -sfn /proc/self/fd/2 "$OMNIOS_BUILD_CHROOT/dev/stderr"
   fi
   for n in "${names[@]}"; do
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
