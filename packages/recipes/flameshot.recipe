@@ -3,7 +3,7 @@ PKGVER=15.0.0
 PKGDESC="Screenshot tool with annotation (bound to Print in MagikOS Sway config)"
 SOURCE_URL="https://github.com/flameshot-org/flameshot/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="flameshot-$PKGVER.tar.gz"
-DEPENDS="qt6-base qt6-svg qt6-wayland"
+DEPENDS="qt6-base qt6-svg qt6-wayland qt6-tools"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release
   cmake --build build
