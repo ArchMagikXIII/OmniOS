@@ -496,9 +496,13 @@ PY
           s/^# CONFIG_INSTALL_APPLET_DONT is not set/CONFIG_INSTALL_APPLET_DONT=y/; \
           s/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
         yes '' | make oldconfig >/dev/null 2>&1 || true
+        # oldconfig may re-enable TC (default y); its TCA_CBQ_* constants
+        # were removed from kernel 6.12 headers. Disable after oldconfig.
+        sed -i 's/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
         make && make CONFIG_PREFIX="$out" install
         install -Dm755 "$out/bin/busybox" /usr/bin/busybox
-        [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh ;;
+        [[ -L /usr/bin/sh ]] || ln -sfn busybox /usr/bin/sh
+        test -x /usr/bin/busybox ;;
       tzdata)
         # The flat tzdata archive has no zic/zdump; merge the extracted
         # tzcode tree (staged by the host prep) and install both together.

@@ -128,7 +128,7 @@ mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \
 cp "$ROOTFS/boot/$KERNEL" "$STAGE/$KERNEL"
 # Live initramfs: static busybox + init script (cpio.gz)
 mkdir -p "$STAGE/initramfs/bin" "$STAGE/initramfs/proc" "$STAGE/initramfs/sys" "$STAGE/initramfs/dev" "$STAGE/initramfs/run"
-BUSYBOX=$(ls "$ROOTFS/usr/bin/busybox" "$ROOTFS/bin/busybox" 2>/dev/null | head -1)
+BUSYBOX=$( { ls "$ROOTFS/usr/bin/busybox" "$ROOTFS/bin/busybox" 2>/dev/null || true; } | head -1)
 [[ -n $BUSYBOX ]] || { echo "missing busybox in $ROOTFS for live initramfs" >&2; exit 1; }
 cp "$BUSYBOX" "$STAGE/initramfs/bin/busybox"
 for a in sh ash mount umount sleep switch_root mkdir cat ls blkid modprobe dmesg poweroff reboot echo grep sed awk true false; do
