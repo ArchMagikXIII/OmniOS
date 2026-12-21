@@ -50,8 +50,8 @@ if command -v mksquashfs >/dev/null; then
   # The D-Bus launch helper must stay group-executable for messagebus (gid 106)
   # even after -all-root maps every other file to root:root.
   mksquashfs "$ROOTFS" "$HERE/../work/iso-staging/base.squashfs" -comp zstd -Xcompression-level 19 -b 1M -all-root \
-    -exclude tools -exclude sources -exclude src -exclude kbuild \
-    -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet
+    -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet \
+    -e tools sources src kbuild
   echo "==> base.squashfs ready: work/iso-staging/base.squashfs"
 else
   # Fatal: silently keeping a stale base.squashfs is how mismatched
