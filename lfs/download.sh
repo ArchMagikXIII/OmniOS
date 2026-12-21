@@ -11,16 +11,21 @@ HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_DIR=${SRC_DIR:-"$HERE/../work/sources"}
 mkdir -p "$SRC_DIR"
 cd "$SRC_DIR"
-SUMS="$SRC_DIR/SHA256SUMS"; touch "$SUMS"
+SUMS=${SHA256SUMS:-"$HERE/SHA256SUMS"}
+[[ -f $SUMS ]] || { echo "missing pinned checksum manifest: $SUMS" >&2; exit 1; }
 FAILURES=()
 
 fetch() { # fetch <url> [file]
   local url=$1
   local file=${2:-$(basename "$url")}
+  local pinned
+  pinned=$(awk -v f="$file" '$2 == f {print $1}' "$SUMS" | tail -1)
+  if [[ -z $pinned ]]; then
+    echo "NO PINNED CHECKSUM for $file in $SUMS; add it first" >&2
+    FAILURES+=("$file (unpinned)"); return 1
+  fi
   if [[ -s $file ]]; then
-    if grep -q "  $file\$" "$SUMS"; then
-      sha256sum -c --quiet < <(grep "  $file\$" "$SUMS") || { echo "CHECKSUM MISMATCH: $file" >&2; FAILURES+=("$file"); return 1; }
-    fi
+    printf '%s  %s\n' "$pinned" "$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH: $file" >&2; FAILURES+=("$file"); return 1; }
     return 0
   fi
   echo "==> $file  ($url)"
@@ -28,11 +33,7 @@ fetch() { # fetch <url> [file]
     echo "FAILED: $file" >&2; rm -f "$file.tmp"; FAILURES+=("$file $url"); return 1
   fi
   mv "$file.tmp" "$file"
-  if grep -q "  $file\$" "$SUMS"; then
-    sha256sum -c --quiet < <(grep "  $file\$" "$SUMS") || { echo "CHECKSUM MISMATCH: $file" >&2; FAILURES+=("$file"); return 1; }
-  else
-    sha256sum "$file" >> "$SUMS"
-  fi
+  printf '%s  %s\n' "$pinned" "$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH: $file" >&2; FAILURES+=("$file"); return 1; }
 }
 
 # Kernel + firmware

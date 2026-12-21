@@ -106,6 +106,10 @@ read_password() {
     read -r -s -p "Confirm password: " p2 || return 1; printf '\n' >&2
     if [[ -z $p1 ]]; then
       warn "Password cannot be empty."
+    elif [[ $p1 == *:* ]]; then
+      warn "Password cannot contain ':'."
+    elif [[ $p1 == -* ]]; then
+      warn "Password cannot start with '-'."
     elif [[ $p1 != "$p2" ]]; then
       warn "Passwords do not match."
     else

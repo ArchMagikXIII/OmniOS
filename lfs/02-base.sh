@@ -59,7 +59,7 @@ if [[ ${1:-} != --in-chroot ]]; then
       tar --no-same-owner -xf "$t" -C "$d" || true
     fi
   done
-  cp "$SRC_DIR/SHA256SUMS" "$ROOTFS/sources/" 2>/dev/null || true
+  cp "$HERE/SHA256SUMS" "$ROOTFS/sources/" 2>/dev/null || true
   # libxcrypt's release tarball ships configure.ac only; generate configure
   # here with the host's autotools (in-chroot autoconf is not built yet).
   if [[ -f $ROOTFS/sources/libxcrypt-4.4.38/configure.ac && \
@@ -117,18 +117,25 @@ if [[ ${1:-} != --in-chroot ]]; then
     echo "OmniPM checkout not found at $OMNIPM_DIR (set OMNIPM_DIR or clone ../OmniPM)" >&2
     exit 1
   }
-  if command -v git >/dev/null 2>&1 && git -C "$OMNIPM_DIR" rev-parse --git-dir >/dev/null 2>&1; then
-    omnipm_got=$(git -C "$OMNIPM_DIR" rev-parse HEAD)
-    [[ $omnipm_got == "$OMNIPM_COMMIT" ]] || {
-      echo "OmniPM commit mismatch: expected $OMNIPM_COMMIT, got $omnipm_got in $OMNIPM_DIR" >&2
-      echo "Update OMNIPM_COMMIT in lfs/versions.env after reviewing the OmniPM change." >&2
-      exit 1
-    }
-  fi
-  mkdir -p "$ROOTFS/usr/lib/python3.13/site-packages" "$ROOTFS/etc/omni"
-  rm -rf "$ROOTFS/usr/lib/python3.13/site-packages/omni"
-  cp -a "$OMNIPM_DIR/omni" "$ROOTFS/usr/lib/python3.13/site-packages/"
-  rm -rf "$ROOTFS/usr/lib/python3.13/site-packages/omni/__pycache__"
+  command -v git >/dev/null 2>&1 || {
+    echo "git is required to verify the OmniPM commit pin ($OMNIPM_COMMIT)" >&2
+    exit 1
+  }
+  git -C "$OMNIPM_DIR" rev-parse --git-dir >/dev/null 2>&1 || {
+    echo "OmniPM checkout at $OMNIPM_DIR is not a git repository; a pinned commit is required" >&2
+    exit 1
+  }
+  omnipm_got=$(git -C "$OMNIPM_DIR" rev-parse HEAD)
+  [[ $omnipm_got == "$OMNIPM_COMMIT" ]] || {
+    echo "OmniPM commit mismatch: expected $OMNIPM_COMMIT, got $omnipm_got in $OMNIPM_DIR" >&2
+    echo "Update OMNIPM_COMMIT in lfs/versions.env after reviewing the OmniPM change." >&2
+    exit 1
+  }
+  PYTHON_SITE="usr/lib/python${PYTHON_VER%.*}/site-packages"
+  mkdir -p "$ROOTFS/$PYTHON_SITE" "$ROOTFS/etc/omni"
+  rm -rf "$ROOTFS/$PYTHON_SITE/omni"
+  cp -a "$OMNIPM_DIR/omni" "$ROOTFS/$PYTHON_SITE/"
+  rm -rf "$ROOTFS/$PYTHON_SITE/omni/__pycache__"
   printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' > "$ROOTFS/usr/bin/omni"
   chmod 755 "$ROOTFS/usr/bin/omni"
   printf '%s\n' "$OMNIPM_COMMIT" > "$ROOTFS/etc/omni/omnipm-commit"
@@ -344,6 +351,10 @@ PY
       icu)
         # The icu4c tarball has the configure script in source/.
         cd source && ./configure --prefix=/usr && make && make install ;;
+      libndp)
+        # GitHub tag archive has no generated configure script.
+        [[ -x configure ]] || autoreconf --force --install -I m4
+        ./configure --prefix=/usr && make && make install ;;
       libcap)
         # No PAM and no Go in the base: skip pam_cap and the Go bindings.
         make PAM_CAP=no GOLANG=no && \

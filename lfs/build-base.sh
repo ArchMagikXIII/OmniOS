@@ -47,7 +47,10 @@ PY
 mkdir -p "$HERE/../work/iso-staging"
 if command -v mksquashfs >/dev/null; then
   # -all-root: a rootless build (bwrap) leaves files owned by the builder.
-  mksquashfs "$ROOTFS" "$HERE/../work/iso-staging/base.squashfs" -comp zstd -Xcompression-level 19 -b 1M -all-root -noappend -quiet
+  # The D-Bus launch helper must stay group-executable for messagebus (gid 106)
+  # even after -all-root maps every other file to root:root.
+  mksquashfs "$ROOTFS" "$HERE/../work/iso-staging/base.squashfs" -comp zstd -Xcompression-level 19 -b 1M -all-root \
+    -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet
   echo "==> base.squashfs ready: work/iso-staging/base.squashfs"
 else
   echo "WARNING: mksquashfs not found (install squashfs-tools); rootfs left unpacked at $ROOTFS" >&2

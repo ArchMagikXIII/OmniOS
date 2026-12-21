@@ -8,8 +8,13 @@ the base rootfs chroot, so bc/flex/bison/perl for the kernel come from
 the base build; pkexec is still needed for the chroot and mounts.
 
 `lfs/versions.env` pins the OmniPM commit copied by `lfs/02-base.sh`.
-Point `OMNIPM_DIR` at another checkout if needed, and update
-`OMNIPM_COMMIT` after reviewing an OmniPM change.
+The base build requires a git checkout and verifies its HEAD against
+`OMNIPM_COMMIT`; point `OMNIPM_DIR` at another checkout if needed, and
+update `OMNIPM_COMMIT` after reviewing an OmniPM change.
+
+Base source downloads are checked against the committed
+`lfs/SHA256SUMS` manifest by `lfs/download.sh`. A missing pin or a
+checksum mismatch is fatal; the script does not record new hashes.
 
 ```bash
 make check-host
@@ -31,7 +36,10 @@ Notes:
   handling. Unrecognised build systems are auto-detected
   (configure/meson/cmake) in order.
 - Package recipes take upstream tarball URLs; pin `SHA256=` in a recipe
-  for release builds (engine verifies when set, records otherwise).
+  for release builds. An unpinned download is recorded once in
+  `work/SHA256SUMS` and later builds fail if its checksum changes.
+- Recipe dependency sorting warns about `DEPENDS` names that are neither
+  a recipe nor in the base-provides allowlist.
 - `brave-origin` recipe needs `BRAVE_ORIGIN_URL` (upstream .deb).
 - Experimental recipes (`EXPERIMENTAL=1`: KDE/GNOME/Xfce metas, Hyprland,
   OXWM) are not built by `make packages` and are not offered by the

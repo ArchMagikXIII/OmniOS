@@ -96,6 +96,15 @@
       install with the new BIOS boot partition layout is not re-run yet.
       Latest test ISO still uses an older `base.squashfs` without `kbd`.
       See `docs/PROOF.md`.
+      Progress 2026-12-20 (round 2): Calamares GUI install on the new
+      layout completed to Finish; installed disk boots UEFI to SDDM and
+      manual `omni`/`omnios` login starts Sway + Quickshell bar + foot/fish.
+      Fixed KPMcore C-locale FS names, mount subvolumes, libinput ->
+      libwacom -> libgudev deps, SDDM theme fresh-install user fallback,
+      home ownership/wallpaper seeding, and Sway `app_id` criteria.
+      Still open: rebuild base with `kbd`/`tzdata` (vconsole failure),
+      rebuild Quickshell for full plugins/background, SDDM autologin,
+      and rebuild the root-owned `work/repo` packages.
 
 ## Phase 3 — KDE / GNOME / Xfce + Hyprland / OXWM (experimental)
 

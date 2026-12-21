@@ -4,4 +4,41 @@ PKGDESC="Partition management library for KDE applications (Calamares)"
 SOURCE_URL="git+https://invent.kde.org/system/kpmcore.git@v$PKGVER"
 GIT_COMMIT="2a5bdd76a32fa115dbed13fc4572db2bf950f8a2"
 DEPENDS="extra-cmake-modules kcoreaddons kconfig ki18n qt6-base parted polkit-qt6"
-build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }
+build() {
+  # KPMcore 26.12.0 ignores the languages argument. Calamares passes {"C"}
+  # to get untranslated names ("btrfs", "fat32"), and its fstab module
+  # checks the exact lowercase strings. Restore the C-locale lookup.
+  python3 - <<'PY'
+p = "src/fs/filesystem.cpp"
+s = open(p, encoding="utf-8").read()
+old_name = """QString FileSystem::nameForType(FileSystem::Type t, const QStringList& languages)
+{
+    Q_UNUSED(languages)
+    return nameForType(t);
+}"""
+new_name = """QString FileSystem::nameForType(FileSystem::Type t, const QStringList& languages)
+{
+    if (languages.contains(QStringLiteral("C"))) {
+        return untranslatedNameForType(t);
+    }
+    return nameForType(t);
+}"""
+old_type = """FileSystem::Type FileSystem::typeForName(const QString& s, const QStringList& languages )
+{
+    Q_UNUSED(languages)
+    return typeForName(s);
+}"""
+new_type = """FileSystem::Type FileSystem::typeForName(const QString& s, const QStringList& languages )
+{
+    if (languages.contains(QStringLiteral("C"))) {
+        return typeForUntranslatedName(s);
+    }
+    return typeForName(s);
+}"""
+if old_name not in s or old_type not in s:
+    raise SystemExit("kpmcore: filesystem.cpp patch context not found")
+s = s.replace(old_name, new_name).replace(old_type, new_type)
+open(p, "w", encoding="utf-8").write(s)
+PY
+  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build
+}

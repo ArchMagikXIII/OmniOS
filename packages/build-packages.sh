@@ -22,6 +22,9 @@ wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
 plymouth sddm quickshell brave-origin omnios-magikos-config meta-magikos
 meta-kde meta-gnome meta-xfce kernel-cachyos kernel-cachyos-rc""".split()
 priority = {name: i for i, name in enumerate(legacy)}
+# Names provided by the base system rather than a package recipe.
+base_provides = set("""coreutils dbus elfutils expat kmod libffi libxcrypt
+libxml2 ncurses openssl polkit python sqlite systemd xz zlib zstd""".split())
 deps, experimental = {}, set()
 for entry in os.listdir(recipes):
     if not entry.endswith(".recipe"):
@@ -44,6 +47,8 @@ def visit(name, stack):
     for dep in sorted(deps[name], key=key):
         if dep in deps:
             visit(dep, stack + [name])
+        elif dep not in base_provides:
+            print(f"warning: recipe {name} depends on unknown package {dep}", file=sys.stderr)
     state[name] = 2
     order.append(name)
 for name in sorted(deps, key=key):

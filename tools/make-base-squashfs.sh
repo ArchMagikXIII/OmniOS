@@ -44,6 +44,7 @@ print(f"removed {removed} non-base packages from staging; kept {len(kept)} base 
 PY
 mkdir -p "$(dirname "$OUT")"
 echo "==> mksquashfs -> $OUT"
-mksquashfs "$STAGE/rootfs" "$OUT.new" -comp zstd -Xcompression-level 19 -b 1M -noappend -quiet
+mksquashfs "$STAGE/rootfs" "$OUT.new" -comp zstd -Xcompression-level 19 -b 1M \
+  -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet
 mv "$OUT.new" "$OUT"
 ls -lh "$OUT"

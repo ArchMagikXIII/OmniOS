@@ -8,7 +8,10 @@ Rectangle {
   // and reports a zero-sized fake screen in --test-mode.
   color: "#1a1b26"
 
-  property string currentUser: userModel.lastUser
+  // Fresh installs have no LastUser yet; fall back to the first user so
+  // the password-only theme does not authenticate an empty username.
+  // Role 257 is SDDM::UserModel::NameRole (Qt::UserRole + 1); Qt6 dropped get().
+  property string currentUser: userModel.lastUser || (userModel.rowCount() > 0 ? userModel.data(userModel.index(0, 0), 257) : "")
   property bool loginFailed: false
   property int sessionIndex: {
     for (var i = 0; i < sessionModel.rowCount(); i++) {

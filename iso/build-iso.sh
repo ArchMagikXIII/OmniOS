@@ -79,23 +79,23 @@ ln -sfn /etc/systemd/system/omnios-live.service \
   "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants/omnios-live.service"
 # Stop auto-started getty on tty1 so the live session owns the seat.
 ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
-mkdir -p "$STAGE/rootfs-copy/etc/skel/.config/autostart"
-cat > "$STAGE/rootfs-copy/etc/skel/.config/autostart/omnios-calamares.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=Install OmniOS
-Exec=/usr/bin/calamares
-EOF
-
-# The live session launches Calamares unconditionally; fail early instead of
+# The live Sway config launches Calamares directly (no autostart duplicate);
+# fail early instead of
 # booting to a desktop that cannot start the installer.
 [[ -x "$STAGE/rootfs-copy/usr/bin/calamares" ]] || {
   echo "missing /usr/bin/calamares in live rootfs (install the calamares package or set CALAMARES_PREFIX)" >&2
   exit 1
 }
+# Calamares/KPMcore runs privileged partition helpers through the D-Bus
+# system bus, which needs the setuid launch helper to run a root service.
+[[ -f "$STAGE/rootfs-copy/usr/libexec/dbus-daemon-launch-helper" ]] || {
+  echo "missing /usr/libexec/dbus-daemon-launch-helper in live rootfs; Calamares cannot detect disks" >&2
+  exit 1
+}
 
 KERNEL=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
 mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \
+  -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" \
   -comp zstd ${OMNI_SQFS_LEVEL:+-Xcompression-level "$OMNI_SQFS_LEVEL"} -b 1M -quiet
 cp "$ROOTFS/boot/$KERNEL" "$STAGE/$KERNEL"
 # Live initramfs: static busybox + init script (cpio.gz)

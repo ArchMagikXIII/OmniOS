@@ -47,11 +47,22 @@ fetch_source() { # fetch_source <url> <file> [sha256]
   if [[ -n $sum ]]; then
     echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
   else
-    # Record unpinned downloads so a later build can be compared against them.
-    local manifest="$WORK/SHA256SUMS"
+    # Record unpinned downloads once, then enforce that recorded hash on
+    # later builds so a changed upstream payload is not silently accepted.
+    local manifest="$WORK/SHA256SUMS" hash recorded
     mkdir -p "$WORK"
-    echo "WARNING: no SHA256 pinned for $file; recording observed checksum" >&2
-    printf '%s  %s\n' "$(sha256sum "$SOURCES/$file" | awk '{print $1}')" "$file" >> "$manifest"
+    hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
+    recorded=$(awk -v f="$file" '$2 == f {print $1}' "$manifest" 2>/dev/null | tail -1)
+    if [[ -n $recorded ]]; then
+      [[ $recorded == "$hash" ]] || {
+        echo "CHECKSUM MISMATCH $file: recorded $recorded, got $hash" >&2
+        echo "Remove $SOURCES/$file or update the recorded checksum after review." >&2
+        exit 1
+      }
+    else
+      echo "WARNING: no SHA256 pinned for $file; recording observed checksum in $manifest" >&2
+      printf '%s  %s\n' "$hash" "$file" >> "$manifest"
+    fi
   fi
 }
 

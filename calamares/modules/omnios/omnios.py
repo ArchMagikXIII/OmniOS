@@ -140,7 +140,9 @@ def run():
         libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
 
     # 2. install choices with the target's omni
-    wanted = ["limine", "pam"]
+    # Sway -> libinput -> libwacom -> libgudev are runtime deps; list the
+    # last two explicitly so prebuilt repos with older metadata still work.
+    wanted = ["limine", "pam", "libwacom", "libgudev"]
     wanted += [terminal]
     wanted += KERNEL_PACKAGES[kernel]
     wanted += DESKTOP_PACKAGES[desktop]
@@ -178,6 +180,33 @@ def run():
                         txt = txt.replace(f"exec {t}\n", f"exec {terminal}\n")
                         txt = txt.replace(f"exec {t} ", f"exec {terminal} ")
                 open(bindings, "w", encoding="utf-8").write(txt)
+            # Seed the wallpaper folder used by the desktop config.
+            wall_src = os.path.join(root, "usr/share/omnios/wallpapers")
+            wall_dst = os.path.join(home, "Pictures/Wallpapers")
+            if os.path.isdir(wall_src):
+                shutil.copytree(wall_src, wall_dst, dirs_exist_ok=True)
+        # Files copied by root must belong to the user, not root. Read the
+        # target's passwd (the live chroot does not know the new user).
+        uid = gid = None
+        try:
+            with open(os.path.join(root, "etc/passwd"), encoding="utf-8") as fh:
+                for line in fh:
+                    fields = line.strip().split(":")
+                    if len(fields) >= 4 and fields[0] == username:
+                        uid, gid = int(fields[2]), int(fields[3])
+                        break
+        except Exception as exc:
+            libcalamares.utils.warning(f"omnios: could not read target passwd: {exc}")
+        if uid is None:
+            libcalamares.utils.warning(f"omnios: target user {username} not found; home left root-owned")
+        elif os.path.isdir(home):
+            try:
+                for dirpath, dirnames, filenames in os.walk(home):
+                    os.lchown(dirpath, uid, gid)
+                    for name in dirnames + filenames:
+                        os.lchown(os.path.join(dirpath, name), uid, gid)
+            except Exception as exc:
+                libcalamares.utils.warning(f"omnios: could not chown {home}: {exc}")
         _chroot(root, ["/usr/sbin/usermod", "-s", "/usr/bin/fish", username])
 
     # 5. Btrfs swapfile fallback (host storage, before chroot services)
