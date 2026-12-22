@@ -228,3 +228,34 @@
 - QS warnings for network/bluetooth/audio panels remain (QS 0.2.1).
 - BIOS GUI install and physical USB boot still untested; kernel
   storage fragment untested on hardware.
+
+## 2026-12-22 — leftover cleanup (ISO d3428115)
+
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso` (also
+  `~/Downloads/omnios-clean-0.1.0-x86_64.iso`)
+- **SHA256:** `d3428115e39671a6ed749aa2b40baf82e950723fdc350575068dcd8d9d0ed1be`
+- **`omni list` fixed** (OmniPM `9a95770`, v0.55.33, pin bumped): bare
+  `omni list` on an OmniOS host now lists installed packages from
+  `/var/lib/omni/installed.json` instead of aliasing to the cross-distro
+  `versions` query and prompting for a package name. Verified on the
+  installed system (lists base + packages). `pip` exists in base
+  (ensurepip); `pipx` does not — OmniPM guards pipx probes with
+  `shutil.which`, and omni itself is stdlib-only.
+- **iproute2 in base**: `ip`/`ss` now present (`/usr/sbin/ip`,
+  6.12.0 pinned `bbd141ef…`); user PATH now includes sbin via
+  `/etc/fish/conf.d/omnios-path.fish` + `/etc/profile.d/omnios-path.sh`.
+  Verified: `ip route` shows DHCP default route.
+- **QS warnings**: bluetooth/network/audio/power panel plugins dropped
+  from the `omnios-magikos-config` payload (their QS 0.2.1 services are
+  absent; `disabledPlugins` in shell.json is stripped by upstream
+  config canonicalization, so removal is the durable fix). Live sway
+  log: 0 WARN lines, no bluetooth/network failures.
+- **BIOS GUI install proven**: SeaBIOS → Limine BIOS → Calamares
+  defaults → Finish → BIOS boot (explicit bios-install partition
+  index) → SDDM greeter → login → desktop.
+- **USB live boot proven (QEMU)**: ISO written to a raw USB image,
+  booted via OVMF + usb-storage; initramfs probing finds the media on
+  the sd* device and the live installer starts. Physical hardware
+  still untested.
+- Base rebuild for iproute2: 87/87 packages; pack step now runs as root
+  in `build-base.sh` (root-owned staging dirs).
