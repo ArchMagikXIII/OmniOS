@@ -259,3 +259,19 @@
   still untested.
 - Base rebuild for iproute2: 87/87 packages; pack step now runs as root
   in `build-base.sh` (root-owned staging dirs).
+
+## 2026-12-22 — libyyjson0 fix (ISO b498563a)
+
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso` (also
+  `~/Downloads/omnios-clean-0.1.0-x86_64.iso`)
+- **SHA256:** `b498563a1e3c8cc587f335047b3b6b494f3486f9644712413db88616f2ece3c7`
+- **Problem:** programs downloaded/converted with Omni failed at
+  runtime with missing `libyyjson.so.0`: Debian `libyyjson0` had no
+  converter mapping (Arch name is `yyjson`), so the dependency was
+  dropped, and OmniOS had no yyjson package.
+- **Fix:** OmniPM `913f8ca` (v0.55.34) maps `libyyjson0`/`libyyjson-dev`
+  → `yyjson` plus a generic lib-strip fallback in soname mapping;
+  OmniOS gains a pinned `yyjson` 0.13.0 recipe (SHA256 `34e0f62a…`)
+  providing `libyyjson.so.0`; pin bumped to `913f8ca`.
+- **Verified in live:** `omni --version` → 0.55.34; `omni list` shows
+  `yyjson 0.13.0`; `/usr/lib64/libyyjson.so.0` present.
