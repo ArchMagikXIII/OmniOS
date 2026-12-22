@@ -37,9 +37,11 @@ try_dev() {
   _d=$1
   [ -b "$_d" ] || return 1
   if command -v blkid >/dev/null; then
-    _t=$(blkid -o value -s TYPE "$_d" 2>/dev/null || true)
+    # BusyBox blkid has no -o/-s options in this build; plain output is
+    # 'dev: LABEL="..." TYPE="iso9660"'. Gate on substring match.
+    _t=$(blkid "$_d" 2>/dev/null || true)
     case $_t in
-      iso9660|vfat) ;;
+      *TYPE=\"iso9660\"*|*TYPE=\"vfat\"*) ;;
       *) return 1 ;;
     esac
   fi
@@ -56,14 +58,6 @@ dev=""
 _tries=0
 while [ $_tries -lt 40 ]; do
   _tries=$((_tries + 1))
-  # blkid by LABEL if available (verified by try_dev, not trusted blind)
-  if command -v blkid >/dev/null; then
-    _label_dev=$(blkid -L "$BLKID_LABEL" 2>/dev/null || true)
-    if [ -n "$_label_dev" ] && try_dev "$_label_dev"; then
-      dev=$_label_dev
-      break
-    fi
-  fi
   # Probe whole devices and partitions: CD (sr*), USB/SATA (sd*),
   # NVMe (nvmeXnY, nvmeXnYpN), MMC (mmcblkN, mmcblkNpN), loop.
   for cand in /dev/sr0 /dev/sr1 /dev/sd* /dev/nvme* /dev/mmcblk* /dev/loop*; do
