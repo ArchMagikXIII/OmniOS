@@ -154,3 +154,77 @@
 - USB-stick live boot fixed in the initramfs (LABEL parsing +
   sd*/nvme/mmcblk probing + storage `=y` fragment) but not yet
   tested on physical USB hardware.
+
+## 2026-12-22 — clean-tree rebuild and re-proof
+
+- **Code:** commits after `24f691f` (alacritty choice removal + OmniPM
+  pin `d98b4d1`, base build fixes, dogfood fixes, duplicate-ownership
+  fixes, PAM-in-base, squashfs root ownership + sddm home).
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso` (also copied to
+  `~/Downloads/omnios-clean-0.1.0-x86_64.iso`)
+- **SHA256:** `6575bc97ff9b7364cdd996576d6b092ae5003e81b43d7a9a90b914793b71cb3f`
+- **Build:** fresh `work/rootfs` (old moved to `work/rootfs-pre-clean`)
+  → `make download` (all hashes verify) → `SKIP_TOOLCHAIN=1 make
+  lfs-base` (86/86 base packages, kernel 6.12.8) → dogfood
+  `OMNIOS_BUILD_CHROOT=$ROOTFS packages/build-packages.sh` into a fresh
+  empty `work/repo` (83 `.omni`) → `tools/make-base-squashfs.sh`
+  (91 base entries kept) → `iso/build-iso.sh` via pkexec.
+
+### Clean-build bugs found and fixed along the way
+
+- systemd 257.2: removed `-Dlibsystemd=true` meson option (had
+  cascaded to dbus/polkit/NetworkManager/iwd/wpa_supplicant failures).
+- tzdata: glibc 2.40 no longer installs `c99`; wrapper added (this is
+  why tzdata silently failed in every previous base).
+- perl: locale pre-step used `/tools` localedef (wrong sysroot);
+  now `/usr/bin/localedef` + C.UTF-8.
+- busybox: `tc` applet vs kernel 6.12 headers (disabled post-oldconfig),
+  `CONFIG_STATIC` forced post-oldconfig (dynamic busybox made the live
+  initramfs fail to exec `/init`), case-end existence test (build_one
+  runs with `set -e` suppressed, masking mid-case failures).
+- `mksquashfs -exclude` → trailing `-e list`; missing mksquashfs fatal.
+- Dogfood chroot: `/dev/fd` symlinks for bash process substitution;
+  TOFU manifest creation (silent pipefail death on first fetch).
+- DEPENDS honesty round 2: wayland-protocols→wayland (scanner),
+  libxau→xproto, flameshot→qt6-tools, qt6-declarative→qt6-shadertools
+  (qsb; without it QtQuick is silently skipped), kpmcore→kwidgetsaddons.
+- Duplicate file ownership (caught by new OmniPM clobber check):
+  freetype's meson bundled-libpng subproject (now `DEPENDS=libpng`),
+  plymouth theme shipped by both plymouth and omnios-magikos-config
+  (dropped from the latter). Repo-wide duplicate scan now clean.
+- Linux-PAM added to base before systemd (`-Dpam=enabled`): clean
+  systemd previously built `HAVE_PAM=0` — no `pam_systemd.so`, logind
+  hung in the live session.
+- Squashfs root ownership: pristine pack now `-all-root` (host uid was
+  leaking into the subvolume root, making tmpfiles refuse to create
+  `/var/lib/sddm` → SDDM greeter death → black screen). Installers also
+  chown target `/` to root, run `systemd-sysusers`, and create
+  `/var/lib/sddm` owned by the sddm user.
+- OmniPM pin bumped to `d98b4d1` (v0.55.32): first OmniPM with native
+  OmniOS `.omni` install support (`/var/lib/omni`, clobber checks,
+  rollback). Calamares installs packages with it unchanged.
+
+### What was verified (QEMU/UEFI, fresh 25 GiB disk)
+
+- Defaults install (stock kernel preselected) completed to Finish;
+  installed system booted twice: SDDM MagikOS greeter renders, login,
+  Sway + Quickshell bar, wallpaper, Super+Return foot/fish.
+- `systemctl --failed`: only `iwd.service` (no wireless hardware in
+  QEMU) — vconsole passes now (kbd in fresh base).
+  sddm/NetworkManager/iwd/systemd-resolved/dbus.socket all enabled.
+- Network functions: NetworkManager CONNECTED (DHCP), DNS resolves
+  (`getent hosts example.com`).
+- `sudo id` → root; `omni --version` → 0.55.32;
+  `/etc/omni/omnipm-commit` → `d98b4d1…`; `/var/lib/omni/installed.json`
+  readable with base + package entries.
+
+### Known limits
+
+- `omni list` hangs (>40s, no output) on the installed system —
+  suspect native-manager probing; installs (used by Calamares in this
+  very run) work. Upstream OmniPM issue to file.
+- `ip` command absent (iproute2 not in base; NetworkManager works
+  without it).
+- QS warnings for network/bluetooth/audio panels remain (QS 0.2.1).
+- BIOS GUI install and physical USB boot still untested; kernel
+  storage fragment untested on hardware.
