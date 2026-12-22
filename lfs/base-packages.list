@@ -96,6 +96,7 @@ elfutils		0.192	https://sourceware.org/elfutils/ftp/0.192/elfutils-0.192.tar.bz2
 busybox			1.37.0	https://busybox.net/downloads/busybox-1.37.0.tar.bz2
 procps-ng		4.0.4	https://sourceforge.net/projects/procps-ng/files/Production/procps-ng-4.0.4.tar.xz
 psmisc			23.7	https://sourceforge.net/projects/psmisc/files/psmisc/psmisc-23.7.tar.xz
+iproute2		6.12.0	https://mirrors.edge.kernel.org/pub/linux/utils/net/iproute2/iproute2-6.12.0.tar.xz
 dracut			107	https://github.com/dracut-ng/dracut/archive/refs/tags/107.tar.gz
 # --- cross-toolchain prerequisites (downloaded here, built by 01-toolchain.sh
 # and linked into the native gcc build in 02-base.sh) ---

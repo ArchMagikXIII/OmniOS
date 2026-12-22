@@ -39,12 +39,6 @@
           "id": "magikos.tray"
         },
         {
-          "id": "magikos.network"
-        },
-        {
-          "id": "magikos.audio"
-        },
-        {
           "id": "magikos.monitor"
         }
       ]
