@@ -23,28 +23,54 @@ BLKID_LABEL=${LABEL#LABEL=}
 # USB/NVMe storage may be modules on kernels without them built in
 # (the shipped fragment forces them =y); try loading when available.
 if command -v modprobe >/dev/null; then
-  for m in xhci_pci ehci_pci ohci_pci usb_storage sd_mod sr_mod nvme mmc_block mpi3mr; do
+  for m in xhci_pci ehci_pci ohci_pci usb_storage uas sd_mod sr_mod nvme mmc_block sdhci sdhci_pci mpi3mr; do
     modprobe "$m" 2>/dev/null || true
   done
 fi
+
+# Try one candidate device: gate on blkid TYPE (iso9660/vfat only --
+# blindly mounting iso9660 on every block device spams the console with
+# "isofs_fill_super: bread failed" on bare metal), then mount iso9660
+# or vfat (a stick with the ISO files copied onto FAT32) and verify the
+# live squashfs is actually there. Leaves /run/mnt mounted on success.
+try_dev() {
+  _d=$1
+  [ -b "$_d" ] || return 1
+  if command -v blkid >/dev/null; then
+    _t=$(blkid -o value -s TYPE "$_d" 2>/dev/null || true)
+    case $_t in
+      iso9660|vfat) ;;
+      *) return 1 ;;
+    esac
+  fi
+  mount -t iso9660 -o ro "$_d" /run/mnt 2>/dev/null && \
+    [ -f /run/mnt/omnios.squashfs ] && return 0
+  umount /run/mnt 2>/dev/null || true
+  mount -t vfat -o ro "$_d" /run/mnt 2>/dev/null && \
+    [ -f /run/mnt/omnios.squashfs ] && return 0
+  umount /run/mnt 2>/dev/null || true
+  return 1
+}
 
 dev=""
 _tries=0
 while [ $_tries -lt 40 ]; do
   _tries=$((_tries + 1))
-  # blkid by LABEL if available, else probe common devices
+  # blkid by LABEL if available (verified by try_dev, not trusted blind)
   if command -v blkid >/dev/null; then
-    dev=$(blkid -L "$BLKID_LABEL" 2>/dev/null || true)
+    _label_dev=$(blkid -L "$BLKID_LABEL" 2>/dev/null || true)
+    if [ -n "$_label_dev" ] && try_dev "$_label_dev"; then
+      dev=$_label_dev
+      break
+    fi
   fi
-  [ -n "$dev" ] && break
-  # Probe whole devices and partitions: CD (sr*), USB/SATA (sd*,
-  # sd*/part* is not a thing -- partitions are sdXN), NVMe
-  # (nvmeXnY, nvmeXnYpN), MMC (mmcblkN, mmcblkNpN), loop.
+  # Probe whole devices and partitions: CD (sr*), USB/SATA (sd*),
+  # NVMe (nvmeXnY, nvmeXnYpN), MMC (mmcblkN, mmcblkNpN), loop.
   for cand in /dev/sr0 /dev/sr1 /dev/sd* /dev/nvme* /dev/mmcblk* /dev/loop*; do
-    [ -b "$cand" ] || continue
-    mount -t iso9660 -o ro "$cand" /run/mnt 2>/dev/null && \
-      [ -f /run/mnt/omnios.squashfs ] && { dev=$cand; break; }
-    umount /run/mnt 2>/dev/null || true
+    if try_dev "$cand"; then
+      dev=$cand
+      break
+    fi
   done
   [ -n "$dev" ] && break
   sleep 1
@@ -54,8 +80,11 @@ if [ -z "$dev" ]; then
   echo "OmniOS live: media (still labelled $LABEL) not found; dropping to shell" >&2
   exec sh
 fi
-mount -t iso9660 -o ro "$dev" /run/mnt 2>/dev/null || \
-  mount -t vfat -o ro "$dev" /run/mnt 2>/dev/null || true
+# try_dev left the media mounted on success; only mount if not already there.
+if [ ! -f /run/mnt/omnios.squashfs ]; then
+  mount -t iso9660 -o ro "$dev" /run/mnt 2>/dev/null || \
+    mount -t vfat -o ro "$dev" /run/mnt 2>/dev/null || true
+fi
 mount -t squashfs -o loop /run/mnt/omnios.squashfs /run/newroot || \
   { echo "OmniOS live: failed to mount omnios.squashfs" >&2; exec sh; }
 
