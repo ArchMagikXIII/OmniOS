@@ -275,3 +275,23 @@
   providing `libyyjson.so.0`; pin bumped to `913f8ca`.
 - **Verified in live:** `omni --version` → 0.55.34; `omni list` shows
   `yyjson 0.13.0`; `/usr/lib64/libyyjson.so.0` present.
+
+### Bare-metal USB boot fix (ISO 5247e2b6, then 783ff297)
+
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso`
+- **SHA256:** `783ff297107e3bbf17ab80d43cc218ee3919c6bfb8709b41e2c484f82c11b438`
+  (intermediate `5247e2b6…` differed only by the blkid gate fix below)
+- **Problem:** on bare metal, boot spammed `isofs_fill_super: bread
+  failed` and dropped out: the initramfs blindly tried ISO9660 mounts
+  on every block device, and the kernel lacked UAS/SDHCI drivers for
+  real USB/SD hardware (QEMU's ehci/BOT path masked both).
+- **Fix:** initramfs probing gated by blkid TYPE (iso9660/vfat/exfat
+  only, substring match — BusyBox blkid has no `-o/-s/-L` options in
+  this build), candidate verified by `omnios.squashfs` presence;
+  kernel fragment adds `CONFIG_USB_UAS=y`, `CONFIG_MMC_SDHCI=y`,
+  `CONFIG_MMC_SDHCI_PCI=y`, `CONFIG_EXFAT_FS=y`.
+- **Verified in QEMU:** dd-to-USB-image boot under OVMF reaches live
+  Calamares with zero `isofs_fill_super` lines. Copied-files exFAT
+  stick does not boot under this OVMF (firmware has no exFAT driver;
+  FAT32 cannot hold the 4.4G squashfs) — dd-writing the ISO remains
+  the supported method. Physical hardware retest pending on user side.
