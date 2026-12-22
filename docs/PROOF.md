@@ -276,11 +276,13 @@
 - **Verified in live:** `omni --version` → 0.55.34; `omni list` shows
   `yyjson 0.13.0`; `/usr/lib64/libyyjson.so.0` present.
 
-### Bare-metal USB boot fix (ISO 5247e2b6, then 783ff297)
+### Bare-metal USB boot fix (ISO 5247e2b6)
 
-- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso`
-- **SHA256:** `783ff297107e3bbf17ab80d43cc218ee3919c6bfb8709b41e2c484f82c11b438`
-  (intermediate `5247e2b6…` differed only by the blkid gate fix below)
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso` (also
+  `~/Downloads/omnios-clean-0.1.0-x86_64.iso`)
+- **SHA256:** `5247e2b69530c80e708b42b4f8d41712a39b8488ccd59d63beb7bf217c4156ce`
+  (supersedes intermediate `783ff297…`, which had the blkid gate fix
+  but not the exFAT kernel; verified by extracting its initramfs)
 - **Problem:** on bare metal, boot spammed `isofs_fill_super: bread
   failed` and dropped out: the initramfs blindly tried ISO9660 mounts
   on every block device, and the kernel lacked UAS/SDHCI drivers for
