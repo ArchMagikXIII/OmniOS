@@ -18,8 +18,6 @@ build() {
   mkdir -p "$DESTDIR/usr/share/omnios/wallpapers"
   cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/omnios/wallpapers/." \
         "$DESTDIR/usr/share/omnios/wallpapers/"
-  # Plymouth theme (also shipped by the plymouth recipe build)
-  mkdir -p "$DESTDIR/usr/share/plymouth/themes/omnios"
-  cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/plymouth/themes/omnios/." \
-        "$DESTDIR/usr/share/plymouth/themes/omnios/"
+  # Plymouth theme is owned by the plymouth package; do not ship it
+  # here too (duplicate file ownership trips omni's clobber check).
 }
