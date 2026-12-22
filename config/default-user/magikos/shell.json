@@ -1,5 +1,11 @@
 {
   "version": 1,
+  "disabledPlugins": [
+    "magikos.bluetooth",
+    "magikos.network",
+    "magikos.audio",
+    "magikos.power"
+  ],
   "idle": {
     "screensaver": 150,
     "lock": 0
