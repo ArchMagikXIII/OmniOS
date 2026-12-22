@@ -73,6 +73,7 @@ e2fsprogs		1.47.1	https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/
 btrfs-progs		6.12	https://cdn.kernel.org/pub/linux/kernel/people/kdave/btrfs-progs/btrfs-progs-v6.12.tar.xz
 dosfstools		4.2	https://github.com/dosfstools/dosfstools/releases/download/v4.2/dosfstools-4.2.tar.gz
 gptfdisk		1.0.10	https://sourceforge.net/projects/gptfdisk/files/gptfdisk/1.0.10/gptfdisk-1.0.10.tar.gz
+pam			1.6.1	https://github.com/linux-pam/linux-pam/releases/download/v1.6.1/Linux-PAM-1.6.1.tar.xz
 systemd			257.2	https://github.com/systemd/systemd/archive/refs/tags/v257.2.tar.gz
 dbus			1.16.2	https://dbus.freedesktop.org/releases/dbus/dbus-1.16.2.tar.xz
 duktape			2.7.0	https://duktape.org/duktape-2.7.0.tar.xz

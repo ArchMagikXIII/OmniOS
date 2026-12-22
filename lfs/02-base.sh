@@ -397,11 +397,19 @@ PY
           --disable-manpages --disable-maintainer-mode \
           --with-openssl --with-zstd \
           && make && make install ;;
+      pam)
+        # Linux-PAM in base (before systemd): systemd needs libpam at
+        # build time or it silently builds with HAVE_PAM=0 (no
+        # pam_systemd.so, logind sessions broken). --disable-nls because
+        # gettext is built after systemd in this list.
+        ./configure --prefix=/usr --sysconfdir=/etc --disable-nls --disable-doc \
+          && make && make install ;;
       systemd)
         # Merged /usr (split-usr is deprecated/auto), no man/html/translation
         # builds, no BPF. Needs python3 + jinja2 (installed earlier) + gperf.
+        # -Dpam=enabled fails loudly if libpam is missing (see pam above).
         meson setup build --prefix=/usr --buildtype=plain \
-          -Ddefault-dnssec=no -Dtests=false \
+          -Ddefault-dnssec=no -Dtests=false -Dpam=enabled \
           -Dman=false -Dhtml=false -Dtranslations=false \
           -Dbpf-framework=false \
           && ninja -C build && ninja -C build install ;;
