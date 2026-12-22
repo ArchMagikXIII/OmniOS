@@ -41,7 +41,7 @@ try_dev() {
     # 'dev: LABEL="..." TYPE="iso9660"'. Gate on substring match.
     _t=$(blkid "$_d" 2>/dev/null || true)
     case $_t in
-      *TYPE=\"iso9660\"*|*TYPE=\"vfat\"*) ;;
+      *TYPE=\"iso9660\"*|*TYPE=\"vfat\"*|*TYPE=\"exfat\"*) ;;
       *) return 1 ;;
     esac
   fi
@@ -49,6 +49,9 @@ try_dev() {
     [ -f /run/mnt/omnios.squashfs ] && return 0
   umount /run/mnt 2>/dev/null || true
   mount -t vfat -o ro "$_d" /run/mnt 2>/dev/null && \
+    [ -f /run/mnt/omnios.squashfs ] && return 0
+  umount /run/mnt 2>/dev/null || true
+  mount -t exfat -o ro "$_d" /run/mnt 2>/dev/null && \
     [ -f /run/mnt/omnios.squashfs ] && return 0
   umount /run/mnt 2>/dev/null || true
   return 1
@@ -77,7 +80,8 @@ fi
 # try_dev left the media mounted on success; only mount if not already there.
 if [ ! -f /run/mnt/omnios.squashfs ]; then
   mount -t iso9660 -o ro "$dev" /run/mnt 2>/dev/null || \
-    mount -t vfat -o ro "$dev" /run/mnt 2>/dev/null || true
+    mount -t vfat -o ro "$dev" /run/mnt 2>/dev/null || \
+    mount -t exfat -o ro "$dev" /run/mnt 2>/dev/null || true
 fi
 mount -t squashfs -o loop /run/mnt/omnios.squashfs /run/newroot || \
   { echo "OmniOS live: failed to mount omnios.squashfs" >&2; exec sh; }
