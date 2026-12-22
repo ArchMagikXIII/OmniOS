@@ -10,6 +10,14 @@ build() {
   # System-wide MagikOS payload borrowed from ../MagikOS at scaffold time:
   # shell (Quickshell) + bin (magikos-* tools) live at /usr/share/magikos.
   cp -a "$OMNIOS_ROOT/rootfs-overlay/usr/share/magikos" "$DESTDIR/usr/share/"
+  # Drop panel plugins whose QS 0.2.1 services are absent (PipeWire/
+  # Bluetooth/Networking): the loader fails them on every start and
+  # spams the log even when trimmed from the bar (disabledPlugins in
+  # shell.json is stripped by upstream config canonicalization).
+  rm -rf "$DESTDIR/usr/share/magikos/shell/plugins/panels/bluetooth" \
+         "$DESTDIR/usr/share/magikos/shell/plugins/panels/network" \
+         "$DESTDIR/usr/share/magikos/shell/plugins/panels/audio" \
+         "$DESTDIR/usr/share/magikos/shell/plugins/panels/power"
   # Default-user config templates (planted per-user by the omnios
   # Calamares module and by scriptlet): /usr/share/omnios/default-user/
   mkdir -p "$DESTDIR/usr/share/omnios/default-user"
