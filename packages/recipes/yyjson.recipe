@@ -1,0 +1,7 @@
+PKGNAME=yyjson
+PKGVER=0.13.0
+PKGDESC="High-performance JSON library (provides libyyjson.so.0 for converted foreign packages)"
+SOURCE_URL="https://github.com/ibireme/yyjson/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="yyjson-$PKGVER.tar.gz"
+SHA256=34e0f62a2bc11ab20d601e8ca1cc2b2079503aa45119a19133d89d19b94a0fae
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DYYJSON_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }
