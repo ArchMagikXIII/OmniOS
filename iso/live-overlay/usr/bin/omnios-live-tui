@@ -340,6 +340,23 @@ EOF
   if [[ -x $TARGET/usr/sbin/visudo ]]; then
     chroot "$TARGET" /usr/sbin/visudo -cf /etc/sudoers.d/00-wheel >>"$LOG" 2>&1 || { err "sudoers drop-in failed validation"; unmount_target; exec 9>&-; return 1; }
   fi
+  # Target / must be root-owned (else tmpfiles refuses to create dirs
+  # across the ownership transition); create sddm's home explicitly.
+  chown 0:0 "$TARGET" 2>/dev/null || true
+  if [[ -x $TARGET/usr/bin/systemd-sysusers ]]; then
+    chroot "$TARGET" /usr/bin/systemd-sysusers >>"$LOG" 2>&1 || { err "systemd-sysusers failed in target"; unmount_target; exec 9>&-; return 1; }
+  fi
+  mkdir -p "$TARGET/var/lib/sddm"
+  local sddm_uid sddm_gid
+  sddm_uid=$(awk -F: '$1 == "sddm" {print $3}' "$TARGET/etc/passwd")
+  sddm_gid=$(awk -F: '$1 == "sddm" {print $4}' "$TARGET/etc/passwd")
+  if [[ -n $sddm_uid && -n $sddm_gid ]]; then
+    chown "$sddm_uid:$sddm_gid" "$TARGET/var/lib/sddm"
+    chmod 0750 "$TARGET/var/lib/sddm"
+  else
+    err "sddm user not found in target passwd after sysusers"
+    unmount_target; exec 9>&-; return 1
+  fi
 
   local home="$TARGET/home/$username"
   if [[ -d "$TARGET/usr/share/omnios/default-user" && -d $home ]]; then

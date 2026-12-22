@@ -402,6 +402,40 @@ def run():
     # left to distro presets: an installed system with no sudo grant
     # or no enabled network stack is a failed install.
     _fix_gid_collisions(root)
+    # The installed / must be root-owned: if unpackfs preserved a build
+    # host uid on the subvolume root, systemd-tmpfiles refuses to create
+    # dirs across the ownership transition (/ -> /var), so
+    # /var/lib/sddm never appears and the greeter dies. Belt and braces:
+    # chown the target root, run sysusers now (creates the sddm user in
+    # the target passwd), then create /var/lib/sddm with correct owner.
+    try:
+        st = os.stat(root)
+        if st.st_uid != 0 or st.st_gid != 0:
+            os.chown(root, 0, 0)
+    except Exception as exc:
+        libcalamares.utils.warning(f"omnios: could not chown target root: {exc}")
+    if os.path.exists(os.path.join(root, "usr/bin/systemd-sysusers")):
+        r = _chroot(root, ["/usr/bin/systemd-sysusers"])
+        if r.returncode != 0:
+            return ("systemd-sysusers failed in target",
+                    (r.stdout or "") + (r.stderr or ""))
+    sddm_uid = sddm_gid = None
+    try:
+        for line in open(os.path.join(root, "etc/passwd"), encoding="utf-8", errors="ignore"):
+            f = line.strip().split(":")
+            if len(f) >= 4 and f[0] == "sddm":
+                sddm_uid, sddm_gid = int(f[2]), int(f[3])
+                break
+    except Exception:
+        pass
+    sddm_dir = os.path.join(root, "var/lib/sddm")
+    os.makedirs(sddm_dir, exist_ok=True)
+    if sddm_uid is not None:
+        os.chown(sddm_dir, sddm_uid, sddm_gid)
+        os.chmod(sddm_dir, 0o750)
+    else:
+        return ("sddm user not found in target passwd after sysusers",
+                "refusing to enable SDDM without its greeter home (/var/lib/sddm)")
     _ensure_groups(root, ["wheel", "render", "seat", "network"])
     sudoers_dir = os.path.join(root, "etc/sudoers.d")
     os.makedirs(sudoers_dir, exist_ok=True)

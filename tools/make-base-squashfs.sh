@@ -51,7 +51,11 @@ print(f"removed {removed} non-base packages from staging; kept {len(kept)} base 
 PY
 mkdir -p "$(dirname "$OUT")"
 echo "==> mksquashfs -> $OUT"
-mksquashfs "$STAGE/rootfs" "$OUT.new" -comp zstd -Xcompression-level 19 -b 1M \
+# -all-root is essential: without it the squashfs root directory keeps
+# the build host dir's owner (e.g. uid 1000), unpackfs preserves that,
+# and systemd-tmpfiles then refuses to create dirs (unsafe ownership
+# transition / -> /var), breaking sddm's /var/lib/sddm at first boot.
+mksquashfs "$STAGE/rootfs" "$OUT.new" -comp zstd -Xcompression-level 19 -b 1M -all-root \
   -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet
 mv "$OUT.new" "$OUT"
 ls -lh "$OUT"
