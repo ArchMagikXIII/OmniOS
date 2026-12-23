@@ -325,3 +325,13 @@
 - Bare-metal USB boot confirmed by user with the previous ISO
   (`5247e2b6…`, same initramfs/kernel fixes) written raw via
   BalenaEtcher; Ventoy copy method does not boot (see README).
+
+### nomodeset rescue entry (ISO 222a787b)
+
+- **SHA256:** `222a787b70daa9618e81701c66a61d78e8db927d76ba90612fc100b5f622bd42`
+- Live ISO and both installers now add a third Limine entry with
+  `nomodeset` appended. Confirmed on HP x360 (Intel): installed system
+  boots straight to the desktop with nomodeset (DRM modeset hang
+  bypassed via firmware framebuffer). Pavilion Gaming (AMD/NVIDIA)
+  and Chromebook black-screens after Limine selection are under
+  investigation with the same test.
