@@ -540,7 +540,8 @@ PY
       psmisc)
         ./configure --prefix=/usr --disable-nls && make && make install ;;
       pciutils)
-        ./configure --prefix=/usr && make && make install ;;
+        # Release tarball has no configure script (plain Makefile).
+        make PREFIX=/usr && make PREFIX=/usr install ;;
       iproute2)
         ./configure --prefix=/usr && make && make install ;;
       dracut)
