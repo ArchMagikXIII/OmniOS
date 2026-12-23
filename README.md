@@ -75,6 +75,25 @@ make test-vm        # boot ISO in QEMU and sanity-check the live env
 See `docs/BUILD.md` for the long version, `docs/ROADMAP.md` for status,
 and `docs/PROOF.md` for recorded boot/install runs.
 
+## Installing to USB
+
+Write the ISO **raw** to a USB stick (whole-device write): BalenaEtcher,
+Rufus in **DD mode**, or
+
+```bash
+sudo dd if=omnios-0.1.0-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
+```
+
+(Use the whole-device name from `lsblk`, not a partition; verify with
+`sudo sha256sum /dev/sdX` against the ISO's checksum. Boot via the
+firmware's **UEFI: USB** entry with Secure Boot off.)
+
+> **Known issue — Ventoy does not work (yet):** copying the ISO onto a
+> Ventoy stick fails to boot (“failed to read boot sector”). Ventoy
+> emulates a virtual CD and injects into the initramfs, which conflicts
+> with our custom live initramfs media probing. Raw writing works and is
+> the supported method for now; Ventoy support is a TODO.
+
 ## Name and license
 
 OmniOS here is an independent Linux distribution. It is not related to
