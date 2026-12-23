@@ -297,3 +297,11 @@
   stick does not boot under this OVMF (firmware has no exFAT driver;
   FAT32 cannot hold the 4.4G squashfs) — dd-writing the ISO remains
   the supported method. Physical hardware retest pending on user side.
+
+### Bare-metal USB confirmation (2026-12-22, user report)
+
+- ISO `5247e2b6…` written raw to a fresh USB stick with BalenaEtcher
+  booted successfully on physical hardware (UEFI: USB) — the earlier
+  failures were the Ventoy copy method, not the ISO or the stick.
+  Raw-dd writing is the supported method; Ventoy's CD emulation +
+  initramfs injection conflicts with the custom live initramfs.
