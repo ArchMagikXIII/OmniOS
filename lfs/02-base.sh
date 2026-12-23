@@ -470,8 +470,11 @@ PY
           -Dcrypto=null -Dconcheck=true -Dreadline=libreadline \
           && ninja -C build && ninja -C build install ;;
       iwd)
+        # NOTE: do not pass --with-dbus-datadir=/usr/share/dbus-1: upstream
+        # appends /dbus-1/system.d to the pkg-config datadir (/usr/share),
+        # so our override installed the policy to dbus-1/dbus-1/ where
+        # D-Bus never reads it and iwd dies with "name request failed".
         ./configure --prefix=/usr --enable-systemd-service \
-          --with-dbus-datadir=/usr/share/dbus-1 \
           --with-dbus-busdir=/usr/share/dbus-1/system-services \
           --with-systemd-unitdir=/usr/lib/systemd/system \
           --disable-manual-pages && make && make install ;;
