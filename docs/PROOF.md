@@ -305,3 +305,23 @@
   failures were the Ventoy copy method, not the ISO or the stick.
   Raw-dd writing is the supported method; Ventoy's CD emulation +
   initramfs injection conflicts with the custom live initramfs.
+
+### Final ISO with hardware drivers + iwd policy fix (ISO 62b923c9)
+
+- **Image:** `work/iso-clean/omnios-0.1.0-x86_64.iso` (also
+  `~/Downloads/omnios-clean-0.1.0-x86_64.iso`)
+- **SHA256:** `62b923c9cf354b92628033b38a558e92791d687e36498f90ffa4729cd0e6b360`
+- Base rebuilt 88/88 (pciutils added; lspci verified working live).
+- Mesa rebuilt with LLVM 19.1.7: gallium drivers radeonsi, crocus,
+  nouveau, llvmpipe, softpipe, virgl (50MB libgallium; iris awaits
+  clang+libclc follow-up). SDDM greeter black-VT loop on bare metal
+  was softpipe-only Mesa missing hardware EGL/GBM drivers.
+- iwd D-Bus policy path fixed (`--with-dbus-datadir` override removed;
+  policy also shipped via rootfs-overlay): iwd previously died every
+  boot with "name request failed" and NM reported WIFI-HW missing.
+  Verified policy present at `/usr/share/dbus-1/system.d/iwd-dbus.conf`
+  in the pristine squashfs; on the previously installed bare-metal
+  system, dropping the policy file + restarting iwd restores Wi-Fi.
+- Bare-metal USB boot confirmed by user with the previous ISO
+  (`5247e2b6…`, same initramfs/kernel fixes) written raw via
+  BalenaEtcher; Ventoy copy method does not boot (see README).
