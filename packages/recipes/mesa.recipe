@@ -5,13 +5,14 @@ SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
 DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm"
 build() {
   # Wayland-only Mesa with hardware Gallium drivers (LLVM from the llvm
-  # package): radeonsi (AMD), iris+crocus (Intel), nouveau (NVIDIA),
-  # llvmpipe (fast software), softpipe+virgl (VMs), kmsro (render-node
-  # compositing). No Vulkan yet (needs SPIRV tooling; gallium EGL/GBM
-  # is what SDDM/Sway use). Bare metal with only softpipe+virgl left
-  # the SDDM greeter looping on a black VT.
+  # package): radeonsi (AMD), crocus (pre-Gen8 Intel), nouveau (NVIDIA),
+  # llvmpipe (fast software), softpipe+virgl (VMs). iris (Gen8+ Intel)
+  # follows once libclc+clang are packaged (mesa hard-requires libclc
+  # for iris). No Vulkan yet (needs SPIRV tooling; gallium EGL/GBM is
+  # what SDDM/Sway use). Bare metal with only softpipe+virgl left the
+  # SDDM greeter looping on a black VT.
   meson setup build --prefix=/usr --buildtype=plain \
-    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,iris,crocus,nouveau \
+    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,crocus,nouveau \
     -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=disabled \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
     -Dllvm=enabled -Dlibunwind=disabled \
