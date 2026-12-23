@@ -160,6 +160,12 @@ default_entry: 1
     kernel_path: boot():/$KERNEL
     cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
+
+/OmniOS Live (nomodeset, if display hangs)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
 EOF
 cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
 xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_LIVE \

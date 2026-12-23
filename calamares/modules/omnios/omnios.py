@@ -781,6 +781,15 @@ def _install_limine(root, kernel, kver, firmware_type=None,
                  "    kernel_path: boot():/limine/vmlinuz\n"
                  f"    cmdline: {_root_cmdline(root)}\n"
                  "    module_path: boot():/limine/initramfs-fallback.img\n")
+    # Rescue entry: some GPUs hang indefinitely in DRM modeset during
+    # early boot (observed on Intel i915 and hybrid AMD/NVIDIA laptops:
+    # black screen with backlight after Limine). nomodeset falls back
+    # to the firmware framebuffer and always reaches userspace.
+    conf += ("\n/OmniOS (nomodeset)\n"
+             "    protocol: linux\n"
+             "    kernel_path: boot():/limine/vmlinuz\n"
+             f"    cmdline: {_root_cmdline(root)} nomodeset\n"
+             "    module_path: boot():/limine/initramfs.img\n")
 
     boot_dest = _mount_at(root, "/boot")
     if boot_dest:

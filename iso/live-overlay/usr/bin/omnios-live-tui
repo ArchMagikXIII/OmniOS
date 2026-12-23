@@ -490,6 +490,14 @@ default_entry: 1
     kernel_path: boot():/limine/vmlinuz
     cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash
     module_path: boot():/limine/initramfs-fallback.img"
+  # Rescue entry: GPUs that hang in DRM modeset during early boot
+  # (black screen with backlight) boot fine with nomodeset.
+  conf+="
+/OmniOS (nomodeset)
+    protocol: linux
+    kernel_path: boot():/limine/vmlinuz
+    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash nomodeset
+    module_path: boot():/limine/initramfs.img"
 
   say "Installing Limine boot files"
   install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd"
