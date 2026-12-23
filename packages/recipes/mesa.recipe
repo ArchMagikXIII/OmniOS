@@ -11,7 +11,7 @@ build() {
   # is what SDDM/Sway use). Bare metal with only softpipe+virgl left
   # the SDDM greeter looping on a black VT.
   meson setup build --prefix=/usr --buildtype=plain \
-    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,iris,crocus,kmsro,nouveau \
+    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,iris,crocus,nouveau \
     -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=disabled \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
     -Dllvm=enabled -Dlibunwind=disabled \
