@@ -536,6 +536,8 @@ PY
           && make && make install ;;
       psmisc)
         ./configure --prefix=/usr --disable-nls && make && make install ;;
+      pciutils)
+        ./configure --prefix=/usr && make && make install ;;
       iproute2)
         ./configure --prefix=/usr && make && make install ;;
       dracut)
