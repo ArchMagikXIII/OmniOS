@@ -123,3 +123,11 @@ installers until they build and boot.
       `default/snapper`), `omni update` native-repo path, release
       signing for `.omni` packages, unattended-install config,
       aarch64 (versions.env TARGET is already parameterised).
+- [ ] Broader kernel config: replace bare x86_64_defconfig + fragment
+      with a curated distro-style config (near-everything =m, storage/
+      USB/SDHCI/UAS =y already added, simpledrm guaranteed for early
+      display). Regular distros avoid per-machine boot failures via
+      wide configs + udev modalias autoloading + on-target initramfs
+      regeneration with a generic fallback image (fallback entry and
+      forced GPU modules in initramfs landed first; config curation
+      is the remaining piece).

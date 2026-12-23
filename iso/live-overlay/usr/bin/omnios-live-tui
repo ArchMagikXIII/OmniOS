@@ -153,11 +153,12 @@ pick_kernel_image() {
 }
 
 install_boot_tree() {
-  local dest=$1 limine_src=$2 kimg=$3 initrd=$4 conf=$5 efi=$6
+  local dest=$1 limine_src=$2 kimg=$3 initrd=$4 conf=$5 efi=$6 fallback_initrd=${7:-}
   mkdir -p "$dest/limine"
   [[ -f $limine_src/limine-bios.sys ]] && cp "$limine_src/limine-bios.sys" "$dest/limine/"
   cp "$kimg" "$dest/limine/vmlinuz"
   cp "$initrd" "$dest/limine/initramfs.img"
+  [[ -n $fallback_initrd && -f $fallback_initrd ]] && cp "$fallback_initrd" "$dest/limine/initramfs-fallback.img"
   printf '%s\n' "$conf" >"$dest/limine/limine.conf"
   printf '%s\n' "$conf" >"$dest/limine.conf"
   if [[ $efi == 1 ]]; then
@@ -447,13 +448,25 @@ done
 exec /usr/bin/cp "$@"
 WRAP
   chmod 755 "$wrapdir/cp"
+  # Force GPU drivers into every initramfs (early KMS): hostonly
+  # detection in a chroot can miss them, leaving a black VT on
+  # bare-metal GPUs. Persisted drop-in applies to future updates too.
+  mkdir -p "$TARGET/etc/dracut.conf.d"
+  printf 'force_drivers+=" amdgpu i915 nouveau "\n' >"$TARGET/etc/dracut.conf.d/99-omnios-gpu.conf"
   say "Generating initramfs for $kver (this takes a few minutes)"
   chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
     /usr/bin/dracut --force --kver "$kver" "/boot/initramfs-$kver.img" >>"$LOG" 2>&1 || {
       err "dracut failed; last log lines:"; tail -20 "$LOG"; unmount_target; exec 9>&-; return 1
     }
+  # Generic fallback image (no hostonly filtering) as a rescue entry.
+  chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+    /usr/bin/dracut --no-hostonly --force --kver "$kver" "/boot/initramfs-$kver-fallback.img" >>"$LOG" 2>&1 || {
+      err "fallback dracut failed; last log lines:"; tail -20 "$LOG"; unmount_target; exec 9>&-; return 1
+    }
   rm -rf "$wrapdir"
   initrd="$TARGET/boot/initramfs-$kver.img"
+  local fallback_initrd="$TARGET/boot/initramfs-$kver-fallback.img"
+  [[ -f $fallback_initrd ]] || { err "Fallback initramfs not found: $fallback_initrd"; unmount_target; exec 9>&-; return 1; }
   kimg="$TARGET/boot/$(pick_kernel_image "$kernel" "$kver")"
   [[ -f $kimg ]] || { err "Kernel image not found for $kernel"; unmount_target; exec 9>&-; return 1; }
   [[ -f $initrd ]] || { err "Initramfs not found: $initrd"; unmount_target; exec 9>&-; return 1; }
@@ -471,10 +484,16 @@ default_entry: 1
     kernel_path: boot():/limine/vmlinuz
     cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash
     module_path: boot():/limine/initramfs.img"
+  conf+="
+/OmniOS (fallback initramfs)
+    protocol: linux
+    kernel_path: boot():/limine/vmlinuz
+    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash
+    module_path: boot():/limine/initramfs-fallback.img"
 
   say "Installing Limine boot files"
-  install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1
-  install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1
+  install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd"
+  install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd"
   # TUI layout is fixed: p1 is the 1 MiB BIOS boot partition. Pass its
   # index explicitly (autodetect can miss KPMcore-written GUIDs), with
   # a --force retry, matching the Calamares job.

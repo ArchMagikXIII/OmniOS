@@ -495,9 +495,18 @@ def run():
                      "done\n"
                      "exec /usr/bin/cp \"$@\"\n")
         os.chmod(cp_wrap, 0o755)
+        # Force GPU drivers into every initramfs (early KMS): hostonly
+        # detection in a chroot can miss them, leaving a black VT on
+        # bare-metal GPUs (SDDM greeter loop). The drop-in also applies
+        # to future kernel updates on the installed system.
+        dracut_conf_dir = os.path.join(root, "etc/dracut.conf.d")
+        os.makedirs(dracut_conf_dir, exist_ok=True)
+        with open(os.path.join(dracut_conf_dir, "99-omnios-gpu.conf"), "w", encoding="utf-8") as fh:
+            fh.write('force_drivers+=" amdgpu i915 nouveau "\n')
         _run(["mount", "--bind", "/dev", devdir])
         depmod_err = None
         dracut_r = None
+        fallback_r = None
         try:
             depmod_found = False
             for depmod in ("/usr/sbin/depmod", "/usr/bin/depmod"):
@@ -515,6 +524,14 @@ def run():
                 dracut_r = _run(["chroot", root, "/usr/bin/dracut", "--force", "--kver", kver,
                                  f"/boot/initramfs-{kver}.img"], env=denv)
                 libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={dracut_r.returncode} {dracut_r.stdout} {dracut_r.stderr}")
+                if dracut_r.returncode == 0:
+                    # Generic fallback image (no hostonly filtering): a
+                    # second Limine entry rescues machines where the
+                    # hostonly image missed a driver (e.g. GPU/storage
+                    # detection failures in the install chroot).
+                    fallback_r = _run(["chroot", root, "/usr/bin/dracut", "--no-hostonly", "--force", "--kver", kver,
+                                       f"/boot/initramfs-{kver}-fallback.img"], env=denv)
+                    libcalamares.utils.debug(f"omnios: dracut fallback --kver {kver} rc={fallback_r.returncode} {fallback_r.stdout} {fallback_r.stderr}")
         finally:
             _run(["umount", "-l", devdir])
             shutil.rmtree(wrapdir, ignore_errors=True)
@@ -523,6 +540,9 @@ def run():
         if dracut_r is None or dracut_r.returncode != 0:
             out = ((dracut_r.stdout or "") + (dracut_r.stderr or "")) if dracut_r else "dracut did not run"
             return (f"dracut failed for kernel {kver}", out)
+        if fallback_r is None or fallback_r.returncode != 0:
+            out = ((fallback_r.stdout or "") + (fallback_r.stderr or "")) if fallback_r else "fallback dracut did not run"
+            return (f"fallback dracut failed for kernel {kver}", out)
     try:
         firmware_type = gs.value("firmwareType")
     except Exception:
@@ -647,7 +667,8 @@ def _mount_at(root, mount_point):
     return None
 
 
-def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False):
+def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False,
+                       fallback_initrd=None):
     """Install Limine files at the root of a FAT boot/ESP volume.
 
     Limine 12 reads only FAT and ISO9660, so the boot files must live on the
@@ -664,6 +685,9 @@ def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False):
         shutil.copyfile(kimg, os.path.join(lim_dir, "vmlinuz"))
     if initrd and os.path.isfile(initrd):
         shutil.copyfile(initrd, os.path.join(lim_dir, "initramfs.img"))
+    if fallback_initrd and os.path.isfile(fallback_initrd):
+        shutil.copyfile(fallback_initrd,
+                        os.path.join(lim_dir, "initramfs-fallback.img"))
     for path in (os.path.join(lim_dir, "limine.conf"),
                  os.path.join(dest, "limine.conf")):
         with open(path, "w") as fh:
@@ -741,6 +765,9 @@ def _install_limine(root, kernel, kver, firmware_type=None,
     # The FAT boot volume is mounted at /boot on every automatic layout. The
     # UEFI ESP may be separate (/boot/efi); on a BIOS install /boot itself is
     # an EFI system partition, so a later UEFI boot works without reinstalling.
+    fallback_initrd = os.path.join(root, f"boot/initramfs-{kver}-fallback.img") if kver else None
+    if not (fallback_initrd and os.path.isfile(fallback_initrd)):
+        fallback_initrd = None
     conf = ("timeout: 5\n"
             "default_entry: 1\n\n"
             "/OmniOS\n"
@@ -748,10 +775,17 @@ def _install_limine(root, kernel, kver, firmware_type=None,
             "    kernel_path: boot():/limine/vmlinuz\n"
             f"    cmdline: {_root_cmdline(root)}\n"
             "    module_path: boot():/limine/initramfs.img\n")
+    if fallback_initrd:
+        conf += ("\n/OmniOS (fallback initramfs)\n"
+                 "    protocol: linux\n"
+                 "    kernel_path: boot():/limine/vmlinuz\n"
+                 f"    cmdline: {_root_cmdline(root)}\n"
+                 "    module_path: boot():/limine/initramfs-fallback.img\n")
 
     boot_dest = _mount_at(root, "/boot")
     if boot_dest:
-        _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True)
+        _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True,
+                           fallback_initrd=fallback_initrd)
         libcalamares.utils.debug(f"omnios: installed Limine boot files on {boot_dest}")
     else:
         # Manual layouts without a separate FAT /boot: Limine 12 cannot
@@ -776,7 +810,8 @@ def _install_limine(root, kernel, kver, firmware_type=None,
             esp = p
             break
     if esp:
-        _install_boot_tree(esp, limine_src, kimg, initrd, conf, efi=True)
+        _install_boot_tree(esp, limine_src, kimg, initrd, conf, efi=True,
+                           fallback_initrd=fallback_initrd)
         libcalamares.utils.debug(f"omnios: installed Limine UEFI files on {esp}")
     elif not boot_dest:
         libcalamares.utils.warning(
