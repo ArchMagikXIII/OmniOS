@@ -5,7 +5,7 @@ SOURCE_URL="https://files.pythonhosted.org/packages/5f/d9/8518279534ed7dace1795d
 SOURCE_FILE="mako-$PKGVER.tar.gz"
 build() {
   # Base python ships no setuptools; mako is pure-python, install directly.
-  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  local site="$DESTDIR/$(target_python_site)"
   mkdir -p "$site"
   cp -a mako "$site/"
 }

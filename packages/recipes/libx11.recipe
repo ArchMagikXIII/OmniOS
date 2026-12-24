@@ -1,0 +1,7 @@
+PKGNAME=libx11
+PKGVER=1.8.14
+PKGDESC="X11 client library (Brave Origin runtime dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libX11-$PKGVER.tar.xz"
+SHA256="bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950"
+DEPENDS="xproto xtrans libxcb util-macros"
+build() { ./configure --prefix=/usr --disable-specs && make && make install DESTDIR="$DESTDIR"; }

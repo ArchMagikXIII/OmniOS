@@ -1,0 +1,13 @@
+PKGNAME=cups
+PKGVER=2.4.21
+PKGDESC="CUPS printing libraries (libcups.so.2 for Brave Origin)"
+SOURCE_URL="https://github.com/OpenPrinting/cups/releases/download/v$PKGVER/cups-$PKGVER-source.tar.gz"
+SHA256="7ec48cf2a818266a31f8c38cb4c986c689f7776605de83b352a55e7281bea70f"
+build() {
+  # Brave Origin dlopens/links libcups for printing; the daemon is not
+  # needed on a Wayland desktop, so build only libcups with OpenSSL TLS.
+  ./configure --prefix=/usr --with-components=libcups --with-tls=openssl \
+    --disable-dbus --disable-pam --without-dnssd
+  make
+  make install DESTDIR="$DESTDIR"
+}

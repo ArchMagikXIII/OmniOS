@@ -84,6 +84,10 @@ chmod 1777 "$ROOTFS/var/tmp"
 cat > "$ROOTFS/etc/dracut.conf.d/omnios.conf" <<'EOF'
 hostonly="no"
 add_drivers+=" btrfs "
+# Nouveau's GSP firmware alone is 62 MiB and early probing on hybrid
+# NVIDIA/Intel laptops is a black-screen class; it stays a loadable
+# module on the installed rootfs for udev to load when needed.
+omit_drivers+=" nouveau "
 persistent_policy="by-uuid"
 compress="zstd"
 EOF

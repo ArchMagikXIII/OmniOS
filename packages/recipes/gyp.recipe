@@ -7,7 +7,7 @@ build() {
   # Pure-python (pylib/gyp) + a small console wrapper (the sdist ships
   # no executable; gyp-next's entry point is generated at install time,
   # and base python has no setuptools to generate it).
-  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  local site="$DESTDIR/$(target_python_site)"
   mkdir -p "$site" "$DESTDIR/usr/bin"
   cp -a pylib/gyp "$site/"
   cat > "$DESTDIR/usr/bin/gyp" <<'EOF'

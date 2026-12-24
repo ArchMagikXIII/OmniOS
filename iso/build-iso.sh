@@ -32,13 +32,46 @@ LIMINE_DIR=$(ls -d "$ROOTFS/usr/share/limine" "$ROOT/work/limine-bin/limine-bina
 [[ -f $LIMINE_DIR/limine-bios.sys && -f $LIMINE_DIR/limine.c ]] || { echo "missing Limine payload or limine.c in $LIMINE_DIR" >&2; exit 1; }
 [[ -d $ROOTFS ]] || { echo "no base rootfs at $ROOTFS; run make lfs-base first" >&2; exit 1; }
 [[ -f $BASE_SQFS ]] || { echo "no base.squashfs at $BASE_SQFS; run make lfs-base first" >&2; exit 1; }
-[[ -d $REPO ]] || { echo "no package repo at $REPO; run make packages first" >&2; exit 1; }
+[[ -d $REPO && -s $REPO/index.txt ]] || { echo "no package repo index at $REPO; run make dogfood first" >&2; exit 1; }
+# Repo closure: every indexed file must exist, and the packages both
+# installers require must be present (a stale .omni in the repo must not
+# mask a missing recipe).
+while IFS= read -r entry; do
+  entry=${entry%%$'\r'}
+  [[ -n $entry ]] || continue
+  [[ -f $REPO/$entry ]] || { echo "repo index lists missing file: $entry" >&2; exit 1; }
+done < "$REPO/index.txt"
+for need in limine calamares meta-magikos sway foot fish sddm libwacom libgudev pam \
+            at-spi2-core cups brave-origin libx11; do
+  grep -q "^$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
+    echo "repo closure missing $need; run make dogfood first" >&2; exit 1
+  }
+done
+# Deterministic kernel choice: the stock LFS kernel wins over optional
+# CachyOS kernels (alphabetical head -1 could pick the wrong one).
+STOCK_VER=$(sed -n 's/^LINUX_VER=//p' "$ROOT/lfs/versions.env" | head -1)
+if [[ -n $STOCK_VER && -f $ROOTFS/boot/vmlinuz-$STOCK_VER ]]; then
+  KERNEL_SELECTED=vmlinuz-$STOCK_VER
+else
+  mapfile -t _cands < <(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\n' | sort)
+  KERNEL_SELECTED=${_cands[0]:-}
+fi
+[[ -n $KERNEL_SELECTED ]] || { echo "no kernel image in $ROOTFS/boot; run make lfs-base first" >&2; exit 1; }
+if [[ $BASE_SQFS -ot $ROOTFS/boot/$KERNEL_SELECTED ]]; then
+  echo "base.squashfs is older than $KERNEL_SELECTED; run make base-squashfs" >&2
+  exit 1
+fi
 
-STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
+# Stage on the work filesystem (not /tmp, which is often a small tmpfs
+# too small for a 4+ GiB squashfs + ISO) and skip build-only trees up front
+# so we never copy tens of GiB of sources/toolchain just to delete them.
+STAGE=$(mktemp -d "${OMNI_ISO_TMP:-"$ROOT/work"}/iso-build.XXXXXX")
+trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/rootfs-copy"
 # Copy the assembled rootfs, skipping mounted pseudo-filesystems (copying
 # /proc would recurse into the host's process tree and never finish).
 tar -C "$ROOTFS" --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./run \
+  --exclude=./tmp --exclude=./tools --exclude=./sources --exclude=./src --exclude=./kbuild \
   -cf - . | tar -C "$STAGE/rootfs-copy" -xf -
 mkdir -p "$STAGE/rootfs-copy"/{proc,sys,dev,run,tmp}
 # Live-only additions: offline repo + installable base image + Calamares config
@@ -101,11 +134,11 @@ for b in usr/bin/sway usr/bin/foot usr/bin/omni; do
     exit 1
   }
 done
-[[ -d "$STAGE/rootfs-copy/usr/lib/calamares/modules" ]] || {
-  echo "missing Calamares modules in live rootfs" >&2
+[[ -f "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/omnios.py" ]] || {
+  echo "missing OmniOS Calamares module in live rootfs" >&2
   exit 1
 }
-_ship_kernel=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
+_ship_kernel=$KERNEL_SELECTED
 _ship_kver=${_ship_kernel#vmlinuz-}
 [[ -d "$STAGE/rootfs-copy/usr/lib/modules/$_ship_kver" ]] || {
   echo "kernel/modules mismatch: shipping $_ship_kernel but no /usr/lib/modules/$_ship_kver in rootfs" >&2
@@ -121,7 +154,7 @@ rm -rf "$STAGE/rootfs-copy/root"/* "$STAGE/rootfs-copy/root"/.[!.]* \
        "$STAGE/rootfs-copy/tools" "$STAGE/rootfs-copy/sources" 2>/dev/null || true
 rm -f "$STAGE/rootfs-copy"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
 
-KERNEL=$(basename "$(ls "$ROOTFS"/boot/vmlinuz-* | head -1)")
+KERNEL=$KERNEL_SELECTED
 mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \
   -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" \
   -comp zstd ${OMNI_SQFS_LEVEL:+-Xcompression-level "$OMNI_SQFS_LEVEL"} -b 1M -quiet
@@ -165,6 +198,12 @@ default_entry: 1
     protocol: linux
     kernel_path: boot():/$KERNEL
     cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+
+/OmniOS Live (nomodeset + text TUI installer)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
 EOF
 cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"

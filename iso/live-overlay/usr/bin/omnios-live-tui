@@ -2,7 +2,7 @@
 # Minimal text-mode OmniOS live installer. Runs on tty1 when the live ISO is
 # booted with omnios.live.tui=1, so installation does not depend on Sway or
 # Calamares. Layout matches the Calamares automatic install: GPT, 1 MiB BIOS
-# boot partition, 1 GiB FAT ESP at /boot/efi, 512 MiB FAT ESP at /boot, and a
+# boot partition, 1 GiB FAT ESP at /boot/efi, 1 GiB FAT ESP at /boot, and a
 # Btrfs root with the standard subvolumes. Both BIOS and UEFI are bootable.
 set -u
 
@@ -152,23 +152,42 @@ pick_kernel_image() {
   printf '%s\n' "${pref[0]:-}"
 }
 
+copy_verified() {
+  local src=$1 dst=$2
+  cp "$src" "$dst" || return 1
+  [[ -f $dst && $(stat -c%s "$src") == "$(stat -c%s "$dst")" ]] || return 1
+}
+
 install_boot_tree() {
   local dest=$1 limine_src=$2 kimg=$3 initrd=$4 conf=$5 efi=$6 fallback_initrd=${7:-}
-  mkdir -p "$dest/limine"
-  [[ -f $limine_src/limine-bios.sys ]] && cp "$limine_src/limine-bios.sys" "$dest/limine/"
-  cp "$kimg" "$dest/limine/vmlinuz"
-  cp "$initrd" "$dest/limine/initramfs.img"
-  [[ -n $fallback_initrd && -f $fallback_initrd ]] && cp "$fallback_initrd" "$dest/limine/initramfs-fallback.img"
-  printf '%s\n' "$conf" >"$dest/limine/limine.conf"
-  printf '%s\n' "$conf" >"$dest/limine.conf"
+  local fstype
+  fstype=$(findmnt -no FSTYPE -T "$dest" 2>/dev/null | tail -1)
+  case $fstype in vfat|msdos|fat|fat16|fat32) ;; *)
+    warn "Limine boot volume $dest is ${fstype:-unknown}, expected FAT"
+    return 1 ;;
+  esac
+  mkdir -p "$dest/limine" || return 1
+  [[ -f $limine_src/limine-bios.sys ]] || return 1
+  copy_verified "$limine_src/limine-bios.sys" "$dest/limine/limine-bios.sys" || return 1
+  [[ -f $kimg ]] || return 1
+  copy_verified "$kimg" "$dest/limine/vmlinuz" || return 1
+  [[ -f $initrd ]] || return 1
+  copy_verified "$initrd" "$dest/limine/initramfs.img" || return 1
+  if [[ -n $fallback_initrd ]]; then
+    copy_verified "$fallback_initrd" "$dest/limine/initramfs-fallback.img" || return 1
+  fi
+  printf '%s\n' "$conf" >"$dest/limine/limine.conf" || return 1
+  printf '%s\n' "$conf" >"$dest/limine.conf" || return 1
   if [[ $efi == 1 ]]; then
-    mkdir -p "$dest/EFI/BOOT"
+    mkdir -p "$dest/EFI/BOOT" || return 1
     local n
     for n in BOOTX64.EFI BOOTIA32.EFI; do
-      [[ -f $limine_src/$n ]] && cp "$limine_src/$n" "$dest/EFI/BOOT/$n"
+      [[ -f $limine_src/$n ]] || return 1
+      copy_verified "$limine_src/$n" "$dest/EFI/BOOT/$n" || return 1
     done
-    printf '%s\n' "$conf" >"$dest/EFI/BOOT/limine.conf"
+    printf '%s\n' "$conf" >"$dest/EFI/BOOT/limine.conf" || return 1
   fi
+  return 0
 }
 
 do_install() {
@@ -214,8 +233,8 @@ do_install() {
   parted -s "$disk" mklabel gpt \
     mkpart bios 1MiB 2MiB set 1 bios_grub on \
     mkpart ESP fat32 2MiB 1026MiB set 2 esp on \
-    mkpart boot fat32 1026MiB 1538MiB set 3 esp on \
-    mkpart root btrfs 1538MiB 100% >>"$LOG" 2>&1 || { err "parted failed; see $LOG"; exec 9>&-; return 1; }
+    mkpart boot fat32 1026MiB 2050MiB set 3 esp on \
+    mkpart root btrfs 2050MiB 100% >>"$LOG" 2>&1 || { err "parted failed; see $LOG"; exec 9>&-; return 1; }
   partprobe "$disk" >>"$LOG" 2>&1 || true
   udevadm settle >>"$LOG" 2>&1 || sleep 2
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -326,7 +345,7 @@ EOF
     fi
   done
   local groups="" 
-  for g in wheel audio video input users render seat network bluetooth storage power lp; do
+  for g in wheel audio video input users render seat network netdev bluetooth storage power lp; do
     grep -q "^$g:" "$TARGET/etc/group" && groups+="${groups:+,}$g"
   done
   local -a useradd_args=(-m -U -s /bin/bash)
@@ -448,14 +467,21 @@ done
 exec /usr/bin/cp "$@"
 WRAP
   chmod 755 "$wrapdir/cp"
-  # Force GPU drivers into every initramfs (early KMS): hostonly
-  # detection in a chroot can miss them, leaving a black VT on
-  # bare-metal GPUs. Persisted drop-in applies to future updates too.
+  # Check /boot headroom before generating both images (two kernels and
+  # four initramfs copies live on /boot and the ESP).
+  local boot_free
+  boot_free=$(df -m "$TARGET/boot" | awk 'NR == 2 {print $4}')
+  if [[ -n $boot_free && $boot_free -lt 256 ]]; then
+    err "Not enough space in /boot: ${boot_free} MiB free (need >= 256 MiB)"
+    unmount_target; exec 9>&-; return 1
+  fi
+  # Force common early-KMS GPU drivers for kernels that ship them as
+  # modules; nouveau is excluded (hybrid NVIDIA/Intel black screens).
   mkdir -p "$TARGET/etc/dracut.conf.d"
-  printf 'force_drivers+=" amdgpu i915 nouveau "\n' >"$TARGET/etc/dracut.conf.d/99-omnios-gpu.conf"
+  printf 'force_drivers+=" amdgpu i915 "\nomit_drivers+=" nouveau "\n' >"$TARGET/etc/dracut.conf.d/99-omnios-gpu.conf"
   say "Generating initramfs for $kver (this takes a few minutes)"
   chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
-    /usr/bin/dracut --force --kver "$kver" "/boot/initramfs-$kver.img" >>"$LOG" 2>&1 || {
+    /usr/bin/dracut --hostonly --force --kver "$kver" "/boot/initramfs-$kver.img" >>"$LOG" 2>&1 || {
       err "dracut failed; last log lines:"; tail -20 "$LOG"; unmount_target; exec 9>&-; return 1
     }
   # Generic fallback image (no hostonly filtering) as a rescue entry.
@@ -500,8 +526,12 @@ default_entry: 1
     module_path: boot():/limine/initramfs.img"
 
   say "Installing Limine boot files"
-  install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd"
-  install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd"
+  install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd" || {
+    err "Failed to copy Limine boot files to /boot"; unmount_target; exec 9>&-; return 1
+  }
+  install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd" || {
+    err "Failed to copy Limine boot files to /boot/efi"; unmount_target; exec 9>&-; return 1
+  }
   # TUI layout is fixed: p1 is the 1 MiB BIOS boot partition. Pass its
   # index explicitly (autodetect can miss KPMcore-written GUIDs), with
   # a --force retry, matching the Calamares job.

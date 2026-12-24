@@ -131,6 +131,11 @@ if [[ ${1:-} != --in-chroot ]]; then
     echo "Update OMNIPM_COMMIT in lfs/versions.env after reviewing the OmniPM change." >&2
     exit 1
   }
+  # Never ship a dirty checkout under a pinned-commit label.
+  [[ -z $(git -C "$OMNIPM_DIR" status --porcelain) ]] || {
+    echo "OmniPM checkout at $OMNIPM_DIR has uncommitted changes; refusing to seed it as $OMNIPM_COMMIT" >&2
+    exit 1
+  }
   PYTHON_SITE="usr/lib/python${PYTHON_VER%.*}/site-packages"
   mkdir -p "$ROOTFS/$PYTHON_SITE" "$ROOTFS/etc/omni"
   rm -rf "$ROOTFS/$PYTHON_SITE/omni"
@@ -575,7 +580,9 @@ while read -r name ver urlt extra; do
   [[ -n ${name:-} && $name != \#* ]] || continue
   [[ $name == linux-headers ]] && continue   # headers seeded from toolchain sysroot
   case $name in gmp|mpfr|mpc|isl) continue ;; esac  # gcc prerequisites (built via gcc)
-  if grep -qx "$name" "$DONE"; then
+  # Key by name AND version so bumping a version in base-packages.list
+  # forces a rebuild instead of silently skipping by name.
+  if grep -qx "$name $ver" "$DONE"; then
     echo "==> base: $name $ver (cached)"; total=$((total+1)); continue
   fi
   total=$((total+1))
@@ -586,7 +593,7 @@ while read -r name ver urlt extra; do
   # to /tools' bootstrap binary (different sysroot) and fails silently.
   [[ $name == perl ]] && { mkdir -p /usr/lib/locale; /usr/bin/localedef -i POSIX -f UTF-8 C.UTF-8 2>/dev/null || true; /usr/bin/localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true; }
   if build_one "$name" "$ver"; then
-    echo "$name" >> "$DONE"
+    echo "$name $ver" >> "$DONE"
     [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
   else
     echo "WARNING: $name failed, continuing" >&2; failures=$((failures+1))

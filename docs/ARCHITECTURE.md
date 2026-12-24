@@ -5,7 +5,7 @@ upstream tarballs ──lfs/01,02,03──▶ base rootfs (systemd, kernel, drac
 upstream tarballs ──packages/──────▶ work/repo/*.omni  (own format)
 config/default-user + rootfs-overlay ─▶ planted by Calamares omnios job
 work/rootfs + base.squashfs + repo ──iso/build-iso.sh──▶ omnios-*.iso
-live ISO ──Calamares or TUI──▶ GPT: 1M BIOS boot + 1G EFI + 512M /boot +
+live ISO ──Calamares or TUI──▶ GPT: 1M BIOS boot + 1G EFI + 1G /boot +
                                 optional swap + Btrfs(@,@home,...)
                                 unpackfs base → omni install choices → user config
 ```

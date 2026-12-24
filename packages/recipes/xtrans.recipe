@@ -1,0 +1,7 @@
+PKGNAME=xtrans
+PKGVER=1.6.0
+PKGDESC="X11 transport abstraction (libX11 build dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/xtrans-$PKGVER.tar.xz"
+SHA256="faafea166bf2451a173d9d593352940ec6404145c5d1da5c213423ce4d359e92"
+DEPENDS="util-macros"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

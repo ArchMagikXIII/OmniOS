@@ -1,0 +1,6 @@
+PKGNAME=util-macros
+PKGVER=1.20.1
+PKGDESC="X.Org autoconf macros (xorg-macros.m4, X11 build dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/util/util-macros-$PKGVER.tar.xz"
+SHA256="0b308f62dce78ac0f4d9de6888234bf170f276b64ac7c96e99779bb4319bcef5"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

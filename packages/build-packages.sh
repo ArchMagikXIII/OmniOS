@@ -19,7 +19,7 @@ xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput
 freetype harfbuzz fontconfig libpng cairo pcre2 glib pango libjpeg-turbo
 libtiff json-c scdoc fish oh-my-posh zig nodejs opencode libdisplay-info
 wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
-plymouth sddm quickshell brave-origin omnios-magikos-config meta-magikos
+plymouth sddm quickshell util-macros xtrans libx11 libxext libxfixes libxcomposite libxdamage libxrender libxrandr cups at-spi2-core brave-origin omnios-magikos-config meta-magikos
 meta-kde meta-gnome meta-xfce kernel-cachyos kernel-cachyos-rc""".split()
 priority = {name: i for i, name in enumerate(legacy)}
 # Names provided by the base system rather than a package recipe.
@@ -69,6 +69,10 @@ for name in sorted(deps, key=key):
 print("\n".join(order))
 PY
 )
+if [[ ${1:-} == --list ]]; then
+  printf '%s\n' "${ALL[@]}"
+  exit 0
+fi
 names=("$@")
 if [[ ${#names[@]} -eq 0 ]]; then
   names=("${ALL[@]}")
@@ -130,6 +134,15 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
       || { echo "INSTALL FAILED (chroot): $n" >&2; exit 1; }
   done
   mkdir -p "$REPO"; cp -a "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/repo"/. "$REPO/" 2>/dev/null || true
+  # The chroot's /tmp/omnios-packages/repo accumulates old .omni files across
+  # runs; pruning here stops dogfood from resurrecting recipes we removed.
+  "$HERE/clean-repo.sh"
+  # TOFU copy-back: merge hashes first observed inside the chroot into the
+  # checked-in baseline so the next fresh rootfs enforces them too.
+  local_chroot_sums="$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/SHA256SUMS"
+  if [[ -s $local_chroot_sums && -w $HERE/SHA256SUMS ]]; then
+    sort -u "$HERE/SHA256SUMS" "$local_chroot_sums" -o "$HERE/SHA256SUMS"
+  fi
   index_repo; exit 0
 fi
 for n in "${names[@]}"; do

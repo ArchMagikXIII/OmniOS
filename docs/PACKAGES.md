@@ -23,7 +23,10 @@ Usage on OmniOS: `omni search <q>`, `omni install <pkg> [--root DIR]`,
 ## Default package set (preinstalled)
 
 fish, oh-my-posh (+ Night Owl theme), nodejs+npm, opencode,
-brave-origin (default browser), flameshot, plymouth (omnios theme),
+brave-origin (default browser; runtime deps `at-spi2-core` for
+`libatk-1.0`, `libatk-bridge-2.0`, `libatspi.so.0` and `org.a11y.Bus`
+activation, `cups` for `libcups.so.2`, and `libX11`/`libXext`/`libXfixes`/
+`libXcomposite`/`libXdamage`/`libXrandr`), flameshot, plymouth (omnios theme),
 sddm (+ wait-for-plymouth drop-in), sway + quickshell +
 omnios-magikos-config (default desktop), foot (default terminal).
 
@@ -31,8 +34,8 @@ omnios-magikos-config (default desktop), foot (default terminal).
 
 | Group | Options (default first) |
 |---|---|
-| Terminal | foot, kitty, alacritty |
-| Kernel | cachyos (7.3.9-1, default), cachyos-rc (7.4.rc5-2), stock LFS |
+| Terminal | foot, kitty (alacritty removed; its Rust build broke on the LFS toolchain and the chooser coerces stale choices to foot) |
+| Kernel | stock LFS 6.12.8 (default), cachyos, cachyos-rc |
 
 Desktop is fixed to MagikOS (Sway + Quickshell). The KDE, GNOME, Xfce,
 Hyprland and OXWM recipes are marked `EXPERIMENTAL=1`. The default

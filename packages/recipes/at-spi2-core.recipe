@@ -1,0 +1,16 @@
+PKGNAME=at-spi2-core
+PKGVER=2.56.8
+PKGDESC="AT-SPI 2 accessibility core (libatspi, ATK, ATK bridge; Brave Origin dependency)"
+SOURCE_URL="https://download.gnome.org/sources/at-spi2-core/2.56/at-spi2-core-$PKGVER.tar.xz"
+SHA256="b0e0037c3386811f06730a3c5e3e86532ebe3ecb7a7a94eb5002ed4f573b2f69"
+DEPENDS="glib"
+build() {
+  # Since 2.46 this single tarball provides libatk-1.0, libatk-bridge-2.0
+  # and libatspi.so.0 plus the org.a11y.Bus / at-spi2-registryd D-Bus
+  # activation services that Chromium/Brave Origin link and start.
+  meson setup build --prefix=/usr --buildtype=plain \
+    -Dintrospection=disabled -Ddocs=false -Dgtk2_atk_adaptor=false \
+    -Dx11=disabled -Ddefault_bus=dbus-daemon
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

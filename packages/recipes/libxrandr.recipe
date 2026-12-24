@@ -1,0 +1,7 @@
+PKGNAME=libxrandr
+PKGVER=1.5.5
+PKGDESC="X11 RandR extension library (Brave Origin runtime dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXrandr-$PKGVER.tar.xz"
+SHA256="72b922c2e765434e9e9f0960148070bd4504b288263e2868a4ccce1b7cf2767a"
+DEPENDS="libx11 libxext libxrender util-macros"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

@@ -18,7 +18,7 @@ package is compiled from its upstream release by the recipes in
   (CachyOS regular / RC optional).
 - **Installer**: the Limine boot menu offers Calamares (GUI) and a text
   **TUI installer** that works without Sway. GPT partitioning is automatic:
-  1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 512 MiB FAT `/boot`, Btrfs `/`.
+  1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 1 GiB FAT `/boot`, Btrfs `/`.
 - **Choices at install time**:
   - Terminal: **Foot** (default), Kitty
   - Kernel: **stock LFS** (default), CachyOS regular, or CachyOS RC
@@ -54,8 +54,8 @@ successful runs are tracked in `docs/ROADMAP.md`. Calamares makes the
 | Path | What |
 |---|---|
 | `lfs/` | Source downloads, cross-toolchain, base-system and kernel build scripts |
-| `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty/alacritty, sway, fish, nodejs, opencode, Calamares, …; experimental desktop recipes are skipped by default) |
-| `calamares/` | Installer config: partitioning (GPT/BIOS boot/1G EFI/512M `/boot`/Btrfs), package choosers, `omnios` job module |
+| `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty, sway, fish, nodejs, opencode, brave-origin, at-spi2-core, Calamares, …; experimental desktop recipes are skipped by default) |
+| `calamares/` | Installer config: partitioning (GPT/BIOS boot/1G EFI/1G `/boot`/Btrfs), package choosers, `omnios` job module |
 | `iso/` | Live-ISO assembly (xorriso, Limine, live initramfs) |
 | `rootfs-overlay/` | Files planted into the base rootfs (os-release, Plymouth/SDDM, MagikOS shell+bin, wallpapers) |
 | `config/default-user/` | Default user config planted on install (Sway, Fish+OMP, MagikOS, terminals) |
@@ -84,15 +84,42 @@ Rufus in **DD mode**, or
 sudo dd if=omnios-0.1.0-x86_64.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
-(Use the whole-device name from `lsblk`, not a partition; verify with
-`sudo sha256sum /dev/sdX` against the ISO's checksum. Boot via the
-firmware's **UEFI: USB** entry with Secure Boot off.)
+(Use the whole-device name from `lsblk`, not a partition; verify only the
+ISO-sized prefix of the stick against the ISO's checksum, since trailing
+unused bytes on the device are not part of the image:
+`head -c "$(stat -c%s omnios-0.1.0-x86_64.iso)" /dev/sdX | sha256sum`.
+Boot via the firmware's **UEFI: USB** entry with Secure Boot off.)
 
 > **Known issue — Ventoy does not work (yet):** copying the ISO onto a
 > Ventoy stick fails to boot (“failed to read boot sector”). Ventoy
 > emulates a virtual CD and injects into the initramfs, which conflicts
 > with our custom live initramfs media probing. Raw writing works and is
 > the supported method for now; Ventoy support is a TODO.
+
+### Display / GPU rescue entries
+
+The stock kernel builds in `i915` (Intel), `amdgpu` (AMD), `simpledrm`
+and EFI/VESA framebuffer fallback; `nouveau` (NVIDIA) is a loadable
+module. If a machine's GPU hangs during modeset (black screen with
+backlight), pick the **nomodeset** entry from the Limine menu — the live
+ISO offers both GUI and text-installer nomodeset entries, and installed
+systems have `/OmniOS (nomodeset)`. This is a per-boot menu choice; to
+make it permanent on an installed system, set `default_entry: 3` in
+`/boot/limine/limine.conf` and `/boot/efi/limine.conf` (the fallback
+initramfs is entry 2, nomodeset is entry 3). Mesa ships radeonsi,
+crocus, nouveau and llvmpipe; **iris** (Gen8+ Intel hardware GL) is not
+packaged yet, so Intel Gen8+ currently falls back to software GL unless
+the nomodeset/firmware framebuffer path is used.
+
+### Secure Boot and firmware NVRAM
+
+Limine's EFI payload is **not signed**: disable Secure Boot in firmware
+to boot the live ISO or an installed system. The installer writes the
+fallback `EFI/BOOT/BOOTX64.EFI` to the ESP rather than registering a
+NVRAM boot entry, so if your firmware does not pick up the fallback
+automatically, add one from the installed system's firmware menu or with
+`efibootmgr -c -d /dev/sdX -p 2 -L OmniOS -l '\EFI\BOOT\BOOTX64.EFI'`
+(adjust disk/partition to match your ESP).
 
 ## Name and license
 

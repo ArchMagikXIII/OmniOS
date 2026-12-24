@@ -1,0 +1,7 @@
+PKGNAME=libxdamage
+PKGVER=1.1.7
+PKGDESC="X11 damage extension library (Brave Origin runtime dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXdamage-$PKGVER.tar.xz"
+SHA256="127067f521d3ee467b97bcb145aeba1078e2454d448e8748eb984d5b397bde24"
+DEPENDS="libx11 libxfixes util-macros"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

@@ -119,15 +119,46 @@ installers until they build and boot.
 
 ## Phase 4 — polish
 
+- [x] `omni update` native-repo path: OmniPM pin bumped to `89218ad`
+      (v0.55.41); `omni update -y` plans and installs newer `.omni`
+      packages from `/opt/omnios/repo` (verified in an OmniOS chroot).
 - [ ] Automatic snapshots (snapper config borrowed from MagikOS
-      `default/snapper`), `omni update` native-repo path, release
-      signing for `.omni` packages, unattended-install config,
-      aarch64 (versions.env TARGET is already parameterised).
+      `default/snapper`), release signing for `.omni` packages,
+      unattended-install config, aarch64 (versions.env TARGET is
+      already parameterised).
 - [ ] Broader kernel config: replace bare x86_64_defconfig + fragment
-      with a curated distro-style config (near-everything =m, storage/
-      USB/SDHCI/UAS =y already added, simpledrm guaranteed for early
-      display). Regular distros avoid per-machine boot failures via
-      wide configs + udev modalias autoloading + on-target initramfs
-      regeneration with a generic fallback image (fallback entry and
-      forced GPU modules in initramfs landed first; config curation
-      is the remaining piece).
+      with a curated distro-style config (near-everything =m; storage/
+      USB/SDHCI/UAS and early KMS GPU drivers i915/amdgpu +
+      SIMPLEDRM/FB_EFI/FB_VESA are already =y, nouveau is =m and omitted
+      from the initramfs to avoid hybrid-GPU black screens, plus a generic
+      fallback initramfs entry). Regular distros avoid per-machine boot
+      failures via wide configs + udev modalias autoloading + on-target
+      initramfs regeneration.
+- [x] Installer boot layout: 1 GiB FAT32 `/boot` (was 512 MiB) in both
+      Calamares and the text TUI, with `/boot` headroom checks and fatal
+      boot-tree copy handling; fits multiple kernels and initramfs copies.
+- [x] Brave Origin runtime closure: `at-spi2-core` 2.56.8 (libatk,
+      libatk-bridge-2.0, libatspi, org.a11y.Bus) plus `cups` 2.4.21
+      (libcups) and libX11/libXext/libXfixes/libXcomposite/libXdamage/
+      libXrandr (with util-macros/xtrans build deps; xproto 2024.1 supplies
+      all X11 extension proto headers and .pc files).
+      `ldd /opt/brave-origin/brave` fully resolves and `brave-origin --version`
+      runs in the dogfood rootfs.
+- [x] Installer fail-closed hardening: `_root_cmdline` no longer guesses
+      `root=LABEL=omnios` (fails if fstab has no root entry); `/boot` and
+      ESP must be FAT for Limine; every Limine payload copy is verified
+      (size checked, missing payloads fatal) in both Calamares and TUI;
+      `visudo -cf` validates the sudoers drop-in.
+- [x] TOFU + repo hygiene: `packages/SHA256SUMS` checked-in baseline
+      (103 verified source hashes) enforced and copied back on first
+      observed download; `make clean-repo` prunes stale `.omni` files
+      outside the default closure and rebuilds `index.txt`.
+- [x] Calamares/TUI parity: `partitionChoices['swap'] == 'none'` disables
+      the Btrfs swapfile fallback reliably; `netdev` (iwd) added to default
+      user groups; dead systemd-boot `bootloader.conf` removed (Limine is
+      installed by the omnios job).
+- [ ] Mesa `iris` (Intel Gen8+): requires packaging LLVM with clang +
+      libclc in-tree, SPIRV-LLVM-Translator (`LLVMSPIRVLib` 19.1.x)
+      and SPIRV-Tools, then adding `iris` to `gallium-drivers`.
+      Until then Intel Gen8+ uses `crocus` or the `nomodeset` rescue
+      entry.

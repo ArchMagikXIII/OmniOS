@@ -335,3 +335,106 @@
   bypassed via firmware framebuffer). Pavilion Gaming (AMD/NVIDIA)
   and Chromebook black-screens after Limine selection are under
   investigation with the same test.
+
+## 2026-12-23 — kernel GPU built-ins, OmniPM 0.55.41, 1 GiB /boot, Brave Origin deps
+
+- **Code:** working tree after `42ce656` (uncommitted at time of proof).
+- **Image:** `iso/release/omnios-0.1.0-x86_64.iso`
+- **SHA256:** `2426232715fff57482d41d567eee2b8a287ae0bcbe028fc94eecb6baca9d14c4`
+  (serial-driven install proof uses the same tree built with
+  `OMNI_LIVE_DEBUG=1` to enable empty-password serial root login;
+  earlier pre-hardening builds of this tree:
+  `93e4206c8abb758d7772b0ed8b7097d4c4a5d695835283b3aa9b3948ee9e9e74`,
+  `10ec4727f0f1d1c1c8523277811957cddf38427e91b45422e6ed32c1570c3779`)
+- **OmniPM update:** pin `dd04446` → `89218adc73738744cbb4e75733af715d4178bad3`
+  (v0.55.41). Full OmniPM suite: 302 tests, OK. End-to-end `omni update`
+  proved in an OmniOS chroot with `work/repo`: `--plan` listed
+  `glib 2.80.4`, `pam 1.6.1`, `pcre2 10.44`; `omni update -y` upgraded
+  all three; second run reported 93 current, 0 upgrades.
+- **Kernel:** `rootfs-overlay/etc/kernel/omnios.fragment` now pins
+  `SYSFB_SIMPLEFB`, `DRM_SIMPLEDRM`, `DRM_I915`, `DRM_AMDGPU`, `FB_EFI`,
+  `FB_VESA` `=y` and `DRM_NOUVEAU=m`. `nomodeset` is no longer required
+  for framebuffer fallback. `nouveau` is omitted from the initramfs
+  (`omit_drivers+=" nouveau "`) to avoid 62 MiB of GSP firmware bloat
+  and hybrid NVIDIA/Intel black screens; initramfs dropped from 56 MiB
+  to 14 MiB. QEMU/OVMF live boot log shows `[drm] Initialized simpledrm
+  1.0.0` and `[drm] amdgpu kernel modesetting enabled`, clean boot to
+  `Welcome to OmniOS 0.1.0!`.
+- **Installer boot layout:** `/boot` raised 512 MiB → 1 GiB in both
+  Calamares and the text TUI; `/boot` headroom checks and fatal
+  boot-tree copy handling added; default boot menu gains a
+  `nomodeset + text TUI installer` entry. README documents permanent
+  nomodeset (`default_entry: 3`) plus Secure Boot/NVRAM (`efibootmgr`).
+- **Brave Origin runtime closure:** `at-spi2-core` 2.56.8 (provides
+  `libatk-1.0.so.0`, `libatk-bridge-2.0.so.0`, `libatspi.so.0`,
+  `org.a11y.Bus.service`, `at-spi-bus-launcher`, `at-spi2-registryd`),
+  `cups` 2.4.21 (`libcups.so.2`) and `libX11`/`libXext`/`libXfixes`/
+  `libXcomposite`/`libXdamage`/`libXrandr` (+ `util-macros`/`xtrans`/
+  `libxrender`/`util-macros`/`xtrans` build deps) added as recipes;
+  `brave-origin` `DEPENDS` updated. `ldd /opt/brave-origin/brave` in the
+  dogfood rootfs resolves every library and `brave-origin --version`
+  prints `Brave Origin 159.1.101.67 unknown`. Repo now has 96 `.omni`
+  packages, all indexed and shipped on the ISO.
+- **Build-system hardening:** `Makefile` gains `check-host` failure,
+  `lfs-kernel`, `dogfood`, `base-squashfs` targets with absolute paths
+  (pkexec resets cwd); `iso/build-iso.sh` stages on the work filesystem
+  instead of 20 GiB `/tmp`, enforces repo index/closure, kernel/base
+  freshness and deterministic stock-kernel selection; `lfs/02-base.sh`
+  refuses a dirty OmniPM checkout and keys `base-done` by name+version;
+  `lfs/build-base.sh` forwards `OMNIPM_DIR`/`ROOTFS` through pkexec;
+  four python recipes derive site-packages from `versions.env`.
+- **Fail-closed installers / TOFU / repo hygiene:** `_root_cmdline` no longer
+  guesses `root=LABEL=omnios`; `/boot` and ESP must be FAT for Limine;
+  Limine payload copies are size-verified and missing payloads are fatal in
+  both Calamares and the TUI; `visudo -cf` checks the sudoers drop-in.
+  `packages/SHA256SUMS` (103 verified source hashes) is a checked-in TOFU
+  baseline enforced and copied back on first observed unpinned download;
+  `make clean-repo` prunes stale `.omni` files and rebuilds `index.txt`;
+  dogfood copy-back runs the same prune so removed recipes cannot
+  reappear from the chroot's `/tmp/omnios-packages/repo`.
+  End-to-end install proof caught duplicate X11 proto header ownership
+  between `xproto 2024.1` (xorgproto, which already ships every extension
+  header and `.pc` file) and standalone `xextproto`/`renderproto`; those
+  two redundant recipes were removed and `libx11`/`libxrender` DEPENDS
+  fixed. Repo-wide duplicate scan is now clean (96 packages, 0 duplicates).
+- **Remaining audit closures:** `_swap_is_none()` now reads Calamares'
+  structured `partitionChoices['swap']` (with legacy key fallback) so
+  choosing "no swap" reliably disables the Btrfs swapfile; `netdev` (iwd
+  D-Bus) added to both TUI and Calamares default user groups; the dead
+  `calamares/modules/bootloader/bootloader.conf` systemd-boot config removed
+  (the omnios job installs Limine). On a fresh TUI install, the target has
+  `netdev:x:117:omni`, `wifi.backend=iwd`,
+  `/usr/share/dbus-1/system.d/iwd-dbus.conf`, and `iwd.service`,
+  `NetworkManager.service`, `systemd-resolved.service` and `dbus.socket`
+  enabled, plus full `linux-firmware`. QEMU has no wireless NIC (so
+  `iwd.service` fails there as expected); association against a real AP
+  after a fresh install remains to be tested on bare metal.
+
+### End-to-end QEMU install proof (final ISO `24262327`)
+
+- TUI install on a fresh 25 GiB virtio disk (UEFI/OVMF, Limine entry 2):
+  GPT p1 1 MiB BIOS boot, p2 1 GiB FAT32 ESP (`/boot/efi`),
+  p3 1 GiB FAT32 `/boot` (`1022M`, 94M used, 929M free), p4 23 GiB
+  Btrfs with `@`, `@home`, `@var_log`, `@var_cache`, `@swap` and a 2G
+  `/swap/swapfile`; `/etc/fstab` uses `UUID=` for root and both FAT
+  volumes. All 96 `.omni` packages install with no file-overwrite
+  conflicts; `Installation complete` reached.
+- Installed Limine tree verified on both `/boot` and `/boot/efi`
+  (`limine.conf`, `limine/vmlinuz`, `limine/initramfs.img`,
+  `limine/initramfs-fallback.img`, `limine/limine-bios.sys`,
+  `EFI/BOOT/BOOTX64.EFI`) with 3 entries: default, fallback initramfs,
+  `nomodeset`. All three boot to `omnios login:` (serial console appended
+  to the test disk image's `limine.conf` only; shipped cmdlines keep
+  `quiet splash`).
+- Installed system checks: `Linux omnios 6.12.8`,
+  `omni 0.55.41`, `sudo omni update --plan` → `171 package(s) already
+  current, 0 upgrade(s)`, `getent hosts download.gnome.org` resolves via
+  `systemd-resolved` stub `127.0.0.53` (DHCP uplink `10.0.2.3`; the
+  earlier `DNS_FAIL` was the proof command running before NM handed DNS
+  to resolved), `/opt/brave-origin/brave --version` → `Brave Origin
+  159.1.101.67 unknown`, AT-SPI libs and `at-spi-bus-launcher` present,
+  `id -nG omni` includes `netdev`, iwd D-Bus policy present.
+- Known non-issues in QEMU: `iwd.service` fails with no wireless NIC;
+  `/boot/efi` uses `umask=0077`, so non-root `df -h /boot/efi` reports
+  permission denied (root can read it, and UEFI firmware reads FAT
+  directly).

@@ -10,6 +10,19 @@ CONFIG_EFI_STUB=y
 CONFIG_DRM=y
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_FRAMEBUFFER_CONSOLE=y
+# Early KMS on bare metal: built-in GPU drivers so modeset does not depend
+# on modules in the initramfs (hostonly dracut in an install chroot can miss
+# them). SIMPLEDRM + FB_EFI/FB_VESA guarantee a display fallback when
+# nomodeset is used or the hardware driver cannot take over.
+CONFIG_SYSFB_SIMPLEFB=y
+CONFIG_DRM_SIMPLEDRM=y
+CONFIG_DRM_I915=y
+CONFIG_DRM_AMDGPU=y
+# Nouveau stays a module: forcing it early on hybrid NVIDIA/Intel laptops
+# is a known black-screen class; udev can load it later if needed.
+CONFIG_DRM_NOUVEAU=m
+CONFIG_FB_EFI=y
+CONFIG_FB_VESA=y
 CONFIG_EXPERT=y
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y

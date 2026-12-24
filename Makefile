@@ -1,19 +1,39 @@
 SHELL := /bin/bash
 VERSION := $(shell cat version)
-.PHONY: check-host download lfs-toolchain lfs-base packages iso test-vm validate clean
+CORE_TOOLS := gcc g++ make curl git tar xz zstd python3 meson ninja cmake xorriso mksquashfs mkfs.vfat mcopy
+OPT_TOOLS := cargo zig qemu-system-x86_64
+.PHONY: check-host download lfs-toolchain lfs-base lfs-kernel packages clean-repo dogfood base-squashfs iso test-vm validate clean
 check-host:
-	@for c in gcc make curl git tar xz zstd python3 meson ninja cmake cargo zig xorriso mksquashfs mkfs.vfat mcopy qemu-system-x86_64; do \
-	  command -v $$c >/dev/null || echo "MISSING (optional for early stages): $$c"; done
-	@echo "host check done (missing tools only needed for the stages that use them)"
+	@failed=0; \
+	for c in $(CORE_TOOLS); do \
+	  command -v $$c >/dev/null || { echo "MISSING (required): $$c"; failed=1; }; \
+	done; \
+	for c in $(OPT_TOOLS); do \
+	  command -v $$c >/dev/null || echo "MISSING (optional): $$c"; \
+	done; \
+	if [ $$failed -ne 0 ]; then echo "host check FAILED"; exit 1; fi; \
+	echo "host check OK"
 download:
 	./lfs/download.sh
 lfs-toolchain:
 	./lfs/01-toolchain.sh
 lfs-base:
 	./lfs/build-base.sh
+lfs-kernel:
+	pkexec env ROOTFS=$(CURDIR)/work/rootfs $(CURDIR)/lfs/03-boot.sh
 packages:
 	./packages/build-packages.sh
 	$(if $(DESKTOP),./packages/build-desktop.sh $(DESKTOP),)
+clean-repo:
+	./packages/clean-repo.sh
+# Build .omni packages inside the base rootfs and install them there.
+# This is the proven path (the live ISO ships that rootfs): pass PKGS="..."
+# to rebuild only selected recipes. Needs root for chroot + mounts.
+dogfood:
+	pkexec env OMNIOS_BUILD_CHROOT=$(CURDIR)/work/rootfs \
+	  $(CURDIR)/packages/build-packages.sh $(PKGS)
+base-squashfs:
+	pkexec $(CURDIR)/tools/make-base-squashfs.sh
 iso:
 	./iso/build-iso.sh
 test-vm:

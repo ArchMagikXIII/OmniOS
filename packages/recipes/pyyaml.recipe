@@ -5,7 +5,7 @@ SOURCE_URL="https://files.pythonhosted.org/packages/54/ed/79a089b6be93607fa5cdae
 SOURCE_FILE="pyyaml-$PKGVER.tar.gz"
 build() {
   # Pure-python yaml package only (no C extension; mesa uses safe_load).
-  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  local site="$DESTDIR/$(target_python_site)"
   mkdir -p "$site"
   cp -a lib/yaml "$site/" 2>/dev/null || cp -a yaml "$site/"
 }

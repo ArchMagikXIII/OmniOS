@@ -115,10 +115,20 @@ KERNEL_PACKAGES = {
 def _swap_is_none():
     """True when the user explicitly chose 'no swap' in Calamares.
 
-    The partition module stores the choice under a swapChoice-ish key
-    whose value stringifies differently across versions ("none",
-    "NoSwap", 0), so match defensively on key name + a set of spellings.
+    Calamares' partition module stores a structured dict in
+    globalstorage['partitionChoices'] with {'install': ..., 'swap': ...},
+    where 'swap' is one of 'none', 'file', 'small', 'suspend', 'reuse'.
+    Older builds used a flat swapChoice-ish key, so check both; only an
+    explicit 'none' disables the Btrfs swapfile fallback.
     """
+    try:
+        choices = _gs().value("partitionChoices")
+    except Exception:
+        choices = None
+    if isinstance(choices, dict):
+        swap = str(choices.get("swap", "")).strip().lower()
+        if swap:
+            return swap in ("none", "noswap", "no", "0", "false")
     for k in _all_keys():
         if "swapchoice" not in k.lower().replace("_", "").replace("-", ""):
             continue
@@ -495,14 +505,22 @@ def run():
                      "done\n"
                      "exec /usr/bin/cp \"$@\"\n")
         os.chmod(cp_wrap, 0o755)
-        # Force GPU drivers into every initramfs (early KMS): hostonly
-        # detection in a chroot can miss them, leaving a black VT on
-        # bare-metal GPUs (SDDM greeter loop). The drop-in also applies
-        # to future kernel updates on the installed system.
+        # Primary image is hostonly; the second is a generic fallback.
+        # Check /boot headroom before generating both (1 GiB FAT by
+        # default): two kernels + four initramfs copies must fit.
+        boot_free = shutil.disk_usage(os.path.join(root, "boot")).free
+        if boot_free < 256 * 1024 * 1024:
+            return ("Not enough free space in /boot for kernel and initramfs",
+                    f"need at least 256 MiB, have {boot_free // (1024 * 1024)} MiB")
+        # Force the common early-KMS GPU drivers for kernels that ship them
+        # as modules (e.g. CachyOS). Nouveau is deliberately excluded:
+        # early probing on hybrid NVIDIA/Intel laptops is a black-screen
+        # class; the stock kernel carries nouveau as a module anyway.
         dracut_conf_dir = os.path.join(root, "etc/dracut.conf.d")
         os.makedirs(dracut_conf_dir, exist_ok=True)
         with open(os.path.join(dracut_conf_dir, "99-omnios-gpu.conf"), "w", encoding="utf-8") as fh:
-            fh.write('force_drivers+=" amdgpu i915 nouveau "\n')
+            fh.write('force_drivers+=" amdgpu i915 "\n'
+                     'omit_drivers+=" nouveau "\n')
         _run(["mount", "--bind", "/dev", devdir])
         depmod_err = None
         dracut_r = None
@@ -521,7 +539,7 @@ def run():
             if depmod_err is None:
                 denv = dict(os.environ)
                 denv["PATH"] = "/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin"
-                dracut_r = _run(["chroot", root, "/usr/bin/dracut", "--force", "--kver", kver,
+                dracut_r = _run(["chroot", root, "/usr/bin/dracut", "--hostonly", "--force", "--kver", kver,
                                  f"/boot/initramfs-{kver}.img"], env=denv)
                 libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={dracut_r.returncode} {dracut_r.stdout} {dracut_r.stderr}")
                 if dracut_r.returncode == 0:
@@ -601,24 +619,31 @@ def _kernel_boot_image(root, kernel, kver):
 
 
 def _root_cmdline(root):
-    """Build the Limine kernel cmdline root=... rootflags=... from fstab."""
-    root_arg = "root=LABEL=omnios"
+    """Build the Limine kernel cmdline root=... rootflags=... from fstab.
+
+    Fail closed: never guess root=LABEL=omnios when fstab is missing or
+    has no usable root entry, because that silently yields an unbootable
+    system on manual or non-standard layouts.
+    """
+    root_arg = None
     rootflags = ""
     fstab = os.path.join(root, "etc/fstab")
     if os.path.isfile(fstab):
         for line in open(fstab, encoding="utf-8", errors="ignore"):
+            if line.lstrip().startswith("#"):
+                continue
             fields = line.split()
             if len(fields) >= 4 and fields[1] == "/":
                 dev = fields[0]
-                if dev.startswith(("UUID=", "PARTUUID=", "LABEL=", "/dev/disk/by-")):
-                    root_arg = "root=" + dev
-                elif dev.startswith("/dev/"):
+                if dev.startswith(("UUID=", "PARTUUID=", "LABEL=", "/dev/disk/by-", "/dev/")):
                     root_arg = "root=" + dev
                 opts = fields[3].split(",")
                 sv = [o for o in opts if o.startswith("subvol=")]
                 if sv:
                     rootflags = "rootflags=" + ",".join(sv)
                 break
+    if not root_arg:
+        raise RuntimeError("cannot derive root= from target fstab; refusing to write a guessed Limine cmdline")
     parts = [root_arg]
     if rootflags:
         parts.append(rootflags)
@@ -667,40 +692,88 @@ def _mount_at(root, mount_point):
     return None
 
 
+def _fstype_of(path):
+    """Filesystem type of the mount backing path (vfat expected for Limine)."""
+    try:
+        out = subprocess.check_output(["findmnt", "-no", "FSTYPE", "-T", path],
+                                      text=True, stderr=subprocess.DEVNULL)
+        fstype = out.strip().splitlines()[-1].strip() if out.strip() else ""
+        if fstype:
+            return fstype
+    except Exception:
+        pass
+    try:
+        with open("/proc/self/mounts", encoding="utf-8", errors="ignore") as fh:
+            mounts = [l.split() for l in fh if len(l.split()) >= 3]
+        target = os.path.realpath(path)
+        best = None
+        for fields in mounts:
+            mp = os.path.realpath(fields[1])
+            if (target == mp or target.startswith(mp.rstrip("/") + "/")) and (
+                    best is None or len(mp) > len(best[1])):
+                best = (fields[2], mp)
+        if best:
+            return best[0]
+    except Exception:
+        pass
+    return ""
+
+
+def _copy_verified(src, dst):
+    """Copy Limine payload onto FAT and fail if the copy is incomplete."""
+    shutil.copyfile(src, dst)
+    if not os.path.isfile(dst) or os.path.getsize(dst) != os.path.getsize(src):
+        raise RuntimeError(f"Limine boot file copy failed or truncated: {src} -> {dst}")
+
+
 def _install_boot_tree(dest, limine_src, kimg, initrd, conf, efi=False,
                        fallback_initrd=None):
     """Install Limine files at the root of a FAT boot/ESP volume.
 
     Limine 12 reads only FAT and ISO9660, so the boot files must live on the
-    FAT boot or EFI system partition, not on the Btrfs root.
+    FAT boot or EFI system partition, not on the Btrfs root. Every required
+    payload copy is verified, never silently skipped.
     """
+    fstype = _fstype_of(dest)
+    if fstype not in ("vfat", "msdos", "fat", "fat16", "fat32"):
+        raise RuntimeError(f"Limine boot volume {dest} is {fstype or 'unknown'}, expected FAT")
     lim_dir = os.path.join(dest, "limine")
     os.makedirs(lim_dir, exist_ok=True)
     # Use copyfile for the FAT volume: copy2/copystat metadata calls can fail
     # or are meaningless on vfat.
     sys_path = os.path.join(limine_src, "limine-bios.sys")
-    if os.path.isfile(sys_path):
-        shutil.copyfile(sys_path, os.path.join(lim_dir, "limine-bios.sys"))
-    if kimg:
-        shutil.copyfile(kimg, os.path.join(lim_dir, "vmlinuz"))
-    if initrd and os.path.isfile(initrd):
-        shutil.copyfile(initrd, os.path.join(lim_dir, "initramfs.img"))
+    if not os.path.isfile(sys_path):
+        raise RuntimeError(f"Limine BIOS payload missing: {sys_path}")
+    _copy_verified(sys_path, os.path.join(lim_dir, "limine-bios.sys"))
+    if not kimg or not os.path.isfile(kimg):
+        raise RuntimeError(f"Kernel image missing: {kimg}")
+    _copy_verified(kimg, os.path.join(lim_dir, "vmlinuz"))
+    if not initrd or not os.path.isfile(initrd):
+        raise RuntimeError(f"Initramfs missing: {initrd}")
+    _copy_verified(initrd, os.path.join(lim_dir, "initramfs.img"))
     if fallback_initrd and os.path.isfile(fallback_initrd):
-        shutil.copyfile(fallback_initrd,
-                        os.path.join(lim_dir, "initramfs-fallback.img"))
+        _copy_verified(fallback_initrd,
+                       os.path.join(lim_dir, "initramfs-fallback.img"))
+    conf_bytes = conf.encode("utf-8")
     for path in (os.path.join(lim_dir, "limine.conf"),
                  os.path.join(dest, "limine.conf")):
-        with open(path, "w") as fh:
-            fh.write(conf)
+        with open(path, "wb") as fh:
+            fh.write(conf_bytes)
+        if os.path.getsize(path) != len(conf_bytes):
+            raise RuntimeError(f"Limine config copy failed: {path}")
     if efi:
         efi_dir = os.path.join(dest, "EFI/BOOT")
         os.makedirs(efi_dir, exist_ok=True)
         for name in ("BOOTX64.EFI", "BOOTIA32.EFI"):
             src = os.path.join(limine_src, name)
-            if os.path.isfile(src):
-                shutil.copyfile(src, os.path.join(efi_dir, name))
-        with open(os.path.join(efi_dir, "limine.conf"), "w") as fh:
-            fh.write(conf)
+            if not os.path.isfile(src):
+                raise RuntimeError(f"Limine UEFI payload missing: {src}")
+            _copy_verified(src, os.path.join(efi_dir, name))
+        conf_path = os.path.join(efi_dir, "limine.conf")
+        with open(conf_path, "wb") as fh:
+            fh.write(conf_bytes)
+        if os.path.getsize(conf_path) != len(conf_bytes):
+            raise RuntimeError(f"Limine config copy failed: {conf_path}")
 
 
 def _bios_boot_partition_index(disk):
@@ -768,18 +841,22 @@ def _install_limine(root, kernel, kver, firmware_type=None,
     fallback_initrd = os.path.join(root, f"boot/initramfs-{kver}-fallback.img") if kver else None
     if not (fallback_initrd and os.path.isfile(fallback_initrd)):
         fallback_initrd = None
+    try:
+        root_cmdline = _root_cmdline(root)
+    except RuntimeError as exc:
+        return ("Cannot determine root= for Limine", str(exc))
     conf = ("timeout: 5\n"
             "default_entry: 1\n\n"
             "/OmniOS\n"
             "    protocol: linux\n"
             "    kernel_path: boot():/limine/vmlinuz\n"
-            f"    cmdline: {_root_cmdline(root)}\n"
+            f"    cmdline: {root_cmdline}\n"
             "    module_path: boot():/limine/initramfs.img\n")
     if fallback_initrd:
         conf += ("\n/OmniOS (fallback initramfs)\n"
                  "    protocol: linux\n"
                  "    kernel_path: boot():/limine/vmlinuz\n"
-                 f"    cmdline: {_root_cmdline(root)}\n"
+                 f"    cmdline: {root_cmdline}\n"
                  "    module_path: boot():/limine/initramfs-fallback.img\n")
     # Rescue entry: some GPUs hang indefinitely in DRM modeset during
     # early boot (observed on Intel i915 and hybrid AMD/NVIDIA laptops:
@@ -788,13 +865,16 @@ def _install_limine(root, kernel, kver, firmware_type=None,
     conf += ("\n/OmniOS (nomodeset)\n"
              "    protocol: linux\n"
              "    kernel_path: boot():/limine/vmlinuz\n"
-             f"    cmdline: {_root_cmdline(root)} nomodeset\n"
+             f"    cmdline: {root_cmdline} nomodeset\n"
              "    module_path: boot():/limine/initramfs.img\n")
 
     boot_dest = _mount_at(root, "/boot")
     if boot_dest:
-        _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True,
-                           fallback_initrd=fallback_initrd)
+        try:
+            _install_boot_tree(boot_dest, limine_src, kimg, initrd, conf, efi=True,
+                               fallback_initrd=fallback_initrd)
+        except (OSError, RuntimeError) as exc:
+            return ("Failed to install Limine boot files on /boot", str(exc))
         libcalamares.utils.debug(f"omnios: installed Limine boot files on {boot_dest}")
     else:
         # Manual layouts without a separate FAT /boot: Limine 12 cannot
@@ -819,12 +899,12 @@ def _install_limine(root, kernel, kver, firmware_type=None,
             esp = p
             break
     if esp:
-        _install_boot_tree(esp, limine_src, kimg, initrd, conf, efi=True,
-                           fallback_initrd=fallback_initrd)
+        try:
+            _install_boot_tree(esp, limine_src, kimg, initrd, conf, efi=True,
+                               fallback_initrd=fallback_initrd)
+        except (OSError, RuntimeError) as exc:
+            return ("Failed to install Limine UEFI files on ESP", str(exc))
         libcalamares.utils.debug(f"omnios: installed Limine UEFI files on {esp}")
-    elif not boot_dest:
-        libcalamares.utils.warning(
-            "omnios: no FAT boot/EFI system partition mounted; Limine cannot read the root filesystem")
 
     # BIOS: install the Limine stage1/stage2 to the disk holding the root fs.
     # On GPT this also works when the machine is UEFI; keep both boot paths.

@@ -1,0 +1,7 @@
+PKGNAME=libxfixes
+PKGVER=6.0.2
+PKGDESC="X11 fixes extension library (Brave Origin runtime dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXfixes-$PKGVER.tar.xz"
+SHA256="39f115d72d9c5f8111e4684164d3d68cc1fd21f9b27ff2401b08fddfc0f409ba"
+DEPENDS="libx11 util-macros"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

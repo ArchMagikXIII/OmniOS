@@ -47,24 +47,40 @@ fetch_source() { # fetch_source <url> <file> [sha256]
   if [[ -n $sum ]]; then
     echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
   else
-    # Record unpinned downloads once, then enforce that recorded hash on
-    # later builds so a changed upstream payload is not silently accepted.
-    local manifest="$WORK/SHA256SUMS" hash recorded
+    # TOFU + copy-back: enforce the checked-in baseline
+    # packages/SHA256SUMS and the local work/SHA256SUMS, so a fresh
+    # rootfs cannot silently trust a changed upstream payload. First
+    # observations are recorded back into the checked-in baseline when
+    # writable (otherwise in WORK, and dogfood merges it back on exit).
+    local manifest="$WORK/SHA256SUMS" baseline="$OMNIOS_ROOT/packages/SHA256SUMS"
+    local hash recorded target
     mkdir -p "$WORK"
     [[ -f $manifest ]] || : > "$manifest"
     hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
-    recorded=$(awk -v f="$file" '$2 == f {print $1}' "$manifest" 2>/dev/null | tail -1)
+    recorded=$(awk -v f="$file" '$2 == f {print $1}' "$baseline" "$manifest" 2>/dev/null | tail -1)
     if [[ -n $recorded ]]; then
       [[ $recorded == "$hash" ]] || {
         echo "CHECKSUM MISMATCH $file: recorded $recorded, got $hash" >&2
-        echo "Remove $SOURCES/$file or update the recorded checksum after review." >&2
+        echo "Remove $SOURCES/$file or update packages/SHA256SUMS after review." >&2
         exit 1
       }
     else
-      echo "WARNING: no SHA256 pinned for $file; recording observed checksum in $manifest" >&2
-      printf '%s  %s\n' "$hash" "$file" >> "$manifest"
+      target=$baseline
+      [[ -w $target ]] || target=$manifest
+      echo "WARNING: no SHA256 pinned for $file; recording observed checksum in $target" >&2
+      printf '%s  %s\n' "$hash" "$file" >> "$target"
     fi
   fi
+}
+
+target_python_site() { # -> usr/lib/pythonX.Y/site-packages for the target
+  local v=""
+  [[ -f $OMNIOS_ROOT/lfs/versions.env ]] && \
+    v=$(sed -n 's/^PYTHON_VER=//p' "$OMNIOS_ROOT/lfs/versions.env" | head -1)
+  # In dogfood mode OMNIOS_ROOT is inside the target rootfs, so python3
+  # there is the target interpreter; in host mode versions.env wins.
+  [[ -n $v ]] || v=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+  printf 'usr/lib/python%s/site-packages' "${v%.*}"
 }
 
 unpack_source() { # unpack_source <file> -> $SRCDIR

@@ -12,7 +12,12 @@ HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # environment (HOME becomes /root); pass OMNIOS_PREFIX explicitly.
 as_root() {
   if [[ $EUID -eq 0 ]]; then "$@"; else
-    pkexec env OMNIOS_PREFIX="${OMNIOS_PREFIX:-$HOME/omnios-tools}" "$@"
+    # pkexec resets the environment; forward explicit overrides so the
+    # root stage uses the same source checkout the user selected.
+    local -a env_args=(OMNIOS_PREFIX="${OMNIOS_PREFIX:-$HOME/omnios-tools}")
+    [[ -n ${OMNIPM_DIR:-} ]] && env_args+=(OMNIPM_DIR="$OMNIPM_DIR")
+    [[ -n ${ROOTFS:-} ]] && env_args+=(ROOTFS="$ROOTFS")
+    pkexec env "${env_args[@]}" "$@"
   fi
 }
 if [[ ${SKIP_BASE:-0} != 1 ]]; then
