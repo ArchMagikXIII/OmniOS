@@ -8,6 +8,8 @@ set -euo pipefail
 
 TARGET=/target
 LOG=/tmp/omnios-tui-install.log
+# Rolling GitHub release with index.txt + *.omni (tools/publish-repo.sh).
+OMNIOS_UPDATE_REPO=https://github.com/ArchMagikXIII/OmniOS/releases/download/repo
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 say()  { printf '\n\033[1;36m%s\033[0m\n' "$*" >&2; }
@@ -341,6 +343,14 @@ EOF
         unmount_target; exec 9>&-; return 1
       }
   done
+
+  # Installed systems update packages from the GitHub release repo. Add it
+  # only after the offline installs so omni does not fetch the remote repo
+  # during installation.
+  mkdir -p "$TARGET/etc/omni"
+  touch "$TARGET/etc/omni/repos.conf"
+  grep -qxF "$OMNIOS_UPDATE_REPO" "$TARGET/etc/omni/repos.conf" || \
+    printf '%s\n' "$OMNIOS_UPDATE_REPO" >>"$TARGET/etc/omni/repos.conf"
 
   say "Creating user $username"
   # Repair legacy GID collisions (video=messagebus etc.) in old bases.

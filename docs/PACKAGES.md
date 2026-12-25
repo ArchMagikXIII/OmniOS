@@ -20,6 +20,71 @@ by OmniOS. `lfs/02-base.sh` copies OmniPM at the commit pinned by
 Usage on OmniOS: `omni search <q>`, `omni install <pkg> [--root DIR]`,
 `omni remove <pkg>`. `--root` is what Calamares uses.
 
+## Updates from GitHub
+
+Installed systems keep the offline repo at `/opt/omnios/repo`. After the
+package installs finish, both installers add the rolling GitHub repo URL
+`https://github.com/ArchMagikXIII/OmniOS/releases/download/repo` to
+`/etc/omni/repos.conf`. `sudo omni update --plan` lists upgrades and
+`sudo omni update -y` installs newer `.omni` packages from `index.txt`
+there. The offline repo stays first in the file.
+
+Publish or refresh that repo from the build host:
+
+```bash
+make clean-repo        # prune stale packages, rebuild work/repo/index.txt
+make release-manifest  # sign index.txt + manifest.json, create key pair once
+make publish-repo      # upload packages, signed index, manifest and key
+```
+
+`tools/make-release-manifest.py` rewrites `work/repo/index.txt` with
+`<sha256>  <file>.omni` lines and signs it (`index.txt.sig`) for
+`omni update`. It also builds `work/repo/manifest.json` from the same
+packages: name, version, filename and SHA256 for every `.omni`, signed as
+`manifest.json.sig` for `omni upgrade`. On the first run it also creates
+the release key pair: private key `work/keys/omnios-release.pem` (never
+commit or publish it; back it up) and public key
+`rootfs-overlay/etc/omni/keys/omnios-release.pub`, copied to
+`work/repo/omnios-release.pub` for upload. Use `--generation N` to set the
+generation; the default is the previous manifest generation + 1.
+
+`tools/publish-repo.sh` needs the GitHub CLI once (`gh auth login`). It
+uploads `work/repo/index.txt`, `index.txt.sig`, every listed `.omni`, the
+manifest, its signature and the public key as release assets, replaces
+changed assets, and deletes assets no longer in the index. Release assets
+allow files up to 2 GB (the kernel and Brave packages are 150-170 MB, too
+large for the normal git tree).
+
+## Signed generation upgrades
+
+With an OmniPM that has the upgrade command, installed systems can move
+from generation N to N+1 using the signed manifest:
+
+```bash
+sudo omni upgrade --key omnios-release.pub  # trust the release key (once)
+sudo omni upgrade --adopt                   # record current install as gen 0
+sudo omni upgrade --plan                    # show the plan
+sudo omni upgrade -y                        # download, verify, apply
+```
+
+New base images carry the public key in `/etc/omni/keys/`, so `--key` is
+only needed on existing installs. `omni upgrade` reads the HTTPS repo from
+`/etc/omni/repos.conf` (the same release URL) or `--repo URL`. It checks
+the manifest signature before downloading anything, checks every package
+SHA256 before writing to `/`, and backs up the package DB and generation
+marker under `/var/lib/omni/upgrade-backups/`. `omni upgrade --rollback`
+restores the DB and generation marker; it does not remove installed files.
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.48 (`d3625b7`), which has
+the upgrade command and verifies the signed repo index and manifest.
+
+Notes: the first `omni update` on a system downloads the full repo
+(~824 MB) into `/var/cache/omni/repos/`; later runs download only new
+files. `index.txt` and `manifest.json` are signed with `index.txt.sig`
+and `manifest.json.sig`; both list every package SHA256. Base-system and
+kernel changes still need a new base build and install. Installed systems
+with the old OmniPM pin need a base rebuild or reinstall to get signed
+repo support.
+
 ## Default package set (preinstalled)
 
 fish, oh-my-posh (+ Night Owl theme), nodejs+npm, opencode,

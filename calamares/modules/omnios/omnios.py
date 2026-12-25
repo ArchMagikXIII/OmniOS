@@ -30,6 +30,10 @@ import subprocess
 
 import libcalamares
 
+# Rolling GitHub release that holds index.txt + *.omni (tools/publish-repo.sh).
+# Both installers write this into the target's /etc/omni/repos.conf.
+UPDATE_REPO = "https://github.com/ArchMagikXIII/OmniOS/releases/download/repo"
+
 
 def pretty_name():
     return "Installing OmniOS packages and configuring the system"
@@ -300,6 +304,20 @@ def run():
         if r.returncode != 0:
             return (f"Failed to install {pkg} with omni",
                     (r.stdout or "") + (r.stderr or ""))
+
+    # 2b. add the GitHub update repo for the installed system. Done after the
+    # package installs so omni does not fetch the remote repo during setup.
+    repos_conf = os.path.join(root, "etc/omni/repos.conf")
+    os.makedirs(os.path.dirname(repos_conf), exist_ok=True)
+    txt = ""
+    if os.path.isfile(repos_conf):
+        with open(repos_conf, encoding="utf-8", errors="ignore") as fh:
+            txt = fh.read()
+    if UPDATE_REPO not in txt.splitlines():
+        with open(repos_conf, "a", encoding="utf-8") as fh:
+            if txt and not txt.endswith("\n"):
+                fh.write("\n")
+            fh.write(UPDATE_REPO + "\n")
 
     # 3+4. plant default-user config, set Fish shell + chosen terminal
     if username:

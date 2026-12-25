@@ -36,15 +36,21 @@ LIMINE_DIR=$(ls -d "$ROOTFS/usr/share/limine" "$ROOT/work/limine-bin/limine-bina
 # Repo closure: every indexed file must exist, and the packages both
 # installers require must be present (a stale .omni in the repo must not
 # mask a missing recipe).
-while IFS= read -r entry; do
-  entry=${entry%%$'\r'}
-  [[ -n $entry ]] || continue
+while IFS= read -r line; do
+  line=${line%$'\r'}
+  [[ -n $line ]] || continue
+  entry=""
+  read -r -a _parts <<<"$line"
+  for _tok in "${_parts[@]}"; do
+    if [[ $_tok == *.omni ]]; then entry=$_tok; break; fi
+  done
+  [[ -n $entry ]] || { echo "invalid repo index line: $line" >&2; exit 1; }
   [[ -f $REPO/$entry ]] || { echo "repo index lists missing file: $entry" >&2; exit 1; }
 done < "$REPO/index.txt"
 for need in limine meta-magikos sway foot fish sddm libwacom libgudev pam \
             at-spi2-core cups brave-origin libx11 \
             pipewire wireplumber pulseaudio libsndfile lua; do
-  grep -q "^$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
+  grep -qE "(^|[[:space:]])$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
     echo "repo closure missing $need; run make dogfood first" >&2; exit 1
   }
 done
