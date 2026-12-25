@@ -74,8 +74,11 @@ the manifest signature before downloading anything, checks every package
 SHA256 before writing to `/`, and backs up the package DB and generation
 marker under `/var/lib/omni/upgrade-backups/`. `omni upgrade --rollback`
 restores the DB and generation marker; it does not remove installed files.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.48 (`d3625b7`), which has
-the upgrade command and verifies the signed repo index and manifest.
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.52 (`9b98352`). It has
+the upgrade and repo commands, verifies the signed repo index and
+manifest, uses `sudo` automatically for system changes, resolves
+package dependencies, and lets updates replace conflicting files with a
+warning. The old owner loses that file in the package database.
 
 Notes: the first `omni update` on a system downloads the full repo
 (~824 MB) into `/var/cache/omni/repos/`; later runs download only new
