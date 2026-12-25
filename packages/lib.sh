@@ -53,11 +53,14 @@ fetch_source() { # fetch_source <url> <file> [sha256]
     # observations are recorded back into the checked-in baseline when
     # writable (otherwise in WORK, and dogfood merges it back on exit).
     local manifest="$WORK/SHA256SUMS" baseline="$OMNIOS_ROOT/packages/SHA256SUMS"
+    # In dogfood/chroot builds the packages/ tree is copied flat into
+    # /tmp/omnios-packages, so SHA256SUMS sits at the tree root.
+    [[ -f $baseline ]] || baseline="$OMNIOS_ROOT/SHA256SUMS"
     local hash recorded target
     mkdir -p "$WORK"
     [[ -f $manifest ]] || : > "$manifest"
     hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
-    recorded=$(awk -v f="$file" '$2 == f {print $1}' "$baseline" "$manifest" 2>/dev/null | tail -1)
+    recorded=$( { [[ -f $baseline ]] && cat "$baseline"; [[ -f $manifest ]] && cat "$manifest"; } | awk -v f="$file" '$2 == f {print $1}' | tail -1 )
     if [[ -n $recorded ]]; then
       [[ $recorded == "$hash" ]] || {
         echo "CHECKSUM MISMATCH $file: recorded $recorded, got $hash" >&2

@@ -1,0 +1,13 @@
+PKGNAME=vulkan-headers
+PKGVER=1.4.370.0
+PKGDESC="Khronos Vulkan headers (Vulkan::Headers CMake target, needed by Quickshell 0.3.2)"
+SOURCE_URL="https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-$PKGVER.tar.gz"
+SOURCE_FILE="vulkan-headers-vulkan-sdk-$PKGVER.tar.gz"
+SHA256="e5c30210ffe513138552c12f5e3cc98224c9982df6ed93a4b7c76e7a8524ac1e"
+build() {
+  cmake -B build -S "$SRCDIR" \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DVULKAN_HEADERS_ENABLE_TESTS=OFF \
+    -DVULKAN_HEADERS_ENABLE_INSTALL=ON
+  DESTDIR="$DESTDIR" cmake --install build
+}

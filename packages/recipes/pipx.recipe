@@ -1,0 +1,28 @@
+PKGNAME=pipx
+PKGVER=1.22.0
+PKGDESC="pipx: install and run Python applications in isolated environments"
+# Pure-Python wheels from PyPI, pinned in packages/SHA256SUMS. Installing the
+# full dependency set avoids the broken/partial pipx installs seen when pipx
+# is dropped onto the system Python by hand.
+NO_FETCH=1
+WHEELS="pipx-1.22.0-py3-none-any.whl
+argcomplete-3.9.3-py3-none-any.whl
+filelock-4.7.0-py3-none-any.whl
+packaging-26.4-py3-none-any.whl
+platformdirs-4.16.0-py3-none-any.whl
+userpath-1.9.2-py3-none-any.whl
+click-8.5.1-py3-none-any.whl"
+build() {
+  local site="$DESTDIR/$(target_python_site)"
+  mkdir -p "$site" "$DESTDIR/usr/bin"
+  local w
+  for w in $WHEELS; do
+    fetch_source "https://files.pythonhosted.org/packages/0/0/0/$w" "$w"
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$SOURCES/$w" "$site"
+  done
+  cat > "$DESTDIR/usr/bin/pipx" <<'EOF'
+#!/bin/sh
+exec python3 -m pipx "$@"
+EOF
+  chmod 755 "$DESTDIR/usr/bin/pipx"
+}

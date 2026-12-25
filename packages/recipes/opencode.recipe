@@ -1,5 +1,5 @@
 PKGNAME=opencode
-PKGVER=1.2.15
+PKGVER=2.6.7
 PKGDESC="OpenCode AI coding agent (preinstalled)"
 SOURCE_URL="https://github.com/anomalyco/opencode/releases/download/v$PKGVER/opencode-linux-x64.tar.gz"
 DEPENDS="nodejs"

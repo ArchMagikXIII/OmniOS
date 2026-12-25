@@ -38,14 +38,14 @@ Item {
   property int barConfigSerial: 0
   property string position: "top"
   property string fontFamily: Style.font.family
-  property color themeForeground: Color.bar.text
-  property color themeContrastForeground: Color.background
-  property color transparentForeground: Color.bar.text
+  property color themeForeground: Colors.bar.text
+  property color themeContrastForeground: Colors.background
+  property color transparentForeground: Colors.bar.text
   property color foreground: themeForeground
   property color barForeground: useTransparentForeground ? transparentForeground : themeForeground
   property bool foregroundAnimationEnabled: true
-  property color background: Color.bar.background
-  property color urgent: Color.bar.active
+  property color background: Colors.bar.background
+  property color urgent: Colors.bar.active
 
   // Sway service reference
   property var swayService: null
@@ -1025,15 +1025,15 @@ Item {
         id: tooltipBubble
         implicitWidth: tooltipLabel.implicitWidth + 20
         implicitHeight: tooltipLabel.implicitHeight + 14
-        color: Color.tooltip.background
-        borderSpec: Border.surfaceSpec("tooltip", "border", Color.tooltip.border, 1)
+        color: Colors.tooltip.background
+        borderSpec: Border.surfaceSpec("tooltip", "border", Colors.tooltip.border, 1)
         radius: Style.cornerRadius
 
         Text {
           id: tooltipLabel
           anchors.centerIn: parent
           text: root.tooltipText
-          color: Color.tooltip.text
+          color: Colors.tooltip.text
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
           horizontalAlignment: Text.AlignHCenter
@@ -1150,7 +1150,7 @@ Item {
       y: targetRect ? Math.round(targetRect.y) : 0
       width: targetRect ? targetRect.width : 0
       height: targetRect ? targetRect.height : 0
-      color: Color.accent
+      color: Colors.accent
       radius: Math.min(width, height) / 2
     }
   }
@@ -1549,7 +1549,7 @@ Item {
 
       visible: opacity > 0
       opacity: slot.panelOpen && !slot.dragSource ? 0.9 : 0
-      color: Color.accent
+      color: Colors.accent
       radius: Math.min(width, height) / 2
       width: root.vertical ? Style.space(2) : slot.panelIndicatorExtent
       height: root.vertical ? slot.panelIndicatorExtent : Style.space(2)

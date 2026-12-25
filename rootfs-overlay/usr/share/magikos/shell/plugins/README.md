@@ -27,6 +27,7 @@ User-installed plugins live alongside these conceptually but on disk under
 | Network       | `magikos.network`         | `bar-widget`            | `panels/network/Panel.qml`            |
 | Power         | `magikos.power`           | `bar-widget`            | `panels/power/Panel.qml`              |
 | Tailscale     | `magikos.tailscale`       | `bar-widget`            | `panels/tailscale/Panel.qml`          |
+| Agents        | `magikos.agents`          | `bar-widget`            | `agents/Panel.qml`                    |
 | Weather       | `magikos.weather`         | `bar-widget`            | `panels/weather/BarWidget.qml`        |
 | Media         | `magikos.media`           | `service`, `bar-widget` | `services/media/Service.qml`, `services/media/BarWidget.qml` |
 | Battery       | `magikos.battery`         | `service`               | `services/battery/Service.qml`        |
@@ -43,8 +44,8 @@ own plugin directories, each with its own `manifest.json`.
 ## Bar
 
 The built-in status bar and default full-bar option. Layout lives in the
-top-level `bar:` subtree of `~/.config/magikos/shell.json` (with the shell
-providing [`config/magikos/shell.json`](../../config/magikos/shell.json) when
+top-level `bar:` subtree of `~/.config/magikos/shell.json` (the shell
+falls back to the defaults from `config/default-user/magikos/shell.json` when
 the user has no file). See [`bar/README.md`](bar/README.md) for the widget catalogue
 and customization schema.
 
@@ -110,6 +111,8 @@ selected `action:` string directly via `Quickshell.execDetached`. The
 long-running shell process keeps the parsed menu in memory, so the
 keybind → IPC → visible path costs ~30ms cold.
 
-## Coming soon
+## Theme switcher
 
-- `magikos.theme-switcher` — folds theme switching into the shell.
+Folds theme switching into the shell as a `magikos.theme-switcher` overlay.
+It reuses the image picker for theme image selection and the central
+shell theme singleton for palette updates.

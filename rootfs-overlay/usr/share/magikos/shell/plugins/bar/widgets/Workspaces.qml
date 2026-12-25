@@ -10,11 +10,11 @@ BarWidget {
   property var swayService: null
 
   readonly property var wsColors: [
-    "#00BFFF",
-    "#39FF14",
-    "#FF1493",
-    "#00FFFF",
-    "#FFD700"
+    "#4d9fff",
+    "#3ddc84",
+    "#ff5fd7",
+    "#22e0cd",
+    "#ffd75e"
   ]
 
   Component.onCompleted: {
@@ -88,7 +88,7 @@ BarWidget {
         // box over the icon whenever that codepoint was missing from the
         // active font -- focus is already expressed by coloring the icon.
         text: modelData === 1 ? "\uF1FF" : modelData === 2 ? "\uF120" : modelData === 3 ? "\uF269" : modelData === 4 ? "\uDB81\uDE74" : modelData === 5 ? "\uF1B6" : modelData === 6 ? "\uF11B" : modelData === 7 ? "\uDB85\uDC0B" : modelData === 8 ? "\uDB81\uDF68" : modelData === 9 ? "\uDB85\uDF19" : modelData === 10 ? "\uDB83\uDE30" : String(modelData)
-        foreground: focused ? wsCol : (occupied ? Color.muted : Color.foreground)
+        foreground: focused ? wsCol : (occupied ? Colors.muted : Colors.foreground)
         useActiveColor: false
         opacity: 1
         fontSize: 12

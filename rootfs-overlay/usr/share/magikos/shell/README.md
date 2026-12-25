@@ -1,7 +1,7 @@
 # Magikos shell
 
 `magikos-shell` is a single long-running [Quickshell](https://quickshell.org/)
-instance that hosts the Magikos desktop. Hyprland autostart launches one shell
+instance that hosts the Magikos desktop. Sway autostart launches one shell
 per graphical session; everything else — the bar, background switcher, panels,
 and overlays — runs **inside** the shell as a plugin.
 
@@ -191,7 +191,7 @@ Direct invocation:
 quickshell ipc -p $MAGIKOS_PATH/shell call shell ping
 ```
 
-Hyprland autostart launches the shell directly with `quickshell -p
+Sway autostart launches the shell directly with `quickshell -p
 $MAGIKOS_PATH/shell`. Use `magikos-restart-shell` to stop every running
 instance of that config and launch one fresh shell process.
 

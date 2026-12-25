@@ -438,3 +438,23 @@
   `/boot/efi` uses `umask=0077`, so non-root `df -h /boot/efi` reports
   permission denied (root can read it, and UEFI firmware reads FAT
   directly).
+
+## 2026-12-25 — Quickshell 0.3.2 desktop rebuild, live boot check
+
+- **Image:** `iso/release/omnios-0.1.0-x86_64.iso`
+- **SHA256:** `6bf55d9aa1b7921337b22df0111a7d566b7db5de9de065b04e40d3d8e0aac416`
+- **Build:** existing in-progress build resumed from its working-tree
+  stash; repo rebuilt with `quickshell` 0.3.2, `wayland-protocols` 1.48,
+  `vulkan-headers` 1.4.370.0, `opencode` 2.6.7, the MagikOS shell
+  `Colors` singleton rename, and the `magikos.agents` bar widget.
+  `work/repo/index.txt` lists 97 packages; the 1.4 GiB
+  `work/iso-staging/base.squashfs` and the 4.6 GiB ISO are newer than
+  the installed rootfs.
+- **Boot check (QEMU, OVMF/UEFI, 4 GiB RAM, fresh vars):** the default
+  Limine entry booted with
+  `omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200`,
+  printed `Welcome to OmniOS 0.1.0!`, started `omnios-live.service`, and
+  reached the serial `OmniOS 0.1.0` / `omnios login:` prompt.
+- **Not yet re-run:** full TUI/Calamares install from this ISO, and the
+  ON-screen TUI installer (verified only by the boot log, not by
+  driving the text UI).

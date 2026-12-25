@@ -466,7 +466,8 @@ PY
         # insists on finding it at configure time, so make it optional.
         sed -i "s/find_program('xsltproc')/find_program('xsltproc', required: false)/" meson.build
         meson setup build --prefix=/usr --buildtype=plain \
-          -Dsession_tracking=systemd -Dpolkit=true -Dwifi=true \
+          -Dsession_tracking=systemd -Dpolkit=true -Dwifi=true -Diwd=true \
+          -Dconfig_wifi_backend_default=iwd \
           -Dsystemd_journal=true -Dselinux=false -Dlibaudit=no \
           -Dovs=false -Dppp=false -Dmodem_manager=false \
           -Dnm_cloud_setup=false -Debpf=false -Dteamdctl=false \

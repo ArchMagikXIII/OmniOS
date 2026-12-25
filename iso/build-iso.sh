@@ -41,7 +41,7 @@ while IFS= read -r entry; do
   [[ -n $entry ]] || continue
   [[ -f $REPO/$entry ]] || { echo "repo index lists missing file: $entry" >&2; exit 1; }
 done < "$REPO/index.txt"
-for need in limine calamares meta-magikos sway foot fish sddm libwacom libgudev pam \
+for need in limine meta-magikos sway foot fish sddm libwacom libgudev pam \
             at-spi2-core cups brave-origin libx11; do
   grep -q "^$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
     echo "repo closure missing $need; run make dogfood first" >&2; exit 1
@@ -74,25 +74,26 @@ tar -C "$ROOTFS" --exclude=./proc --exclude=./sys --exclude=./dev --exclude=./ru
   --exclude=./tmp --exclude=./tools --exclude=./sources --exclude=./src --exclude=./kbuild \
   -cf - . | tar -C "$STAGE/rootfs-copy" -xf -
 mkdir -p "$STAGE/rootfs-copy"/{proc,sys,dev,run,tmp}
-# Live-only additions: offline repo + installable base image + Calamares config
-mkdir -p "$STAGE/rootfs-copy/opt/omnios/repo" "$STAGE/rootfs-copy/etc/calamares"
+# Live-only additions: offline repo + installable base image.
+mkdir -p "$STAGE/rootfs-copy/opt/omnios/repo"
 cp -a "$REPO"/. "$STAGE/rootfs-copy/opt/omnios/repo/"
 cp -a "$BASE_SQFS" "$STAGE/rootfs-copy/opt/omnios/base.squashfs"
-cp -a "$ROOT/calamares/settings.conf" "$STAGE/rootfs-copy/etc/calamares/settings.conf"
-mkdir -p "$STAGE/rootfs-copy/etc/calamares/modules" "$STAGE/rootfs-copy/usr/lib/calamares/modules" "$STAGE/rootfs-copy/usr/share/calamares/branding"
-# Custom module code goes to Calamares' local module path.
-cp -a "$ROOT/calamares/modules/omnios" "$STAGE/rootfs-copy/usr/lib/calamares/modules/"
-rm -rf "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/__pycache__"
-# Module configuration files are read flat from /etc/calamares/modules.
-cp -a "$ROOT/calamares/modules"/*/*.conf "$STAGE/rootfs-copy/etc/calamares/modules/"
-cp -a "$ROOT/calamares/branding/omnios" "$STAGE/rootfs-copy/usr/share/calamares/branding/"
+# Calamares (optional GUI installer; TUI is the default).
+if [[ -d "$ROOT/calamares" ]]; then
+  mkdir -p "$STAGE/rootfs-copy/etc/calamares/modules" "$STAGE/rootfs-copy/usr/lib/calamares/modules" "$STAGE/rootfs-copy/usr/share/calamares/branding"
+  cp -a "$ROOT/calamares/settings.conf" "$STAGE/rootfs-copy/etc/calamares/settings.conf" 2>/dev/null || true
+  cp -a "$ROOT/calamares/modules/omnios" "$STAGE/rootfs-copy/usr/lib/calamares/modules/" 2>/dev/null || true
+  rm -rf "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/__pycache__"
+  cp -a "$ROOT/calamares/modules"/*/*.conf "$STAGE/rootfs-copy/etc/calamares/modules/" 2>/dev/null || true
+  cp -a "$ROOT/calamares/branding/omnios" "$STAGE/rootfs-copy/usr/share/calamares/branding/" 2>/dev/null || true
+fi
 if [[ -n $CALAMARES_PREFIX ]]; then
   mkdir -p "$STAGE/rootfs-copy/usr"
   cp -a "$CALAMARES_PREFIX"/. "$STAGE/rootfs-copy/usr/" 2>/dev/null || true
 fi
-# Live-only boot files: start Sway + Calamares as a logind session on tty1.
+# Live-only boot files: start TUI installer by default (GUI Calamares opt-in).
 cp -a "$HERE/live-overlay/." "$STAGE/rootfs-copy/"
-# Fresh machine-id on each live boot; installed systems get one from Calamares.
+# Fresh machine-id on each live boot; installed systems get one from the installer.
 : > "$STAGE/rootfs-copy/etc/machine-id"
 # Diagnostic serial dump, root serial login and verbose logs are opt-in.
 if [[ $LIVE_DEBUG == 1 ]]; then
@@ -103,41 +104,29 @@ else
   sed -i '/ExecStartPost=.*omnios-live-debug/d' \
     "$STAGE/rootfs-copy/etc/systemd/system/omnios-live.service"
   sed -i 's/sway --debug/sway/' \
-    "$STAGE/rootfs-copy/etc/systemd/system/omnios-live.service"
+    "$STAGE/rootfs-copy/etc/systemd/system/omnios-live.service" 2>/dev/null || true
   sed -i 's|/usr/bin/calamares -D 8|/usr/bin/calamares|' \
-    "$STAGE/rootfs-copy/etc/omnios-live/sway.conf"
+    "$STAGE/rootfs-copy/etc/omnios-live/sway.conf" 2>/dev/null || true
 fi
 mkdir -p "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants"
 ln -sfn /etc/systemd/system/omnios-live.service \
   "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants/omnios-live.service"
 # Stop auto-started getty on tty1 so the live session owns the seat.
 ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
-# The live Sway config launches Calamares directly (no autostart duplicate);
-# fail early instead of
-# booting to a desktop that cannot start the installer.
-[[ -x "$STAGE/rootfs-copy/usr/bin/calamares" ]] || {
-  echo "missing /usr/bin/calamares in live rootfs (install the calamares package or set CALAMARES_PREFIX)" >&2
-  exit 1
-}
-# Calamares/KPMcore runs privileged partition helpers through the D-Bus
-# system bus, which needs the setuid launch helper to run a root service.
-[[ -f "$STAGE/rootfs-copy/usr/libexec/dbus-daemon-launch-helper" ]] || {
-  echo "missing /usr/libexec/dbus-daemon-launch-helper in live rootfs; Calamares cannot detect disks" >&2
-  exit 1
-}
-# Preflight the proven live stack instead of booting to a broken desktop:
-# Sway + foot + omni must be in the rootfs, Calamares modules present,
-# and the kernel's modules must match the kernel image being shipped.
-for b in usr/bin/sway usr/bin/foot usr/bin/omni; do
+# Preflight the proven live stack: TUI installer + omni + desktop runtime.
+for b in usr/bin/sway usr/bin/foot usr/bin/omni usr/bin/omnios-live-tui; do
   [[ -x "$STAGE/rootfs-copy/$b" ]] || {
     echo "missing /$b in live rootfs (dogfood-install the desktop packages into ROOTFS first)" >&2
     exit 1
   }
 done
-[[ -f "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/omnios.py" ]] || {
-  echo "missing OmniOS Calamares module in live rootfs" >&2
-  exit 1
-}
+# Calamares is optional (GUI mode). When present, require its D-Bus helper.
+if [[ -x "$STAGE/rootfs-copy/usr/bin/calamares" ]]; then
+  [[ -f "$STAGE/rootfs-copy/usr/libexec/dbus-daemon-launch-helper" ]] || {
+    echo "missing /usr/libexec/dbus-daemon-launch-helper in live rootfs; Calamares cannot detect disks" >&2
+    exit 1
+  }
+fi
 _ship_kernel=$KERNEL_SELECTED
 _ship_kver=${_ship_kernel#vmlinuz-}
 [[ -d "$STAGE/rootfs-copy/usr/lib/modules/$_ship_kver" ]] || {
@@ -182,28 +171,28 @@ cat > "$STAGE/iso/boot/limine/limine.conf" <<EOF
 timeout: 5
 default_entry: 1
 
-/OmniOS Live (Calamares installer)
-    protocol: linux
-    kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
-
-/OmniOS Live (text TUI installer, no Sway)
+/OmniOS Live (text TUI installer)
     protocol: linux
     kernel_path: boot():/$KERNEL
     cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
 
-/OmniOS Live (nomodeset, if display hangs)
-    protocol: linux
-    kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
-
-/OmniOS Live (nomodeset + text TUI installer)
+/OmniOS Live (text TUI installer, nomodeset)
     protocol: linux
     kernel_path: boot():/$KERNEL
     cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset omnios.live.tui=1 console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+
+/OmniOS Live (graphical Calamares installer)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.gui=1 console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+
+/OmniOS Live (graphical Calamares installer, nomodeset)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset omnios.live.gui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
 EOF
 cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"

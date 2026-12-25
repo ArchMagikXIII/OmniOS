@@ -18,7 +18,8 @@ package is compiled from its upstream release by the recipes in
   (CachyOS regular / RC optional).
 - **Installer**: the Limine boot menu offers Calamares (GUI) and a text
   **TUI installer** that works without Sway. GPT partitioning is automatic:
-  1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 1 GiB FAT `/boot`, Btrfs `/`.
+  1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 1 GiB FAT `/boot`, Btrfs `/`,
+  optional swapfile on Btrfs when no swap is chosen.
 - **Choices at install time**:
   - Terminal: **Foot** (default), Kitty
   - Kernel: **stock LFS** (default), CachyOS regular, or CachyOS RC

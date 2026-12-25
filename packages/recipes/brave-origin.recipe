@@ -12,6 +12,11 @@ build() {
            "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor"
   cp -a "$SRCDIR"/. "$DESTDIR/opt/brave-origin/"
   chmod 755 "$DESTDIR/opt/brave-origin/brave" 2>/dev/null || true
+  # Crashpad/management helpers must be executable; Brave aborts with
+  # posix_spawn .../chrome_crashpad_handler: Permission denied (13) otherwise.
+  for helper in chrome_crashpad_handler chrome-management-service brave-origin; do
+    [ -e "$DESTDIR/opt/brave-origin/$helper" ] && chmod 755 "$DESTDIR/opt/brave-origin/$helper" || true
+  done
   chmod 4755 "$DESTDIR/opt/brave-origin/chrome-sandbox"
   printf '#!/bin/sh\nexec /opt/brave-origin/brave "$@"\n' > "$DESTDIR/usr/bin/brave-origin"
   chmod 755 "$DESTDIR/usr/bin/brave-origin"

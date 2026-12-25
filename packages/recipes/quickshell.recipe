@@ -1,11 +1,14 @@
 PKGNAME=quickshell
-PKGVER=0.2.1
+PKGVER=0.3.2
 PKGDESC="Quickshell desktop shell framework (MagikOS bar/OSD runs on it)"
 SOURCE_URL="https://git.outfoxxed.me/quickshell/quickshell/archive/v$PKGVER.tar.gz"
 SOURCE_FILE="quickshell-v$PKGVER.tar.gz"
-DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam cli11"
+# Match Arch 0.3.2 feature set where deps exist in OmniOS; enable the
+# Bluetooth/Network/UPower/SystemTray/Mpris/Pam services the MagikOS
+# shell uses. PipeWire is left off until OmniOS ships pipewire libs.
+DEPENDS="qt6-base qt6-wayland qt6-declarative qt6-shadertools qt6-svg wayland-protocols libdrm pam cli11 vulkan-headers"
 build() {
-  cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCRASH_REPORTER=OFF -DX11=OFF -DUSE_JEMALLOC=OFF -DSERVICE_PIPEWIRE=OFF -DBLUETOOTH=OFF
+  cmake -B build -S "$SRCDIR"     -DCMAKE_INSTALL_PREFIX=/usr     -DCMAKE_BUILD_TYPE=Release     -DCRASH_HANDLER=OFF     -DX11=OFF     -DUSE_JEMALLOC=OFF     -DSERVICE_PIPEWIRE=OFF     -DBLUETOOTH=ON
   # qt_add_dbus_interface-generated sources race dbusmenu's autogen deps
   # under parallel make ("No rule to make dbus_objectmanager.cpp");
   # build the dbus lib first so the generated files exist.

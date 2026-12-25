@@ -10,11 +10,11 @@ BarWidget {
   property var swayService: null
 
   readonly property var wsColors: [
-    "#00BFFF",
-    "#39FF14",
-    "#FF1493",
-    "#00FFFF",
-    "#FFD700"
+    "#4d9fff",
+    "#3ddc84",
+    "#ff5fd7",
+    "#22e0cd",
+    "#ffd75e"
   ]
 
   Component.onCompleted: {
@@ -87,7 +87,7 @@ BarWidget {
 
         bar: root.bar
         text: focused ? "\uDB85\uDCFB" : (modelData === 1 ? "󰙯" : modelData === 2 ? "󰅴" : modelData === 3 ? "󰖟" : modelData === 4 ? "󰘐" : modelData === 5 ? "\uF1B6" : modelData === 10 ? "0" : String(modelData))
-        foreground: focused ? wsCol : (occupied ? Color.muted : Color.foreground)
+        foreground: focused ? wsCol : (occupied ? Colors.muted : Colors.foreground)
         useActiveColor: false
         opacity: 1
         horizontalMargin: 6

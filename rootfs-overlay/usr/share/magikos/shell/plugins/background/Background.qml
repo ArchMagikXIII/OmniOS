@@ -75,10 +75,10 @@ Item {
     // pending; the latest theme payload should still apply.
     if (pendingThemeVersion < 0) return
     pendingThemeFallbackTimer.stop()
-    Color.loadColors(pendingColorsRaw)
-    // Color.loadShell also refreshes Style so the type scale flips with the
+    Colors.loadColors(pendingColorsRaw)
+    // Colors.loadShell also refreshes Style so the type scale flips with the
     // background reveal instead of waiting for a separate reload path.
-    Color.loadShell(pendingShellRaw)
+    Colors.loadShell(pendingShellRaw)
     Style.scheduleRefresh()
     pendingThemeVersion = -1
     pendingColorsRaw = ""
@@ -194,9 +194,12 @@ Item {
         window: panel
       }
       color: "transparent"
-      // NOTE: no `updatesEnabled` here -- OmniOS ships Quickshell 0.2.1,
-      // which does not support that PanelWindow property; an unknown
-      // property can fail the whole component (black desktop).
+      // Keep render updates enabled. The background layer has been observed to
+      // lose its committed buffer while parked with updatesEnabled=false,
+      // leaving a black desktop until magikos-shell is restarted. The wallpaper
+      // itself is static, so this favors correctness over a small render-loop
+      // optimization.
+      updatesEnabled: true
 
       property bool maskReady: false
 

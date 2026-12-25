@@ -15,7 +15,7 @@ mapfile -t ALL < <(python3 - "$HERE/recipes" <<'PY'
 import os, re, sys
 recipes = sys.argv[1]
 legacy = """wayland-protocols wayland pixman libpciaccess libdrm
-xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput
+xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput vulkan-headers
 freetype harfbuzz fontconfig libpng cairo pcre2 glib pango libjpeg-turbo
 libtiff json-c scdoc fish oh-my-posh zig nodejs opencode libdisplay-info
 wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
@@ -152,3 +152,4 @@ for n in "${names[@]}"; do
 done
 index_repo
 echo "==> done: ${#names[@]} recipe(s), repo at $REPO"
+"$HERE/clean-repo.sh"

@@ -23,6 +23,15 @@ for f in "$REPO"/*.omni; do
     echo "==> pruning stale package: $(basename "$f")"
     rm -f "$f"
     removed=$((removed + 1))
+  else
+    # A single version per package must be indexed; older .omni files from
+    # earlier recipe versions would shadow or confuse omni's resolver.
+    want_ver=$(sed -n 's/^PKGVER=//p' "$HERE/recipes/$match.recipe" | head -1)
+    if [[ -n $want_ver && $base != "$match-$want_ver" && $base != "$match" ]]; then
+      echo "==> pruning stale version: $(basename "$f")"
+      rm -f "$f"
+      removed=$((removed + 1))
+    fi
   fi
 done
 index_repo
