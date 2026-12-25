@@ -47,32 +47,28 @@ fetch_source() { # fetch_source <url> <file> [sha256]
   if [[ -n $sum ]]; then
     echo "$sum  $SOURCES/$file" | sha256sum -c --quiet || { echo "CHECKSUM MISMATCH $file" >&2; exit 1; }
   else
-    # TOFU + copy-back: enforce the checked-in baseline
-    # packages/SHA256SUMS and the local work/SHA256SUMS, so a fresh
-    # rootfs cannot silently trust a changed upstream payload. First
-    # observations are recorded back into the checked-in baseline when
-    # writable (otherwise in WORK, and dogfood merges it back on exit).
+    # Fail closed: every downloaded file must be pinned by the recipe's
+    # SHA256= or by the checked-in baseline packages/SHA256SUMS (or the
+    # local work/SHA256SUMS). Unknown files are refused instead of being
+    # trusted on first download; a mismatch is fatal.
     local manifest="$WORK/SHA256SUMS" baseline="$OMNIOS_ROOT/packages/SHA256SUMS"
     # In dogfood/chroot builds the packages/ tree is copied flat into
     # /tmp/omnios-packages, so SHA256SUMS sits at the tree root.
     [[ -f $baseline ]] || baseline="$OMNIOS_ROOT/SHA256SUMS"
-    local hash recorded target
-    mkdir -p "$WORK"
-    [[ -f $manifest ]] || : > "$manifest"
+    local hash recorded
     hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
     recorded=$( { [[ -f $baseline ]] && cat "$baseline"; [[ -f $manifest ]] && cat "$manifest"; } | awk -v f="$file" '$2 == f {print $1}' | tail -1 )
-    if [[ -n $recorded ]]; then
-      [[ $recorded == "$hash" ]] || {
-        echo "CHECKSUM MISMATCH $file: recorded $recorded, got $hash" >&2
-        echo "Remove $SOURCES/$file or update packages/SHA256SUMS after review." >&2
-        exit 1
-      }
-    else
-      target=$baseline
-      [[ -w $target ]] || target=$manifest
-      echo "WARNING: no SHA256 pinned for $file; recording observed checksum in $target" >&2
-      printf '%s  %s\n' "$hash" "$file" >> "$target"
+    if [[ -z $recorded ]]; then
+      echo "NO PINNED CHECKSUM for $file" >&2
+      echo "Add SHA256=\"$hash\" to its recipe (or a line to packages/SHA256SUMS) after review." >&2
+      rm -f "$SOURCES/$file" "$SOURCES/$file.tmp"
+      exit 1
     fi
+    [[ $recorded == "$hash" ]] || {
+      echo "CHECKSUM MISMATCH $file: recorded $recorded, got $hash" >&2
+      echo "Remove $SOURCES/$file or update packages/SHA256SUMS after review." >&2
+      exit 1
+    }
   fi
 }
 

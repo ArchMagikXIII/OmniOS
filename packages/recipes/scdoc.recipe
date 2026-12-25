@@ -3,4 +3,5 @@ PKGVER=1.11.3
 PKGDESC="Man page generator (sway build tool)"
 SOURCE_URL="https://git.sr.ht/~sircmpwn/scdoc/archive/$PKGVER.tar.gz"
 SOURCE_FILE="scdoc-$PKGVER.tar.gz"
+SHA256="4c5c6136540384e5455b250f768e7ca11b03fdba1a8efc2341ee0f1111e57612"
 build() { make PREFIX=/usr && make install PREFIX=/usr DESTDIR="$DESTDIR"; }

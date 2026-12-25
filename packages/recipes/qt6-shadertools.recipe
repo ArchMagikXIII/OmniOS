@@ -2,5 +2,6 @@ PKGNAME=qt6-shadertools
 PKGVER=6.8.3
 PKGDESC="Qt 6 ShaderTools module (quickshell dependency)"
 SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qtshadertools-everywhere-src-$PKGVER.tar.xz"
+SHA256="f6ec88bf42deba84d8f6b5d0914636ceed4749ccb51d1945b2f79b322b7ecf47"
 DEPENDS="qt6-base"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

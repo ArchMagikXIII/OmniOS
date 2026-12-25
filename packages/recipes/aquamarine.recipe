@@ -4,6 +4,7 @@ PKGDESC="Hyprland graphics backend library"
 EXPERIMENTAL=1
 SOURCE_URL="https://github.com/hyprwm/aquamarine/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="aquamarine-$PKGVER.tar.gz"
+SHA256="1c3570de268fff008c6dd76472d783710b7f62c545f76091580c9edd13ad23d5"
 DEPENDS="wayland libdrm mesa libinput libxkbcommon pixman"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release

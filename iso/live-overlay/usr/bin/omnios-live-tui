@@ -4,7 +4,7 @@
 # Calamares. Layout matches the Calamares automatic install: GPT, 1 MiB BIOS
 # boot partition, 1 GiB FAT ESP at /boot/efi, 1 GiB FAT ESP at /boot, and a
 # Btrfs root with the standard subvolumes. Both BIOS and UEFI are bootable.
-set -u
+set -euo pipefail
 
 TARGET=/target
 LOG=/tmp/omnios-tui-install.log
@@ -25,6 +25,8 @@ unmount_target() {
   done
   umount -R "$TARGET" 2>/dev/null || true
 }
+# Any unexpected failure (set -e) must not leave the target mounted.
+trap 'unmount_target' EXIT
 
 part_path() {
   local disk=$1 n=$2
@@ -54,7 +56,10 @@ choose_disk() {
       q|Q) return 1 ;;
     esac
     if [[ -b $n ]]; then
-      [[ $(lsblk -dno TYPE "$n" 2>/dev/null) == disk ]] && { printf '%s\n' "$n"; return 0; }
+      if [[ $(lsblk -dno TYPE "$n" 2>/dev/null || true) == disk ]]; then
+        printf '%s\n' "$n"; return 0
+      fi
+      warn "Not a whole disk: $n"
     elif [[ $n =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#disks[@]} )); then
       awk '{print $1}' <<<"${disks[$((n - 1))]}"
       return 0
@@ -145,7 +150,7 @@ pick_kernel_image() {
     cachyos-rc) for n in "${cands[@]}"; do [[ $n == *cachyos* && $n == *rc* ]] && pref+=("$n"); done ;;
     cachyos)    for n in "${cands[@]}"; do [[ $n == *cachyos* && $n != *rc* ]] && pref+=("$n"); done ;;
     *)          for n in "${cands[@]}"; do [[ $n != *cachyos* ]] && pref+=("$n"); done
-                [[ -f $TARGET/boot/vmlinuz-$kver ]] && pref=("vmlinuz-$kver" "${pref[@]}") ;;
+                if [[ -f $TARGET/boot/vmlinuz-$kver ]]; then pref=("vmlinuz-$kver" "${pref[@]}"); fi ;;
   esac
   # No any-vmlinuz fallback (see pick_kver).
   (( ${#pref[@]} )) || { printf '\n'; return 0; }
@@ -161,7 +166,7 @@ copy_verified() {
 install_boot_tree() {
   local dest=$1 limine_src=$2 kimg=$3 initrd=$4 conf=$5 efi=$6 fallback_initrd=${7:-}
   local fstype
-  fstype=$(findmnt -no FSTYPE -T "$dest" 2>/dev/null | tail -1)
+  fstype=$(findmnt -no FSTYPE -T "$dest" 2>/dev/null | tail -1) || true
   case $fstype in vfat|msdos|fat|fat16|fat32) ;; *)
     warn "Limine boot volume $dest is ${fstype:-unknown}, expected FAT"
     return 1 ;;
@@ -193,6 +198,14 @@ install_boot_tree() {
 do_install() {
   local disk username password root_password desktop kernel wm terminal
   disk=$(choose_disk) || return 0
+  # Automatic layout needs 2050 MiB for BIOS-boot/ESP//boot plus the
+  # root filesystem and a 2 GiB swapfile; refuse tiny disks up front.
+  local disk_bytes
+  disk_bytes=$(lsblk -bdno SIZE "$disk" 2>/dev/null || true)
+  if [[ -z $disk_bytes || ! $disk_bytes =~ ^[0-9]+$ ]] || (( disk_bytes < 10 * 1024 * 1024 * 1024 )); then
+    err "Disk $disk is too small (need at least 10 GiB for boot partitions, root and swap)."
+    return 1
+  fi
   desktop=$(choose_menu "Desktop (MagikOS = Sway + Quickshell)" \
     "magikos  MagikOS (Sway + Quickshell)" \
     "minimal  Base only, no desktop") || return 0
@@ -238,7 +251,7 @@ do_install() {
   partprobe "$disk" >>"$LOG" 2>&1 || true
   udevadm settle >>"$LOG" 2>&1 || sleep 2
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    [[ -b $p1 && -b $p2 && -b $p3 && -b $p4 ]] && break
+    if [[ -b $p1 && -b $p2 && -b $p3 && -b $p4 ]]; then break; fi
     sleep 0.5
   done
   [[ -b $p1 && -b $p2 && -b $p3 && -b $p4 ]] || { err "Partition devices not found: $p1 $p2 $p3 $p4"; exec 9>&-; return 1; }
@@ -248,14 +261,14 @@ do_install() {
   mkfs.fat -F32 -n BOOT "$p3" >>"$LOG" 2>&1 || { err "mkfs.fat /boot failed"; exec 9>&-; return 1; }
   mkfs.btrfs -f -L omnios "$p4" >>"$LOG" 2>&1 || { err "mkfs.btrfs failed"; exec 9>&-; return 1; }
 
-  mountpoint -q "$TARGET" && unmount_target
+  if mountpoint -q "$TARGET"; then unmount_target; fi
   mkdir -p "$TARGET"
   mount -o subvolid=5 "$p4" "$TARGET" >>"$LOG" 2>&1 || { err "mount btrfs failed"; exec 9>&-; return 1; }
   local sv
   for sv in @ @home @var_log @var_cache @swap; do
     btrfs subvolume create "$TARGET/$sv" >>"$LOG" 2>&1 || { err "btrfs subvolume $sv failed"; unmount_target; exec 9>&-; return 1; }
   done
-  umount "$TARGET" >>"$LOG" 2>&1
+  umount "$TARGET" >>"$LOG" 2>&1 || { err "umount $TARGET failed"; unmount_target; exec 9>&-; return 1; }
 
   mount -o subvol=@,compress=zstd:3,noatime "$p4" "$TARGET" >>"$LOG" 2>&1 || { err "mount root subvol failed"; exec 9>&-; return 1; }
   mkdir -p "$TARGET"/{home,var/log,var/cache,swap,boot/efi,proc,sys,dev,run,tmp}
@@ -278,9 +291,9 @@ do_install() {
   rm -rf "$tmpboot"
 
   local uuid_root uuid_boot uuid_esp
-  uuid_root=$(blkid -s UUID -o value "$p4")
-  uuid_boot=$(blkid -s UUID -o value "$p3")
-  uuid_esp=$(blkid -s UUID -o value "$p2")
+  uuid_root=$(blkid -s UUID -o value "$p4" || true)
+  uuid_boot=$(blkid -s UUID -o value "$p3" || true)
+  uuid_esp=$(blkid -s UUID -o value "$p2" || true)
   [[ -n $uuid_root && -n $uuid_boot && -n $uuid_esp ]] || { err "Could not read filesystem UUIDs"; unmount_target; exec 9>&-; return 1; }
 
   cat >"$TARGET/etc/fstab" <<EOF
@@ -346,10 +359,12 @@ EOF
   done
   local groups="" 
   for g in wheel audio video input users render seat network netdev bluetooth storage power lp; do
-    grep -q "^$g:" "$TARGET/etc/group" && groups+="${groups:+,}$g"
+    if grep -q "^$g:" "$TARGET/etc/group"; then
+      groups+="${groups:+,}$g"
+    fi
   done
   local -a useradd_args=(-m -U -s /bin/bash)
-  [[ -n $groups ]] && useradd_args+=(-G "$groups")
+  if [[ -n $groups ]]; then useradd_args+=(-G "$groups"); fi
   chroot "$TARGET" /usr/sbin/useradd "${useradd_args[@]}" "$username" >>"$LOG" 2>&1 || { err "useradd failed"; unmount_target; exec 9>&-; return 1; }
   printf '%s:%s\n' "$username" "$password" | chroot "$TARGET" /usr/sbin/chpasswd >>"$LOG" 2>&1 || { err "chpasswd failed"; unmount_target; exec 9>&-; return 1; }
   printf 'root:%s\n' "$root_password" | chroot "$TARGET" /usr/sbin/chpasswd >>"$LOG" 2>&1 || { err "setting root password failed"; unmount_target; exec 9>&-; return 1; }
@@ -383,8 +398,9 @@ EOF
     mkdir -p "$home/.config"
     cp -a "$TARGET/usr/share/omnios/default-user/." "$home/.config/" >>"$LOG" 2>&1 || true
     # Sway's Super+Return uses the chosen terminal (foot here).
-    [[ -f $home/.config/sway/bindings.conf ]] && \
+    if [[ -f $home/.config/sway/bindings.conf ]]; then
       sed -i -E 's/exec (kitty|alacritty)( |$)/exec foot\2/' "$home/.config/sway/bindings.conf"
+    fi
     # Wallpapers + the symlink Background.qml reads (else black desktop).
     if [[ -d $TARGET/usr/share/omnios/wallpapers ]]; then
       mkdir -p "$home/Pictures/Wallpapers"
@@ -392,8 +408,8 @@ EOF
       local first_wall
       # Prefer jpg/png: Quickshell 0.2.1 cannot decode webp.
       first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f \
-        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) | sort | head -1)
-      [[ -n $first_wall ]] || first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f | sort | head -1)
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) | sort | head -1) || true
+      [[ -n $first_wall ]] || first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f | sort | head -1) || true
       if [[ -n $first_wall ]]; then
         mkdir -p "$home/.local/state/magikos/current"
         ln -sfn "/home/$username/Pictures/Wallpapers/$(basename "$first_wall")" \
@@ -401,8 +417,9 @@ EOF
       fi
     fi
     local uid gid
-    uid=$(awk -F: -v u="$username" '$1 == u {print $3}' "$TARGET/etc/passwd")
-    gid=$(awk -F: -v u="$username" '$1 == u {print $4}' "$TARGET/etc/passwd")
+    uid=$(awk -F: -v u="$username" '$1 == u {print $3}' "$TARGET/etc/passwd" || true)
+    gid=$(awk -F: -v u="$username" '$1 == u {print $4}' "$TARGET/etc/passwd" || true)
+    [[ -n $uid && -n $gid ]] || { err "User $username not found in target passwd"; unmount_target; exec 9>&-; return 1; }
     chown -R "$uid:$gid" "$home"
   fi
   if [[ -x $TARGET/usr/bin/fish ]]; then
@@ -428,6 +445,15 @@ EOF
   chroot "$TARGET" /usr/bin/systemd-machine-id-setup >>"$LOG" 2>&1 || {
     tr -d '-' </proc/sys/kernel/random/uuid >"$TARGET/etc/machine-id" 2>/dev/null || true
   }
+  # Audio stack user services (PipeWire + pulse server + WirePlumber) for
+  # the MagikOS desktop. /etc/systemd/user applies to every user.
+  if [[ $desktop == magikos ]]; then
+    mkdir -p "$TARGET/etc/systemd/user/default.target.wants"
+    local aunit
+    for aunit in pipewire.service pipewire-pulse.service wireplumber.service; do
+      ln -sfn "/usr/lib/systemd/user/$aunit" "$TARGET/etc/systemd/user/default.target.wants/$aunit"
+    done
+  fi
 
   local swapfile="$TARGET/swap/swapfile"
   if btrfs filesystem mkswapfile --size 2G "$swapfile" >>"$LOG" 2>&1; then
@@ -470,7 +496,7 @@ WRAP
   # Check /boot headroom before generating both images (two kernels and
   # four initramfs copies live on /boot and the ESP).
   local boot_free
-  boot_free=$(df -m "$TARGET/boot" | awk 'NR == 2 {print $4}')
+  boot_free=$(df -m "$TARGET/boot" | awk 'NR == 2 {print $4}') || true
   if [[ -n $boot_free && $boot_free -lt 256 ]]; then
     err "Not enough space in /boot: ${boot_free} MiB free (need >= 256 MiB)"
     unmount_target; exec 9>&-; return 1
@@ -587,7 +613,7 @@ BANNER
   read -r -p "Choice [1]: " choice || choice=2
   choice=${choice:-1}
   case $choice in
-    1) do_install ;;
+    1) do_install || true ;;
     2) /bin/bash -l ;;
     3) lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINT; press_enter ;;
     4) unmount_target; reboot ;;

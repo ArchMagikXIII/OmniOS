@@ -2,6 +2,7 @@ PKGNAME=nodejs
 PKGVER=22.14.0
 PKGDESC="Node.js runtime with npm (preinstalled; OpenCode runs on it too)"
 SOURCE_URL="https://nodejs.org/dist/v$PKGVER/node-v$PKGVER.tar.xz"
+SHA256="c609946bf793b55c7954c26582760808d54c16185d79cb2fb88065e52de21914"
 DEPENDS="python openssl zlib"
 build() {
   ./configure --prefix=/usr --without-inspector

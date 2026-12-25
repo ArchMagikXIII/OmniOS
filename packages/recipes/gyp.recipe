@@ -3,6 +3,7 @@ PKGVER=0.23.0
 PKGDESC="Generate Your Projects, gyp-next fork (NSS build.sh dependency)"
 SOURCE_URL="https://files.pythonhosted.org/packages/e4/56/e7183ed73a94b125cb5e6d7fc6684f79dc2eb6013ad264260f2fc0fd717c/gyp_next-$PKGVER.tar.gz"
 SOURCE_FILE="gyp_next-$PKGVER.tar.gz"
+SHA256="c525e7ede3174bd172b96e95dfb1f06c9ca66ad999058849bf47b69f5cbd5296"
 build() {
   # Pure-python (pylib/gyp) + a small console wrapper (the sdist ships
   # no executable; gyp-next's entry point is generated at install time,

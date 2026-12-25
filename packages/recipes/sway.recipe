@@ -2,6 +2,7 @@ PKGNAME=sway
 PKGVER=1.10.1
 PKGDESC="i3-compatible Wayland compositor (OmniOS default WM)"
 SOURCE_URL="https://github.com/swaywm/sway/releases/download/$PKGVER/sway-$PKGVER.tar.gz"
+SHA256="b2fbf3a2f94c8926efa18d6af59bb9f5f1eafa6d46491284b1610c57bef2d105"
 DEPENDS="wlroots wayland-protocols pango cairo json-c scdoc gdk-pixbuf"
 build() {
   meson setup build --prefix=/usr --buildtype=plain -Dman-pages=enabled

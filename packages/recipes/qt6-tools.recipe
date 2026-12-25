@@ -2,5 +2,6 @@ PKGNAME=qt6-tools
 PKGVER=6.8.3
 PKGDESC="Qt 6 Tools module (LinguistTools, designer, qml tools)"
 SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qttools-everywhere-src-$PKGVER.tar.xz"
+SHA256="02a4e219248b94f1333df843d25763f35251c1074cdc4fb5bda67d340f8c8b3a"
 DEPENDS="qt6-base qt6-declarative"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

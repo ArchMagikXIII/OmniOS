@@ -1,0 +1,19 @@
+PKGNAME=pipewire
+PKGVER=1.6.12
+PKGDESC="PipeWire multimedia server (audio; ALSA + PulseAudio compatibility)"
+SOURCE_URL="https://gitlab.freedesktop.org/pipewire/pipewire/-/archive/$PKGVER/pipewire-$PKGVER.tar.gz"
+SOURCE_FILE="pipewire-$PKGVER.tar.gz"
+SHA256="73dd5d5c7e67993d33de0930df5189bd5cb8883d8e3c81ab7866b1370f029eb3"
+DEPENDS="alsa-lib dbus glib libsndfile"
+build() {
+  # Session manager (wireplumber) is a separate package.
+  meson setup build --prefix=/usr --buildtype=plain \
+    -Dsession-managers= -Ddocs=disabled -Dman=disabled -Dtests=disabled \
+    -Dexamples=disabled -Dgstreamer=disabled -Dpipewire-jack=disabled \
+    -Dpipewire-v4l2=disabled -Dbluez5=disabled -Dlibpulse=disabled \
+    -Dflatpak=disabled -Dgsettings=disabled -Dlibsystemd=enabled \
+    -Dudev=enabled -Dalsa=enabled -Dpipewire-alsa=enabled -Dsndfile=enabled \
+    -Dsystemd-user-service=enabled -Dsystemd-system-service=disabled
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

@@ -3,6 +3,7 @@ PKGVER=1.3.8
 PKGDESC="Python templating library (mesa build dependency)"
 SOURCE_URL="https://files.pythonhosted.org/packages/5f/d9/8518279534ed7dace1795d5a47e49d5299dd0994eed1053996402a8902f9/mako-$PKGVER.tar.gz"
 SOURCE_FILE="mako-$PKGVER.tar.gz"
+SHA256="577b97e414580d3e088d47c2dbbe9594aa7a5146ed2875d4dfa9075af2dd3cc8"
 build() {
   # Base python ships no setuptools; mako is pure-python, install directly.
   local site="$DESTDIR/$(target_python_site)"

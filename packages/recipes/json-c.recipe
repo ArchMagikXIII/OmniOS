@@ -2,4 +2,5 @@ PKGNAME=json-c
 PKGVER=0.18
 PKGDESC="JSON parser/generator (sway dependency)"
 SOURCE_URL="https://s3.amazonaws.com/json-c_releases/releases/json-c-$PKGVER.tar.gz"
+SHA256="876ab046479166b869afc6896d288183bbc0e5843f141200c677b3e8dfb11724"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DBUILD_STATIC_LIBS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

@@ -2,5 +2,6 @@ PKGNAME=glib
 PKGVER=2.80.4
 PKGDESC="GLib utility library (GObject, main loop)"
 SOURCE_URL="https://download.gnome.org/sources/glib/2.80/glib-$PKGVER.tar.xz"
+SHA256="24e029c5dfc9b44e4573697adf33078a9827c48938555004b3b9096fa4ea034f"
 DEPENDS="pcre2 libffi zlib elfutils"
 build() { mkdir -p /usr/local/include; meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Dman-pages=disabled -Ddocumentation=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

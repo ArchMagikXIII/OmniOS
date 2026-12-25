@@ -3,6 +3,7 @@ PKGVER=0.18.2
 PKGDESC="Wayland compositor library (sway/hyprland dependency)"
 SOURCE_URL="https://gitlab.freedesktop.org/wlroots/wlroots/-/archive/$PKGVER/wlroots-$PKGVER.tar.gz"
 SOURCE_FILE="wlroots-$PKGVER.tar.gz"
+SHA256="703c515917d9eb258e44296795f8626190e119b0ee8bfb32fe9f834dab1a1462"
 DEPENDS="wayland pixman libinput libxkbcommon mesa libdrm hwdata seatd libdisplay-info"
 build() {
   meson setup build --prefix=/usr --buildtype=plain \

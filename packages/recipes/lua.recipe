@@ -1,0 +1,34 @@
+PKGNAME=lua
+PKGVER=5.4.9
+PKGDESC="Lua scripting language (WirePlumber dependency; shared lib + pkg-config)"
+SOURCE_URL="https://www.lua.org/ftp/lua-$PKGVER.tar.gz"
+SHA256="2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6"
+build() {
+  # linux target = POSIX + dlopen; wireplumber links the shared library.
+  make linux MYCFLAGS="-fPIC" MYLDFLAGS="-Wl,-E"
+  install -Dm755 src/lua "$DESTDIR/usr/bin/lua"
+  for h in lua.h luaconf.h lualib.h lauxlib.h lua.hpp; do
+    install -Dm644 "src/$h" "$DESTDIR/usr/include/$h"
+  done
+  # Lua's Makefile only builds a static archive; link a shared lib for
+  # wireplumber (exclude the interpreter objects that carry main()).
+  cc -shared -o liblua5.4.so.0.0.0 \
+    $(find src -name '*.o' ! -name lua.o ! -name luac.o) -lm -ldl
+  install -Dm755 liblua5.4.so.0.0.0 "$DESTDIR/usr/lib/liblua5.4.so.0.0.0"
+  ln -sfn liblua5.4.so.0.0.0 "$DESTDIR/usr/lib/liblua5.4.so.0"
+  ln -sfn liblua5.4.so.0 "$DESTDIR/usr/lib/liblua5.4.so"
+  install -Dm644 src/liblua.a "$DESTDIR/usr/lib/liblua.a"
+  mkdir -p "$DESTDIR/usr/lib/pkgconfig"
+  cat > "$DESTDIR/usr/lib/pkgconfig/lua5.4.pc" <<'EOF'
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+includedir=${prefix}/include
+Name: Lua 5.4
+Description: Lua 5.4 scripting language
+Version: 5.4.9
+Libs: -L${libdir} -llua5.4
+Cflags: -I${includedir}
+EOF
+  cp "$DESTDIR/usr/lib/pkgconfig/lua5.4.pc" "$DESTDIR/usr/lib/pkgconfig/lua.pc"
+}

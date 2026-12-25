@@ -2,6 +2,7 @@ PKGNAME=fish
 PKGVER=3.7.1
 PKGDESC="The friendly interactive shell (OmniOS default shell; 3.7=C++ build, 4.x needs Rust)"
 SOURCE_URL="https://github.com/fish-shell/fish-shell/releases/download/$PKGVER/fish-$PKGVER.tar.xz"
+SHA256="614c9f5643cd0799df391395fa6bbc3649427bb839722ce3b114d3bbc1a3b250"
 DEPENDS="ncurses pcre2"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \

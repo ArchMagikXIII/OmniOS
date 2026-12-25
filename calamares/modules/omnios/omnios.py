@@ -380,8 +380,12 @@ def run():
     fstab = os.path.join(root, "etc/fstab")
     has_swap = False
     if os.path.isfile(fstab):
+        # Skip comment lines so a commented-out swap entry does not suppress
+        # the swapfile fallback.
+        fstab_lines = [l for l in open(fstab, encoding="utf-8", errors="ignore")
+                       if l.strip() and not l.lstrip().startswith("#")]
         has_swap = any(" swap " in line or "\tswap\t" in line
-                       for line in open(fstab, encoding="utf-8", errors="ignore"))
+                       for line in fstab_lines)
     if _swap_is_none():
         libcalamares.utils.debug("omnios: swap choice is 'none'; not creating a swapfile")
     elif not has_swap:
@@ -475,6 +479,16 @@ def run():
         if r.returncode != 0:
             return (f"Failed to enable {unit}",
                     (r.stdout or "") + (r.stderr or ""))
+    # Audio stack user services (PipeWire + pulse server + WirePlumber).
+    # Enabled for every user through /etc/systemd/user so sound and the
+    # MagikOS audio panel work without a manual `systemctl --user enable`.
+    user_wants = os.path.join(root, "etc/systemd/user/default.target.wants")
+    os.makedirs(user_wants, exist_ok=True)
+    for unit in ("pipewire.service", "pipewire-pulse.service", "wireplumber.service"):
+        link = os.path.join(user_wants, unit)
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink("/usr/lib/systemd/user/" + unit, link)
 
     # 7. initramfs (for the chosen kernel, explicitly: chroot uname is the
     # live kernel) + boot entry

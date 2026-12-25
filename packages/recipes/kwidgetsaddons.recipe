@@ -2,5 +2,6 @@ PKGNAME=kwidgetsaddons
 PKGVER=6.10.0
 PKGDESC="KDE Frameworks widgets addons"
 SOURCE_URL="https://download.kde.org/stable/frameworks/6.10/kwidgetsaddons-$PKGVER.tar.xz"
+SHA256="e0fa4943d7874287fd2c2c254f1ef21edf7e573b6b19354df5fdef8cbbefe74e"
 DEPENDS="extra-cmake-modules qt6-base"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

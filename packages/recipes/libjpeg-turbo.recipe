@@ -2,4 +2,5 @@ PKGNAME=libjpeg-turbo
 PKGVER=3.0.4
 PKGDESC="JPEG image codec (libjpeg-turbo)"
 SOURCE_URL="https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$PKGVER/libjpeg-turbo-$PKGVER.tar.gz"
+SHA256="99130559e7d62e8d695f2c0eaeef912c5828d5b84a0537dcb24c9678c9d5b76b"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DENABLE_STATIC=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

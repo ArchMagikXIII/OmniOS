@@ -2,6 +2,7 @@ PKGNAME=mesa
 PKGVER=25.0.3
 PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland-only build for v1)"
 SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
+SHA256="5ff426ed6ce0588fd96d18975bdff451ae2ab2fe98b5d1528842ee71ec66711b"
 DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm"
 build() {
   # Wayland-only Mesa with hardware Gallium drivers (LLVM from the llvm

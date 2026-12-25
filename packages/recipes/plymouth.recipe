@@ -2,6 +2,7 @@ PKGNAME=plymouth
 PKGVER=24.004.60
 PKGDESC="Boot splash (MagikOS theme shipped by omnios-magikos-config)"
 SOURCE_URL="https://www.freedesktop.org/software/plymouth/releases/plymouth-$PKGVER.tar.xz"
+SHA256="f3f7841358c98f5e7b06a9eedbdd5e6882fd9f38bbd14a767fb083e3b55b1c34"
 DEPENDS="cairo pango libdrm"
 build() {
   # Plymouth's generate-version.sh derives the version from the source

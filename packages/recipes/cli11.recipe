@@ -2,4 +2,5 @@ PKGNAME=cli11
 PKGVER=2.7.2
 PKGDESC="Command-line parser for C++11/14/17 (quickshell dependency)"
 SOURCE_URL="https://github.com/CLIUtils/CLI11/releases/download/v$PKGVER/CLI11-$PKGVER-Source.tar.gz"
+SHA256="0cb0ef44c4c7129ea972505ee81e6d09c71b2e7fe59ca3a13c47d8a994d682b2"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DCLI11_BUILD_TESTS=OFF -DCLI11_BUILD_DOCS=OFF -DCLI11_BUILD_EXAMPLES=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

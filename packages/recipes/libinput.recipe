@@ -3,5 +3,6 @@ PKGVER=1.26.2
 PKGDESC="Input device library (wg: libinput for wlroots/sway)"
 SOURCE_URL="https://gitlab.freedesktop.org/libinput/libinput/-/archive/$PKGVER/libinput-$PKGVER.tar.gz"
 SOURCE_FILE="libinput-$PKGVER.tar.gz"
+SHA256="5c1c4150f217fea1db2d1fd88e2607b2f1928cfde65c34da65a9f24dcfd69464"
 DEPENDS="libevdev mtdev libwacom systemd"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=false -Ddocumentation=false -Ddebug-gui=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

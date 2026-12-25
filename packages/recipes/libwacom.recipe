@@ -3,5 +3,6 @@ PKGVER=2.12.0
 PKGDESC="Library for Wacom tablets (libinput dependency)"
 SOURCE_URL="https://github.com/linuxwacom/libwacom/archive/refs/tags/libwacom-$PKGVER.tar.gz"
 SOURCE_FILE="libwacom-$PKGVER.tar.gz"
+SHA256="b5075c5dce69a986fe62beb43450efe22da30ee79b37526dbb837904264299cf"
 DEPENDS="glib libevdev libgudev"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Ddocumentation=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

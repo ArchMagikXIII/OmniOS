@@ -3,4 +3,5 @@ PKGVER=0.44.0
 PKGDESC="Pixel manipulation library"
 SOURCE_URL="https://gitlab.freedesktop.org/pixman/pixman/-/archive/pixman-$PKGVER/pixman-pixman-$PKGVER.tar.gz"
 SOURCE_FILE="pixman-pixman-$PKGVER.tar.gz"
+SHA256="4b50c306f4ad52decf9b68d1fcd03ad86312f066f0c785dd54f3dd6978a2b023"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

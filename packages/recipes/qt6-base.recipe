@@ -2,6 +2,7 @@ PKGNAME=qt6-base
 PKGVER=6.8.3
 PKGDESC="Qt 6 base module (Gui, Widgets, Network, DBus)"
 SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qtbase-everywhere-src-$PKGVER.tar.xz"
+SHA256="56001b905601bb9023d399f3ba780d7fa940f3e4861e496a7c490331f49e0b80"
 DEPENDS="openssl zlib pcre2 libpng libjpeg-turbo libtiff freetype harfbuzz libxkbcommon wayland mesa glib dbus libglvnd vulkan-headers"
 build() {
   cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \

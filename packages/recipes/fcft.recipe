@@ -3,5 +3,6 @@ PKGVER=3.2.0
 PKGDESC="Fontconfig/freetype wrapper for foot"
 SOURCE_URL="https://codeberg.org/dnkl/fcft/archive/$PKGVER.tar.gz"
 SOURCE_FILE="fcft-$PKGVER.tar.gz"
+SHA256="817095574cde29475ce7b867341a134d1062bf3358e139b4bffec6bd12d1f54a"
 DEPENDS="freetype fontconfig pixman tllist"
 build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

@@ -2,6 +2,7 @@ PKGNAME=opencode
 PKGVER=2.6.7
 PKGDESC="OpenCode AI coding agent (preinstalled)"
 SOURCE_URL="https://github.com/anomalyco/opencode/releases/download/v$PKGVER/opencode-linux-x64.tar.gz"
+SHA256="78b01946464e935c9b79261eda4a48f406621b0787a358fe607b6c71305f320e"
 DEPENDS="nodejs"
 build() {
   install -Dm755 "$SRCDIR/opencode" "$DESTDIR/usr/bin/opencode"

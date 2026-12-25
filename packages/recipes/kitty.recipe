@@ -2,6 +2,7 @@ PKGNAME=kitty
 PKGVER=0.39.1
 PKGDESC="GPU-accelerated terminal emulator"
 SOURCE_URL="https://github.com/kovidgoyal/kitty/releases/download/v$PKGVER/kitty-$PKGVER-x86_64.txz"
+SHA256="01b906721dce0772f2aed0d272dc75835fcc11f94d19c57fc7e17695f51df07f"
 DEPENDS="wayland"
 build() {
   # Upstream binary tarball layout: kitten/, kitty/, ...

@@ -1,8 +1,9 @@
 PKGNAME=hyprland
 PKGVER=0.47.1
 PKGDESC="Hyprland tiling Wayland compositor"
-SOURCE_URL="https://github.com/hyprwm/Hyprland/releases/download/v$PKGVER/hyprland-$PKGVER.tar.gz"
+SOURCE_URL="https://github.com/hyprwm/Hyprland/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="hyprland-$PKGVER.tar.gz"
+SHA256="52b82a190c6806d0f6f7f2be6ef6e9088a459a4617e12183a31eed5f24fb1296"
 EXPERIMENTAL=1
 DEPENDS="aquamarine hyprutils hyprcursor hyprgraphics wlroots wayland-protocols"
 build() {

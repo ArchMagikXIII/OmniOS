@@ -2,5 +2,6 @@ PKGNAME=qt6-svg
 PKGVER=6.8.3
 PKGDESC="Qt 6 SVG module"
 SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qtsvg-everywhere-src-$PKGVER.tar.xz"
+SHA256="35eb516460f00f264eb504baa253432384351cf23fb9980a5857190e8deef438"
 DEPENDS="qt6-base qt6-declarative"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

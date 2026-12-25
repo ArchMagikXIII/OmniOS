@@ -3,4 +3,5 @@ PKGVER=0.18.1
 PKGDESC="Generic PCI access library"
 SOURCE_URL="https://gitlab.freedesktop.org/xorg/lib/libpciaccess/-/archive/libpciaccess-$PKGVER/libpciaccess-libpciaccess-$PKGVER.tar.gz"
 SOURCE_FILE="libpciaccess-libpciaccess-$PKGVER.tar.gz"
+SHA256="a395317730e0e8d5e71419d4d1256a89e32c2fa793607b63c4d0fb497ae34602"
 build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

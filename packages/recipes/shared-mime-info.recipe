@@ -3,4 +3,5 @@ PKGVER=2.4
 PKGDESC="Shared MIME database (gdk-pixbuf dependency)"
 SOURCE_URL="https://gitlab.freedesktop.org/xdg/shared-mime-info/-/archive/$PKGVER/shared-mime-info-$PKGVER.tar.gz"
 SOURCE_FILE="shared-mime-info-$PKGVER.tar.gz"
+SHA256="531291d0387eb94e16e775d7e73788d06d2b2fdd8cd2ac6b6b15287593b6a2de"
 build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

@@ -2,5 +2,6 @@ PKGNAME=freetype
 PKGVER=2.13.3
 PKGDESC="Font rasterisation engine"
 SOURCE_URL="https://download.savannah.nongnu.org/releases/freetype/freetype-$PKGVER.tar.xz"
+SHA256="0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289"
 DEPENDS="libpng"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

@@ -42,7 +42,8 @@ while IFS= read -r entry; do
   [[ -f $REPO/$entry ]] || { echo "repo index lists missing file: $entry" >&2; exit 1; }
 done < "$REPO/index.txt"
 for need in limine meta-magikos sway foot fish sddm libwacom libgudev pam \
-            at-spi2-core cups brave-origin libx11; do
+            at-spi2-core cups brave-origin libx11 \
+            pipewire wireplumber pulseaudio libsndfile lua; do
   grep -q "^$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
     echo "repo closure missing $need; run make dogfood first" >&2; exit 1
   }

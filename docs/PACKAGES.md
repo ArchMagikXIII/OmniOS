@@ -28,7 +28,11 @@ brave-origin (default browser; runtime deps `at-spi2-core` for
 activation, `cups` for `libcups.so.2`, and `libX11`/`libXext`/`libXfixes`/
 `libXcomposite`/`libXdamage`/`libXrandr`), flameshot, plymouth (omnios theme),
 sddm (+ wait-for-plymouth drop-in), sway + quickshell +
-omnios-magikos-config (default desktop), foot (default terminal).
+omnios-magikos-config (default desktop), foot (default terminal),
+pipewire + wireplumber + pulseaudio (client libs and pactl/paplay; the
+server is pipewire-pulse, enabled per-user through
+`/etc/systemd/user/default.target.wants`). Quickshell is built with
+`SERVICE_PIPEWIRE=ON`, so its audio/microphone/media panels work.
 
 ## Choice groups
 

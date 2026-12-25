@@ -2,5 +2,6 @@ PKGNAME=harfbuzz
 PKGVER=8.5.0
 PKGDESC="Text shaping engine"
 SOURCE_URL="https://github.com/harfbuzz/harfbuzz/releases/download/$PKGVER/harfbuzz-$PKGVER.tar.xz"
+SHA256="77e4f7f98f3d86bf8788b53e6832fb96279956e1c3961988ea3d4b7ca41ddc27"
 DEPENDS="freetype"
 build() { meson setup build --prefix=/usr --buildtype=plain -Dtests=disabled -Dglib=disabled -Dgobject=disabled -Dicu=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

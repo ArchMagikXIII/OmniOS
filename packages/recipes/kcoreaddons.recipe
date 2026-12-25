@@ -2,5 +2,6 @@ PKGNAME=kcoreaddons
 PKGVER=6.10.0
 PKGDESC="KDE Frameworks core addons"
 SOURCE_URL="https://download.kde.org/stable/frameworks/6.10/kcoreaddons-$PKGVER.tar.xz"
+SHA256="89bf28747915e987cab21c77397b0971caffa1258b6f575543d73d4188184a72"
 DEPENDS="extra-cmake-modules qt6-base"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

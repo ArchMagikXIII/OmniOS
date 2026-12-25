@@ -3,5 +3,6 @@ PKGVER=4.7.0
 PKGDESC="TIFF image codec library"
 SOURCE_URL="https://download.osgeo.org/libtiff/tiff-$PKGVER.tar.xz"
 SOURCE_FILE="tiff-$PKGVER.tar.xz"
+SHA256="273a0a73b1f0bed640afee4a5df0337357ced5b53d3d5d1c405b936501f71017"
 DEPENDS="libjpeg-turbo xz zstd"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -Dtiff-tests=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

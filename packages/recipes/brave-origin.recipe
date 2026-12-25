@@ -6,6 +6,7 @@ PKGDESC="Brave Origin browser (OmniOS default browser, Super+Shift+Return)"
 # chrome-sandboxed binary tree that installs to /opt/brave-origin.
 SOURCE_URL="https://github.com/brave/brave-browser/releases/download/v$PKGVER/brave-origin-$PKGVER-linux-amd64.zip"
 SOURCE_FILE="brave-origin-$PKGVER-linux-amd64.zip"
+SHA256="5bd7a0253c29dd5961969ecac4d78b67f36f96d787b6f4c11404bda9cc64dab8"
 DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr"
 build() {
   mkdir -p "$DESTDIR/opt/brave-origin" "$DESTDIR/usr/bin" \

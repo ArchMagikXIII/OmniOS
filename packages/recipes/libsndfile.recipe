@@ -1,0 +1,12 @@
+PKGNAME=libsndfile
+PKGVER=1.2.2
+PKGDESC="Audio file library (PulseAudio/PipeWire dependency)"
+SOURCE_URL="https://github.com/libsndfile/libsndfile/releases/download/$PKGVER/libsndfile-$PKGVER.tar.xz"
+SHA256="3799ca9924d3125038880367bf1468e53a1b7e3686a934f098b7e1d286cdb80e"
+build() {
+  # Core WAV/AIFF/raw support only; FLAC/Ogg/Vorbis/Opus extras are off
+  # so the build needs no codec libraries.
+  ./configure --prefix=/usr --disable-external-libs
+  make
+  make install DESTDIR="$DESTDIR"
+}

@@ -2,5 +2,6 @@ PKGNAME=libxcb
 PKGVER=1.17.0
 PKGDESC="X11 C bindings library"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libxcb-$PKGVER.tar.xz"
+SHA256="599ebf9996710fea71622e6e184f3a8ad5b43d0e5fa8c4e407123c88a59a6d55"
 DEPENDS="xcb-proto libxau libxdmcp"
 build() { ./configure --prefix=/usr --disable-devel-docs && make && make install DESTDIR="$DESTDIR"; }

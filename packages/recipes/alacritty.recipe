@@ -2,8 +2,9 @@ PKGNAME=alacritty
 PKGVER=0.15.1
 PKGDESC="GPU-accelerated terminal written in Rust"
 EXPERIMENTAL=1
-SOURCE_URL="https://github.com/alacritty/alacritty/releases/download/v$PKGVER/Alacritty-v$PKGVER.tar.gz"
-SOURCE_FILE="Alacritty-v$PKGVER.tar.gz"
+SOURCE_URL="https://github.com/alacritty/alacritty/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="alacritty-$PKGVER.tar.gz"
+SHA256="b814e30c6271ae23158c66e0e2377c3600bb24041fa382a36e81be564eeb2e36"
 DEPENDS="wayland freetype fontconfig"
 build() {
   cargo build --release --locked

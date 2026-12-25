@@ -30,7 +30,9 @@ package is compiled from its upstream release by the recipes in
   `config/default-user/fish/`).
 - **Preinstalled**: OpenCode, Node.js + npm, Brave Origin (default
   browser), Flameshot (screenshots), Plymouth boot splash (MagikOS theme,
-  rebranded), SDDM display manager with the wait-for-Plymouth drop-in.
+  rebranded), SDDM display manager with the wait-for-Plymouth drop-in,
+  and audio via PipeWire + WirePlumber + pipewire-pulse (`pactl` from
+  pulseaudio; user services enabled for every user).
 - **Default desktop config**: this machine's Sway bindings plus the whole
   MagikOS Sway+Quickshell setup, borrowed from `../MagikOS`
   (`config/default-user/sway/`, `rootfs-overlay/usr/share/magikos/`,

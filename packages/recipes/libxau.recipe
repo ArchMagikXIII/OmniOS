@@ -3,5 +3,6 @@ PKGVER=1.0.11
 PKGDESC="X11 authorization library (sddm dependency)"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXau-$PKGVER.tar.xz"
 SOURCE_FILE="libXau-$PKGVER.tar.xz"
+SHA256="f3fa3282f5570c3f6bd620244438dbfbdd580fc80f02f549587a0f8ab329bbeb"
 DEPENDS="xproto"
 build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

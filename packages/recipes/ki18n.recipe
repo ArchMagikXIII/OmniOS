@@ -2,5 +2,6 @@ PKGNAME=ki18n
 PKGVER=6.10.0
 PKGDESC="KDE Frameworks internationalization"
 SOURCE_URL="https://download.kde.org/stable/frameworks/6.10/ki18n-$PKGVER.tar.xz"
+SHA256="2f59f093f8ce340ab46c556b35c2ead2b96dfeb2ff0024c553ac8c53e9b8a11a"
 DEPENDS="extra-cmake-modules qt6-base"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

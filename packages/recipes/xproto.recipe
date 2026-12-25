@@ -3,4 +3,5 @@ PKGVER=2024.1
 PKGDESC="X11 protocol headers (xorgproto)"
 SOURCE_URL="https://xorg.freedesktop.org/archive/individual/proto/xorgproto-$PKGVER.tar.xz"
 SOURCE_FILE="xorgproto-$PKGVER.tar.xz"
+SHA256="372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59"
 build() { meson setup build --prefix=/usr --buildtype=plain && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

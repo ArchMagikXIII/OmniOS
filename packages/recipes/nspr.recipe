@@ -3,4 +3,5 @@ PKGVER=4.36
 PKGDESC="NetScape Portable Runtime (nss dependency)"
 SOURCE_URL="https://ftp.mozilla.org/pub/nspr/releases/v$PKGVER/src/nspr-$PKGVER.tar.gz"
 SOURCE_FILE="nspr-$PKGVER.tar.gz"
+SHA256="55dec317f1401cd2e5dba844d340b930ab7547f818179a4002bce62e6f1c6895"
 build() { cd nspr && ./configure --prefix=/usr --enable-64bit && make && make install DESTDIR="$DESTDIR"; }

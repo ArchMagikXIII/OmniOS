@@ -3,5 +3,6 @@ PKGVER=1.6.1
 PKGDESC="Linux Pluggable Authentication Modules (sddm dependency)"
 SOURCE_URL="https://github.com/linux-pam/linux-pam/releases/download/v$PKGVER/Linux-PAM-$PKGVER.tar.xz"
 SOURCE_FILE="Linux-PAM-$PKGVER.tar.xz"
+SHA256="f8923c740159052d719dbfc2a2f81942d68dd34fcaf61c706a02c9b80feeef8e"
 DEPENDS="libxcrypt"
 build() { ./configure --prefix=/usr --disable-doc && make && make install DESTDIR="$DESTDIR"; }

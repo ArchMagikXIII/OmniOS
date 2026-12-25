@@ -2,4 +2,4 @@ PKGNAME=meta-magikos
 PKGVER=0.1.0
 PKGDESC="Default OmniOS desktop: MagikOS Sway + Quickshell"
 META_ONLY=1
-DEPENDS="sway quickshell omnios-magikos-config foot fish oh-my-posh nodejs opencode brave-origin flameshot plymouth sddm"
+DEPENDS="sway quickshell omnios-magikos-config foot fish oh-my-posh nodejs opencode brave-origin flameshot plymouth sddm pipewire wireplumber pulseaudio"

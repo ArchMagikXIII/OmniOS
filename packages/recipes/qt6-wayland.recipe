@@ -2,5 +2,6 @@ PKGNAME=qt6-wayland
 PKGVER=6.8.3
 PKGDESC="Qt 6 Wayland platform integration"
 SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qtwayland-everywhere-src-$PKGVER.tar.xz"
+SHA256="20fe385887d21190165a3180c17dcfc8b9a0e1da4ec76865b6334bdc709994b0"
 DEPENDS="qt6-base qt6-declarative wayland wayland-protocols libxkbcommon"
 build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }
