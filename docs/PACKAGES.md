@@ -74,7 +74,7 @@ the manifest signature before downloading anything, checks every package
 SHA256 before writing to `/`, and backs up the package DB and generation
 marker under `/var/lib/omni/upgrade-backups/`. `omni upgrade --rollback`
 restores the DB and generation marker; it does not remove installed files.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.58 (`5c19edb`). It has
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.58 (`f8cd636`). It has
 the upgrade and repo commands, verifies the signed repo index and
 manifest, uses `sudo` automatically for system changes, resolves
 package dependencies, and lets updates replace conflicting files with a
@@ -82,9 +82,9 @@ warning. The old owner loses that file in the package database. Repo
 downloads use unique temporary files, duplicate index entries are
 ignored, cached package hashes are reused during upgrades, and an
 upgrade refuses a manifest whose packages or kernel differ from the
-reviewed plan. Installed base packages can upgrade from the OmniOS
-repos and signed manifests; local and converted installs still cannot
-use or provide a base package name.
+reviewed plan. An explicit base package install needs `--allow-base`;
+`omni update` and signed `omni upgrade` pass it, so installed base
+packages can upgrade.
 
 `publish-repo.sh` runs `tools/make-release-manifest.py --check` before
 upload. The check verifies both signatures, every package hash, the
