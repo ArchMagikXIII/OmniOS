@@ -179,6 +179,112 @@ def sign_and_verify(path: Path, sig_path: Path, private: Path, public: Path) -> 
         )
 
 
+def verify_signature(path: Path, sig_path: Path, public: Path) -> None:
+    if not public.is_file():
+        fail(f"missing public key: {public}")
+    if not sig_path.is_file():
+        fail(f"missing signature: {sig_path}")
+    verify = subprocess.run(
+        ["openssl", "dgst", "-sha256", "-verify", str(public),
+         "-signature", str(sig_path), str(path)],
+        capture_output=True, text=True, check=False,
+    )
+    if verify.returncode != 0:
+        detail = (verify.stderr or verify.stdout).strip()
+        fail(
+            f"signature for {path.name} does not verify with {public.name}"
+            + (f": {detail}" if detail else "")
+        )
+
+
+def check_repo(repo: Path, pubkey: Path) -> int:
+    """Verify the signing chain and hashes before a repo publish."""
+    index = repo / "index.txt"
+    manifest_path = repo / "manifest.json"
+    pub_copy = repo / PUB_NAME
+    for required in (
+        index, manifest_path, repo / "index.txt.sig",
+        repo / "manifest.json.sig", pub_copy,
+    ):
+        if not required.is_file():
+            fail(f"missing {required}; run: make release-manifest")
+    if pubkey.is_file() and pub_copy.read_bytes() != pubkey.read_bytes():
+        fail(f"{pub_copy} does not match {pubkey}; re-run: make release-manifest")
+    if not shutil.which("openssl"):
+        fail("openssl is required to verify repo signatures")
+    verify_signature(index, repo / "index.txt.sig", pub_copy)
+    verify_signature(manifest_path, repo / "manifest.json.sig", pub_copy)
+
+    index_hashes: dict[str, str] = {}
+    for filename, indexed_sha in index_entries(index):
+        if indexed_sha is None:
+            fail(f"index.txt entry lacks inline SHA256: {filename}")
+        if filename in index_hashes:
+            fail(f"duplicate index.txt entry: {filename}")
+        pkg = repo / filename
+        if not pkg.is_file():
+            fail(f"index.txt lists missing file: {filename}")
+        digest = sha256_file(pkg)
+        if digest != indexed_sha:
+            fail(f"index.txt SHA256 mismatch for {filename}: {indexed_sha} != {digest}")
+        index_hashes[filename] = digest
+
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        fail(f"invalid {manifest_path}: {e}")
+    if not isinstance(manifest, dict):
+        fail(f"{manifest_path} must contain a JSON object")
+    packages = manifest.get("packages")
+    if not isinstance(packages, list):
+        fail(f"{manifest_path} is missing the package list")
+    manifest_hashes: dict[str, str] = {}
+    seen_names: set[str] = set()
+    for item in packages:
+        if not isinstance(item, dict):
+            fail("manifest package entry must be an object")
+        name = item.get("name")
+        version = item.get("version")
+        filename = item.get("file")
+        sha = item.get("sha256")
+        if not all(isinstance(v, str) and v for v in (name, version, filename, sha)):
+            fail("manifest package entry is missing name, version, file or sha256")
+        if name in seen_names:
+            fail(f"duplicate manifest package name: {name}")
+        seen_names.add(name)
+        if filename in manifest_hashes:
+            fail(f"duplicate manifest package file: {filename}")
+        if filename not in index_hashes:
+            fail(f"manifest lists {filename} but index.txt does not")
+        if sha.lower() != index_hashes[filename]:
+            fail(f"manifest SHA256 mismatch for {filename}: {sha} != {index_hashes[filename]}")
+        manifest_hashes[filename] = sha.lower()
+    missing = sorted(set(index_hashes) - set(manifest_hashes))
+    extra = sorted(set(manifest_hashes) - set(index_hashes))
+    if missing or extra:
+        fail(
+            "manifest.json and index.txt list different packages "
+            f"(missing from manifest: {missing[:5]}, extra: {extra[:5]})"
+        )
+    pin = versions_value("OMNIPM_COMMIT")
+    if pin and manifest.get("omnipm_pin") != pin:
+        fail(
+            f"manifest.json omnipm_pin {manifest.get('omnipm_pin')!r} does not match "
+            f"lfs/versions.env ({pin}); re-run: make release-manifest"
+        )
+    head = git_commit()
+    if head != "unknown" and manifest.get("omnios_commit") != head:
+        fail(
+            f"manifest.json omnios_commit {manifest.get('omnios_commit')!r} does not match "
+            f"git HEAD ({head}); commit the changes, then re-run: make release-manifest"
+        )
+    print(
+        f"release-manifest: check OK ({len(index_hashes)} packages, "
+        f"generation {manifest.get('generation')})"
+    )
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--repo", type=Path, default=DEFAULT_REPO,
@@ -191,9 +297,13 @@ def main() -> int:
                     help="manifest generation (default: previous manifest + 1, or 1)")
     ap.add_argument("--commit", default=git_commit(),
                     help="OmniOS commit recorded in the manifest (default: git HEAD)")
+    ap.add_argument("--check", action="store_true",
+                    help="verify index, manifest, signatures and hashes without writing")
     args = ap.parse_args()
 
     repo = args.repo.resolve()
+    if args.check:
+        return check_repo(repo, args.pubkey.resolve())
     index = repo / "index.txt"
     if not index.is_file():
         fail(f"missing {index}; run `make clean-repo` first")
@@ -201,19 +311,30 @@ def main() -> int:
         fail("--commit cannot be empty")
 
     prev = previous_manifest(repo)
+    prev_gen = (
+        prev.get("generation")
+        if prev is not None and isinstance(prev.get("generation"), int)
+        else None
+    )
     if args.generation is not None:
         generation = args.generation
-    elif prev is not None and isinstance(prev.get("generation"), int):
-        generation = int(prev["generation"]) + 1
+    elif prev_gen is not None:
+        generation = int(prev_gen) + 1
     else:
         generation = 1
     if generation < 0:
         fail("--generation must be non-negative")
-    if prev is not None and isinstance(prev.get("generation"), int) and generation < prev["generation"]:
+    if prev_gen is not None and generation < prev_gen:
         fail(
             f"--generation {generation} is lower than existing manifest generation "
-            f"{prev['generation']}"
+            f"{prev_gen}"
         )
+    if prev is not None and prev_gen == generation:
+        previous_generation = prev.get("previous_generation")
+        if previous_generation == generation:
+            previous_generation = None
+    else:
+        previous_generation = prev_gen
 
     packages: list[dict[str, str]] = []
     index_rows: list[tuple[str, str]] = []
@@ -247,7 +368,7 @@ def main() -> int:
         "omnios_commit": args.commit.strip(),
         "omnipm_pin": versions_value("OMNIPM_COMMIT"),
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "previous_generation": prev.get("generation") if prev else None,
+        "previous_generation": previous_generation,
         "packages": packages,
     }
 

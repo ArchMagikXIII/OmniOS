@@ -70,6 +70,10 @@ if [[ $REPO/manifest.json -ot $REPO/index.txt ]]; then
   exit 1
 fi
 
+# Fail before upload if signatures, package hashes, the OmniPM pin or the
+# recorded commit do not match the current repo and git HEAD.
+python3 "$ROOT/tools/make-release-manifest.py" --check --repo "$REPO"
+
 if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
   echo "==> creating release $TAG in $GH_REPO"
   gh release create "$TAG" --repo "$GH_REPO" \
