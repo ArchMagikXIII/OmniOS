@@ -111,6 +111,13 @@ unpack_source() { # unpack_source <file> -> $SRCDIR
 
 pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.omni
   mkdir -p "$REPO" "$DESTDIR"
+  # All base packages are .omni packages now (lfs/base-pkg.sh). A base-built
+  # package wins over a recipe with the same name (glib, pam, pcre2).
+  if [[ -f $REPO/base-packages.tsv ]] && \
+     awk -F'\t' -v n="$PKGNAME" '$1 == n { found = 1 } END { exit !found }' "$REPO/base-packages.tsv"; then
+    echo "==> $PKGNAME is provided by the base package; skipping recipe output"
+    return 0
+  fi
   {
     echo "pkgname=$PKGNAME"
     echo "pkgver=$PKGVER"

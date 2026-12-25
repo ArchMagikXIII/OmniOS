@@ -74,7 +74,7 @@ the manifest signature before downloading anything, checks every package
 SHA256 before writing to `/`, and backs up the package DB and generation
 marker under `/var/lib/omni/upgrade-backups/`. `omni upgrade --rollback`
 restores the DB and generation marker; it does not remove installed files.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.54 (`65fca24`). It has
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.58 (`5c19edb`). It has
 the upgrade and repo commands, verifies the signed repo index and
 manifest, uses `sudo` automatically for system changes, resolves
 package dependencies, and lets updates replace conflicting files with a
@@ -82,7 +82,9 @@ warning. The old owner loses that file in the package database. Repo
 downloads use unique temporary files, duplicate index entries are
 ignored, cached package hashes are reused during upgrades, and an
 upgrade refuses a manifest whose packages or kernel differ from the
-reviewed plan.
+reviewed plan. Installed base packages can upgrade from the OmniOS
+repos and signed manifests; local and converted installs still cannot
+use or provide a base package name.
 
 `publish-repo.sh` runs `tools/make-release-manifest.py --check` before
 upload. The check verifies both signatures, every package hash, the
@@ -92,8 +94,19 @@ fails, commit your changes and run `make release-manifest` again.
 Notes: the first `omni update` on a system downloads the full repo
 (~824 MB) into `/var/cache/omni/repos/`; later runs download only new
 files. `index.txt` and `manifest.json` are signed with `index.txt.sig`
-and `manifest.json.sig`; both list every package SHA256. Base-system and
-kernel changes still need a new base build and install. Installed systems
+and `manifest.json.sig`; both list every package SHA256. Kernel changes
+still need a new base build and install.
+
+Every base system package is built as a `.omni` package too
+(`lfs/base-pkg.sh`, driven by `lfs/02-base.sh`). The build snapshots
+`/usr`, `/etc` and `/var/lib` around each package build, packs the new or
+changed files with `.PKGINFO`, and writes `work/repo/<name>-<version>.omni`
+plus `work/repo/base-packages.tsv`. `lfs/build-base.sh` seeds
+`/var/lib/omni/installed.json` with the real base versions and file lists,
+so `omni update` and `omni upgrade` can update base packages like other
+packages. Recipe builds whose name a base package provides (glib, pam,
+pcre2) are skipped, and `make clean-repo` keeps the base packages.
+Installed systems
 with the old OmniPM pin need a base rebuild or reinstall to get signed
 repo support.
 

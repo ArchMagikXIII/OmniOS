@@ -25,14 +25,26 @@ if [[ ${SKIP_BASE:-0} != 1 ]]; then
 fi
 as_root "$HERE/03-boot.sh"
 ROOTFS=${ROOTFS:-"$HERE/../work/rootfs"}
-# Seed the OmniOS package DB with the base-system manifest so
-# `omni is-installed`-style queries know what the base shipped.
+# Copy the base-system .omni packages into the repo and seed the OmniOS
+# package DB with their real versions and file ownership, so `omni update`
+# and `omni upgrade` can update base packages like any other package.
+BASE_META="$ROOTFS/var/tmp/omnios-base-pkgs"
+if [[ -f $BASE_META/index.tsv ]]; then
+  as_root mkdir -p "$HERE/../work/repo"
+  as_root cp -f "$BASE_META/index.tsv" "$HERE/../work/repo/base-packages.tsv"
+  while IFS=$'\t' read -r bname bver bfile bfiles; do
+    [[ -n $bname && -n $bfile ]] || continue
+    as_root rm -f "$HERE/../work/repo/$bname-"*.omni
+    as_root cp -f "$BASE_META/$bfile" "$HERE/../work/repo/$bfile"
+  done < "$BASE_META/index.tsv"
+fi
 as_root mkdir -p "$ROOTFS/var/lib/omni" "$ROOTFS/opt/omnios/repo"
-as_root python3 - "$ROOTFS" "$HERE/base-packages.list" <<'PY'
-import json, pathlib, sys
+as_root python3 - "$ROOTFS" "$HERE/base-packages.list" "$BASE_META" <<'PY'
+import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 names = [l.split()[0] for l in pathlib.Path(sys.argv[2]).read_text().splitlines()
          if l.strip() and not l.startswith("#")]
+meta = pathlib.Path(sys.argv[3])
 db_path = root / "var/lib/omni/installed.json"
 db = {}
 if db_path.exists():
@@ -42,12 +54,56 @@ if db_path.exists():
             db = {}
     except Exception:
         db = {}
-# Mark base packages without deleting records for installed omni packages.
+index = {}
+if (meta / "index.tsv").is_file():
+    for line in (meta / "index.tsv").read_text().splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 4:
+            index[parts[0]] = (parts[1], parts[3])
+entries = {}
 for n in names:
-    db[n] = {"version": "base", "files": [], "base": True}
+    if n in index:
+        ver, files_file = index[n]
+        files = []
+        ff = meta / files_file
+        if ff.is_file():
+            files = [r.strip() for r in ff.read_text().splitlines() if r.strip()]
+        entries[n] = (ver, files)
+# A file changed by a later base package belongs to that later package.
+owners = {}
+for n in names:
+    if n in entries:
+        for rel in entries[n][1]:
+            owners[rel] = n
+for n in names:
+    if n not in entries:
+        db[n] = {"version": "base", "files": [], "base": True}
+        continue
+    ver, files = entries[n]
+    owned = [rel for rel in files if owners.get(rel) == n
+             and ((root / rel).is_file() or (root / rel).is_symlink())]
+    hashes = {}
+    for rel in owned:
+        p = root / rel
+        if p.is_symlink() or not p.is_file():
+            continue
+        try:
+            h = hashlib.sha256()
+            with open(p, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    h.update(chunk)
+            hashes[rel] = h.hexdigest()
+        except OSError:
+            pass
+    db[n] = {"version": ver, "files": owned, "file_hashes": hashes,
+             "repo": "base", "base": True}
+# Do not delete records for installed omni packages.
+db_path.parent.mkdir(parents=True, exist_ok=True)
 db_path.write_text(json.dumps(db, indent=2, sort_keys=True)+"\n")
-print(f"seeded omni DB with {len(names)} base packages, kept {len(db) - len(names)} extra records")
+seeded = sum(1 for n in names if n in entries)
+print(f"seeded omni DB with {len(names)} base packages ({seeded} with .omni files), kept {len(db) - len(names)} extra records")
 PY
+as_root rm -rf "$BASE_META"
 # Pack the base rootfs exactly as Calamares unpackfs will consume it.
 mkdir -p "$HERE/../work/iso-staging"
 if command -v mksquashfs >/dev/null; then

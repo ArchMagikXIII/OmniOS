@@ -145,7 +145,7 @@ if [[ ${1:-} != --in-chroot ]]; then
   chmod 755 "$ROOTFS/usr/bin/omni"
   printf '%s\n' "$OMNIPM_COMMIT" > "$ROOTFS/etc/omni/omnipm-commit"
   cp "$HERE/versions.env" "$HERE/base-packages.list" "$ROOTFS/root/"
-  cp "$HERE/02-base.sh" "$ROOTFS/root/"
+  cp "$HERE/02-base.sh" "$HERE/base-pkg.sh" "$ROOTFS/root/"
   cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || true
   # Run the in-chroot build. As real root use chroot with per-device bind
   # mounts (user namespaces cannot bind host device nodes writable).
@@ -195,6 +195,10 @@ fi
 export LC_ALL=C
 export FORCE_UNSAFE_CONFIGURE=1
 export SOURCES=/sources
+# Base packages are also produced as .omni packages (see base-pkg.sh).
+. /root/base-pkg.sh
+export BASE_ROOT=/ BASE_PKG_DIR=/var/tmp/omnios-base-pkgs
+mkdir -p "$BASE_PKG_DIR"
 MAKEFLAGS=${MAKEFLAGS:--j"$(nproc)"}; export MAKEFLAGS
 # meson defaults to libdir=lib64 on this image; autotools uses lib.
 PKGCONF_PATH=/usr/lib/pkgconfig:/usr/lib64/pkgconfig:/usr/share/pkgconfig
@@ -582,8 +586,10 @@ while read -r name ver urlt extra; do
   [[ $name == linux-headers ]] && continue   # headers seeded from toolchain sysroot
   case $name in gmp|mpfr|mpc|isl) continue ;; esac  # gcc prerequisites (built via gcc)
   # Key by name AND version so bumping a version in base-packages.list
-  # forces a rebuild instead of silently skipping by name.
-  if grep -qx "$name $ver" "$DONE"; then
+  # forces a rebuild instead of silently skipping by name. A cached build
+  # without its .omni package is rebuilt once so all base packages ship
+  # as .omni.
+  if grep -qx "$name $ver" "$DONE" && base_have "$name" "$ver"; then
     echo "==> base: $name $ver (cached)"; total=$((total+1)); continue
   fi
   total=$((total+1))
@@ -593,10 +599,17 @@ while read -r name ver urlt extra; do
   # NOTE: must use the *new* /usr/bin/localedef; bare `localedef` resolves
   # to /tools' bootstrap binary (different sysroot) and fails silently.
   [[ $name == perl ]] && { mkdir -p /usr/lib/locale; /usr/bin/localedef -i POSIX -f UTF-8 C.UTF-8 2>/dev/null || true; /usr/bin/localedef -i en_US -f UTF-8 en_US.UTF-8 2>/dev/null || true; }
+  base_before=$(mktemp); base_after=$(mktemp); base_files=$(mktemp)
+  base_snapshot "$base_before"
   if build_one "$name" "$ver"; then
+    base_snapshot "$base_after"
+    base_changed "$base_before" "$base_after" "$base_files"
+    base_pack "$name" "$ver" "$base_files"
+    rm -f "$base_before" "$base_after" "$base_files"
     echo "$name $ver" >> "$DONE"
     [[ $name == bash ]] && ln -sf bash /usr/bin/sh   # native bash now provides sh
   else
+    rm -f "$base_before" "$base_after" "$base_files"
     echo "WARNING: $name failed, continuing" >&2; failures=$((failures+1))
   fi
 done < /root/base-packages.list
