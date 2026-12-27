@@ -53,5 +53,8 @@ validate:
 	python3 -c "import yaml,glob; [yaml.safe_load(open(f)) for f in glob.glob('calamares/**/*.conf',recursive=True)]" 2>/dev/null || \
 		python3 -c "import glob; print('pyyaml not available; YAML validated in CI instead')"
 	@echo "validate OK"
+# Keep work/keys: it holds the release signing private key (never recreate it
+# casually; a new key breaks trust for every installed system).
 clean:
-	rm -rf work iso/release
+	@if [ -d work ]; then find work -mindepth 1 -maxdepth 1 ! -name keys -exec rm -rf {} +; fi
+	rm -rf iso/release

@@ -69,7 +69,12 @@ if [[ ! -f $ROOTFS/tools/.bootstrap-done-zstd ]]; then
   echo "==> bootstrap: zstd"
   dir="$BUILD/zstd"; rm -rf "$dir"; mkdir -p "$dir"
   tar --no-same-owner -xf "$(ls "$SRC_DIR"/zstd-*.tar.* | head -1)" -C "$dir" --strip-components=1
-  ( cd "$dir" && make -j"$(nproc)" && make install DESTDIR="$ROOTFS" PREFIX=/tools ) \
+  # Build with the cross compiler and without optional zlib/lzma/lz4
+  # support: a host-built binary links libraries that do not exist in a
+  # pristine rootfs yet, so the first base package cannot be packed.
+  ( cd "$dir" && make -j"$(nproc)" CC="$CROSS_CC" \
+      HAVE_ZLIB=0 HAVE_LZMA=0 HAVE_LZ4=0 \
+      && make install DESTDIR="$ROOTFS" PREFIX=/tools ) \
     >"$BUILD/zstd.log" 2>&1 && touch "$ROOTFS/tools/.bootstrap-done-zstd" || { echo "FAIL zstd"; failures+=("zstd"); }
 else echo "    ok zstd (cached)"; fi
 

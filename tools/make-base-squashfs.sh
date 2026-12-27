@@ -23,6 +23,21 @@ mkdir -p "$STAGE/rootfs"/{proc,sys,dev,run,tmp}
 rm -rf "$STAGE/rootfs/root"/* "$STAGE/rootfs/root"/.[!.]* \
        "$STAGE/rootfs/home"/* "$STAGE/rootfs/tmp"/* 2>/dev/null || true
 rm -f "$STAGE/rootfs"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
+# Dracut's initrd-release belongs inside the initramfs only; in a real root
+# it makes systemd boot in initrd mode and fail at initrd-switch-root.
+rm -f "$STAGE/rootfs/etc/initrd-release" "$STAGE/rootfs/usr/lib/initrd-release"
+# Same dracut-generation leak: default.target repointed at initrd.target.
+ln -sfn multi-user.target "$STAGE/rootfs/usr/lib/systemd/system/default.target"
+# Regenerate the loader cache for the staging root. The cache copied from
+# the build rootfs can be stale/incomplete (missing libpython3.13 was
+# observed), and a fresh install target runs no ldconfig before the
+# installer's chroot python3/omni invocations.
+ldconfig -r "$STAGE/rootfs" 2>/dev/null || echo "WARNING: ldconfig -r failed for staging rootfs" >&2
+if [[ -L $STAGE/rootfs/usr/lib/os-release ]]; then
+  rm -f "$STAGE/rootfs/usr/lib/os-release"
+  cp -a "$HERE/../rootfs-overlay/etc/os-release" "$STAGE/rootfs/usr/lib/os-release"
+  ln -sfn ../usr/lib/os-release "$STAGE/rootfs/etc/os-release"
+fi
 : >"$STAGE/rootfs/etc/machine-id" 2>/dev/null || true
 # Installed-system resolv.conf: symlink to the systemd-resolved stub
 # (the build-time copy with public DNS servers must not ship).
@@ -48,6 +63,23 @@ for name, entry in db.items():
 json.dump(kept, open(db_path, "w"), indent=2, sort_keys=True)
 open(db_path, "a").write("\n")
 print(f"removed {removed} non-base packages from staging; kept {len(kept)} base entries")
+PY
+# Leftover-layout guard: dogfood installs can leave a real directory where
+# the shipped package has a symlink (observed: usr/share/X11/xkb as a real
+# data dir vs xkeyboard-config's symlink to xkeyboard-config-2). The scrub
+# above removes the non-base DB entry and its listed files but cannot
+# delete the unlisted real dir, which then blocks the installer's omni
+# install ("refusing to overwrite directory"). If the package is not in
+# the kept DB, remove the leftover tree so the installer installs it clean.
+python3 - "$STAGE/rootfs" <<'PY'
+import json, os, shutil, sys
+root = sys.argv[1]
+db = json.load(open(os.path.join(root, "var/lib/omni/installed.json")))
+if "xkeyboard-config" not in db:
+    xkb = os.path.join(root, "usr/share/X11/xkb")
+    if os.path.isdir(xkb) and not os.path.islink(xkb):
+        shutil.rmtree(xkb)
+        print("removed leftover usr/share/X11/xkb directory (package not in base DB)")
 PY
 mkdir -p "$(dirname "$OUT")"
 echo "==> mksquashfs -> $OUT"

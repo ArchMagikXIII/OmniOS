@@ -85,22 +85,27 @@ mkdir -p "$STAGE/rootfs-copy"/{proc,sys,dev,run,tmp}
 mkdir -p "$STAGE/rootfs-copy/opt/omnios/repo"
 cp -a "$REPO"/. "$STAGE/rootfs-copy/opt/omnios/repo/"
 cp -a "$BASE_SQFS" "$STAGE/rootfs-copy/opt/omnios/base.squashfs"
-# Calamares (optional GUI installer; TUI is the default).
+# Calamares (optional GUI installer; TUI is the default). When the source
+# tree is present its files must copy completely (fail closed): a partial
+# copy ships a dead/misconfigured GUI installer behind a green build.
 if [[ -d "$ROOT/calamares" ]]; then
+  [[ -f "$ROOT/calamares/settings.conf" ]] || { echo "calamares/settings.conf missing" >&2; exit 1; }
+  [[ -d "$ROOT/calamares/modules/omnios" ]] || { echo "calamares/modules/omnios missing" >&2; exit 1; }
   mkdir -p "$STAGE/rootfs-copy/etc/calamares/modules" "$STAGE/rootfs-copy/usr/lib/calamares/modules" "$STAGE/rootfs-copy/usr/share/calamares/branding"
-  cp -a "$ROOT/calamares/settings.conf" "$STAGE/rootfs-copy/etc/calamares/settings.conf" 2>/dev/null || true
-  cp -a "$ROOT/calamares/modules/omnios" "$STAGE/rootfs-copy/usr/lib/calamares/modules/" 2>/dev/null || true
+  cp -a "$ROOT/calamares/settings.conf" "$STAGE/rootfs-copy/etc/calamares/settings.conf"
+  cp -a "$ROOT/calamares/modules/omnios" "$STAGE/rootfs-copy/usr/lib/calamares/modules/"
   rm -rf "$STAGE/rootfs-copy/usr/lib/calamares/modules/omnios/__pycache__"
-  cp -a "$ROOT/calamares/modules"/*/*.conf "$STAGE/rootfs-copy/etc/calamares/modules/" 2>/dev/null || true
-  cp -a "$ROOT/calamares/branding/omnios" "$STAGE/rootfs-copy/usr/share/calamares/branding/" 2>/dev/null || true
+  cp -a "$ROOT/calamares/modules"/*/*.conf "$STAGE/rootfs-copy/etc/calamares/modules/"
+  cp -a "$ROOT/calamares/branding/omnios" "$STAGE/rootfs-copy/usr/share/calamares/branding/"
 fi
 if [[ -n $CALAMARES_PREFIX ]]; then
   mkdir -p "$STAGE/rootfs-copy/usr"
-  cp -a "$CALAMARES_PREFIX"/. "$STAGE/rootfs-copy/usr/" 2>/dev/null || true
+  cp -a "$CALAMARES_PREFIX"/. "$STAGE/rootfs-copy/usr/"
 fi
 # Live-only boot files: start TUI installer by default (GUI Calamares opt-in).
 cp -a "$HERE/live-overlay/." "$STAGE/rootfs-copy/"
 # Fresh machine-id on each live boot; installed systems get one from the installer.
+chmod 644 "$STAGE/rootfs-copy/etc/machine-id" 2>/dev/null || true
 : > "$STAGE/rootfs-copy/etc/machine-id"
 # Diagnostic serial dump, root serial login and verbose logs are opt-in.
 if [[ $LIVE_DEBUG == 1 ]]; then
@@ -120,6 +125,10 @@ ln -sfn /etc/systemd/system/omnios-live.service \
   "$STAGE/rootfs-copy/etc/systemd/system/multi-user.target.wants/omnios-live.service"
 # Stop auto-started getty on tty1 so the live session owns the seat.
 ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
+# systemd-vconsole-setup reloads the keymap/font on /dev/tty0 for every vtcon
+# uevent; on graphical/DRM consoles that ioctl path can hang early boot, and
+# the live ISO only uses the default "us" keymap anyway.
+ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/systemd-vconsole-setup.service"
 # Preflight the proven live stack: TUI installer + omni + desktop runtime.
 for b in usr/bin/sway usr/bin/foot usr/bin/omni usr/bin/omnios-live-tui; do
   [[ -x "$STAGE/rootfs-copy/$b" ]] || {
@@ -149,6 +158,22 @@ rm -rf "$STAGE/rootfs-copy/root"/* "$STAGE/rootfs-copy/root"/.[!.]* \
        "$STAGE/rootfs-copy/kbuild" "$STAGE/rootfs-copy/src" \
        "$STAGE/rootfs-copy/tools" "$STAGE/rootfs-copy/sources" 2>/dev/null || true
 rm -f "$STAGE/rootfs-copy"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
+# Dracut's initrd-release must never ship in the live root: systemd would
+# boot PID 1 in initrd mode (initrd.target) and initrd-switch-root would
+# fail into the emergency shell. Defence in depth alongside 03-boot.sh.
+rm -f "$STAGE/rootfs-copy/etc/initrd-release" \
+      "$STAGE/rootfs-copy/usr/lib/initrd-release"
+if [[ -L $STAGE/rootfs-copy/usr/lib/os-release ]]; then
+  rm -f "$STAGE/rootfs-copy/usr/lib/os-release"
+  cp -a "$HERE/../rootfs-overlay/etc/os-release" "$STAGE/rootfs-copy/usr/lib/os-release"
+  ln -sfn ../usr/lib/os-release "$STAGE/rootfs-copy/etc/os-release"
+fi
+# A dracut run can also repoint usr/lib default.target at initrd.target in
+# the copied rootfs; the live root must boot multi-user.target.
+ln -sfn multi-user.target "$STAGE/rootfs-copy/usr/lib/systemd/system/default.target"
+# Regenerate the loader cache in the copy (a stale copied cache missing
+# e.g. libpython breaks python3 until ldconfig.service runs at boot).
+ldconfig -r "$STAGE/rootfs-copy" 2>/dev/null || true
 
 KERNEL=$KERNEL_SELECTED
 mksquashfs "$STAGE/rootfs-copy" "$STAGE/omnios.squashfs" -all-root \
@@ -174,6 +199,31 @@ cp "$LIMINE_DIR/BOOTX64.EFI" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI"
 cp "$STAGE/$KERNEL" "$STAGE/iso/$KERNEL"
 cp "$STAGE/initramfs.img" "$STAGE/iso/initramfs.img"
 cp "$STAGE/omnios.squashfs" "$STAGE/iso/omnios.squashfs"
+# Live-boot hardening for real hardware and VMs:
+#   plymouth.enable=0            skip plymouthd's DRM/VT handoff (can wedge
+#                                plymouth-quit-wait.service forever)
+#   nomodeset (default entries)  avoid kernel DRM modeset hangs; KMS variants
+#                                remain available in entries 2 and 4
+#   systemd.show_status=false    avoid PID 1 blocking on console writes when
+#                                a VT/serial console is unresponsive
+#   systemd.log_level=warning    cut console log traffic during coldplug
+# Graphical entries only when Calamares is actually present in the live
+# rootfs; a missing GUI installer must not produce a dead menu entry.
+LIVE_GUI_ENTRIES=""
+if [[ -x "$STAGE/rootfs-copy/usr/bin/calamares" ]]; then
+  LIVE_GUI_ENTRIES="
+/OmniOS Live (graphical Calamares installer)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: plymouth.enable=0 nomodeset systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.gui=1 console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img
+
+/OmniOS Live (graphical Calamares installer, KMS)
+    protocol: linux
+    kernel_path: boot():/$KERNEL
+    cmdline: plymouth.enable=0 systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.gui=1 console=tty0 console=ttyS0,115200
+    module_path: boot():/initramfs.img"
+fi
 cat > "$STAGE/iso/boot/limine/limine.conf" <<EOF
 timeout: 5
 default_entry: 1
@@ -181,26 +231,15 @@ default_entry: 1
 /OmniOS Live (text TUI installer)
     protocol: linux
     kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
+    cmdline: plymouth.enable=0 nomodeset systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
 
-/OmniOS Live (text TUI installer, nomodeset)
+/OmniOS Live (text TUI installer, KMS)
     protocol: linux
     kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset omnios.live.tui=1 console=tty0 console=ttyS0,115200
+    cmdline: plymouth.enable=0 systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
     module_path: boot():/initramfs.img
-
-/OmniOS Live (graphical Calamares installer)
-    protocol: linux
-    kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE omnios.live.gui=1 console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
-
-/OmniOS Live (graphical Calamares installer, nomodeset)
-    protocol: linux
-    kernel_path: boot():/$KERNEL
-    cmdline: omnios.live=LABEL=OMNIOS_LIVE nomodeset omnios.live.gui=1 console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
+${LIVE_GUI_ENTRIES}
 EOF
 cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
 xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_LIVE \

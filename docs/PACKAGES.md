@@ -49,11 +49,13 @@ commit or publish it; back it up) and public key
 generation; the default is the previous manifest generation + 1.
 
 `tools/publish-repo.sh` needs the GitHub CLI once (`gh auth login`). It
-uploads `work/repo/index.txt`, `index.txt.sig`, every listed `.omni`, the
-manifest, its signature and the public key as release assets, replaces
-changed assets, and deletes assets no longer in the index. Release assets
-allow files up to 2 GB (the kernel and Brave packages are 150-170 MB, too
-large for the normal git tree).
+uploads every listed `.omni` first, then the public key, signatures and
+`index.txt`, and `manifest.json` last (the generation-upgrade trigger), so
+a client never sees a manifest pointing at packages that are not uploaded
+yet. Changed assets are replaced; assets from earlier generations are kept
+so rollback and stragglers still work. Release assets allow files up to
+2 GB (the kernel and Brave packages are 150-170 MB, too large for the
+normal git tree).
 
 ## Signed generation upgrades
 
@@ -72,9 +74,16 @@ only needed on existing installs. `omni upgrade` reads the HTTPS repo from
 `/etc/omni/repos.conf` (the same release URL) or `--repo URL`. It checks
 the manifest signature before downloading anything, checks every package
 SHA256 before writing to `/`, and backs up the package DB and generation
-marker under `/var/lib/omni/upgrade-backups/`. `omni upgrade --rollback`
-restores the DB and generation marker; it does not remove installed files.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.58 (`f8cd636`). It has
+marker under `/var/lib/omni/upgrade-backups/`. The manifest is a catalog,
+not the generation set: an upgrade only upgrades installed packages,
+installs the manifest's explicit `install` adds, and applies its explicit
+`remove` list; equal-generation replays and broken generation chains are
+refused. `omni upgrade --rollback` restores files from the pre-upgrade
+Btrfs snapshot and then the DB/marker; without a snapshot it refuses
+rather than leaving a DB that disagrees with the files on disk.
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.60 (`c01849c`). Both
+installers record the shipped generation in `/etc/omni/generation.json`
+(so `omni upgrade --plan` works without `--adopt` on new installs). It has
 the upgrade and repo commands, verifies the signed repo index and
 manifest, uses `sudo` automatically for system changes, resolves
 package dependencies, and lets updates replace conflicting files with a

@@ -137,12 +137,10 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
   # The chroot's /tmp/omnios-packages/repo accumulates old .omni files across
   # runs; pruning here stops dogfood from resurrecting recipes we removed.
   "$HERE/clean-repo.sh"
-  # TOFU copy-back: merge hashes first observed inside the chroot into the
-  # checked-in baseline so the next fresh rootfs enforces them too.
-  local_chroot_sums="$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/work/SHA256SUMS"
-  if [[ -s $local_chroot_sums && -w $HERE/SHA256SUMS ]]; then
-    sort -u "$HERE/SHA256SUMS" "$local_chroot_sums" -o "$HERE/SHA256SUMS"
-  fi
+  # No TOFU copy-back: hashes first observed inside a chroot build are NOT
+  # merged into the checked-in baseline. The baseline is reviewed by hand;
+  # fetch_source fails closed for unpinned files and prints the observed
+  # hash for a human to review and pin in packages/SHA256SUMS.
   index_repo; exit 0
 fi
 for n in "${names[@]}"; do

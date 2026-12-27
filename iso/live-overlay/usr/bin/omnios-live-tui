@@ -197,6 +197,73 @@ install_boot_tree() {
   return 0
 }
 
+write_generation_marker() {
+  python3 - "$TARGET" <<'PY' >>"$LOG" 2>&1 || return 1
+import datetime, glob, hashlib, json, os, sys
+root = sys.argv[1]
+repo = os.path.join(root, "opt/omnios/repo")
+state = None
+try:
+    raw = open(os.path.join(repo, "manifest.json"), "rb").read()
+    m = json.loads(raw.decode("utf-8"))
+    gen = m.get("generation")
+    if isinstance(m, dict) and isinstance(gen, int) and not isinstance(gen, bool):
+        kernel = m.get("kernel")
+        state = {
+            "generation": gen,
+            "omnios_commit": str(m.get("omnios_commit") or ""),
+            "omnipm_version": "",
+            "omnipm_commit": "",
+            "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+            "installed_at": datetime.datetime.now(
+                datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "kernel": str(kernel.get("version") or "")
+            if isinstance(kernel, dict) else "",
+            "previous_generation": m.get("previous_generation"),
+            "backup": None,
+        }
+except Exception:
+    state = None
+if state is None:
+    state = {
+        "generation": 0,
+        "omnios_commit": "adopted",
+        "omnipm_version": "",
+        "omnipm_commit": "",
+        "manifest_sha256": None,
+        "installed_at": datetime.datetime.now(
+            datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "kernel": "",
+        "previous_generation": None,
+        "backup": None,
+    }
+try:
+    pin = os.path.join(root, "etc/omni/omnipm-commit")
+    if os.path.isfile(pin):
+        state["omnipm_commit"] = open(pin, encoding="utf-8", errors="ignore").read().strip()
+except OSError:
+    pass
+for init in glob.glob(os.path.join(root, "usr/lib/python*/site-packages/omni/__init__.py")):
+    try:
+        for line in open(init, encoding="utf-8", errors="ignore"):
+            if line.startswith("__version__"):
+                state["omnipm_version"] = line.split("=", 1)[1].strip().strip("\"'")
+                break
+    except OSError:
+        pass
+    if state["omnipm_version"]:
+        break
+out = os.path.join(root, "etc/omni/generation.json")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+tmp = out + ".tmp"
+with open(tmp, "w", encoding="utf-8") as fh:
+    fh.write(json.dumps(state, indent=2, sort_keys=True) + "\n")
+os.chmod(tmp, 0o644)
+os.replace(tmp, out)
+print(f"recorded generation {state['generation']} in /etc/omni/generation.json")
+PY
+}
+
 do_install() {
   local disk username password root_password desktop kernel wm terminal
   disk=$(choose_disk) || return 0
@@ -284,12 +351,15 @@ do_install() {
 
   local tmpboot=/run/omnios-tui-boot
   rm -rf "$tmpboot"; mkdir -p "$tmpboot"
-  cp "$TARGET"/boot/* "$tmpboot/" 2>/dev/null || true
+  # Kernel/initramfs from the unpacked base must reach the FAT /boot; a
+  # silent copy failure here installs an unbootable system. Fail closed.
+  cp -a "$TARGET"/boot/. "$tmpboot/" >>"$LOG" 2>&1 || { err "Could not stage kernel/initramfs from base image"; unmount_target; exec 9>&-; return 1; }
+  [[ -n $(compgen -G "$tmpboot/vmlinuz-*" || true) && -n $(compgen -G "$tmpboot/initramfs-*" || true) ]] || { err "Base image has no kernel/initramfs to install"; unmount_target; exec 9>&-; return 1; }
   mount "$p3" "$TARGET/boot" >>"$LOG" 2>&1 || { err "mount /boot failed"; unmount_target; exec 9>&-; return 1; }
   mkdir -p "$TARGET/boot/efi"
   mount "$p2" "$TARGET/boot/efi" >>"$LOG" 2>&1 || { err "mount /boot/efi failed"; unmount_target; exec 9>&-; return 1; }
-  cp "$tmpboot"/vmlinuz-* "$TARGET/boot/" 2>/dev/null || true
-  cp "$tmpboot"/initramfs-* "$TARGET/boot/" 2>/dev/null || true
+  cp "$tmpboot"/vmlinuz-* "$TARGET/boot/" >>"$LOG" 2>&1 || { err "Could not copy kernel to /boot"; unmount_target; exec 9>&-; return 1; }
+  cp "$tmpboot"/initramfs-* "$TARGET/boot/" >>"$LOG" 2>&1 || { err "Could not copy initramfs to /boot"; unmount_target; exec 9>&-; return 1; }
   rm -rf "$tmpboot"
 
   local uuid_root uuid_boot uuid_esp
@@ -312,14 +382,31 @@ EOF
   [[ -f $TARGET/etc/vconsole.conf ]] || printf 'KEYMAP=us\n' >"$TARGET/etc/vconsole.conf"
 
   mkdir -p "$TARGET/opt/omnios/repo"
-  cp /opt/omnios/repo/*.omni /opt/omnios/repo/index.txt "$TARGET/opt/omnios/repo/" >>"$LOG" 2>&1 || \
-    cp /opt/omnios/repo/*.omni "$TARGET/opt/omnios/repo/" >>"$LOG" 2>&1 || { err "Could not copy offline repo"; unmount_target; exec 9>&-; return 1; }
+  cp /opt/omnios/repo/*.omni "$TARGET/opt/omnios/repo/" >>"$LOG" 2>&1 || { err "Could not copy offline repo"; unmount_target; exec 9>&-; return 1; }
+  local rf
+  for rf in index.txt index.txt.sig manifest.json manifest.json.sig; do
+    [[ -f /opt/omnios/repo/$rf ]] && cp "/opt/omnios/repo/$rf" "$TARGET/opt/omnios/repo/" >>"$LOG" 2>&1
+  done
+  if [[ -f /opt/omnios/repo/omnios-release.pub ]]; then
+    mkdir -p "$TARGET/etc/omni/keys"
+    cp /opt/omnios/repo/omnios-release.pub "$TARGET/etc/omni/keys/omnios-release.pub" >>"$LOG" 2>&1
+    chmod 644 "$TARGET/etc/omni/keys/omnios-release.pub"
+  fi
 
   mount --bind /dev "$TARGET/dev" >>"$LOG" 2>&1 || { err "mount /dev failed"; unmount_target; exec 9>&-; return 1; }
   mount -t proc proc "$TARGET/proc" >>"$LOG" 2>&1 || { err "mount /proc failed"; unmount_target; exec 9>&-; return 1; }
   mount -t sysfs sysfs "$TARGET/sys" >>"$LOG" 2>&1 || { err "mount /sys failed"; unmount_target; exec 9>&-; return 1; }
   mount -t tmpfs tmpfs "$TARGET/run" >>"$LOG" 2>&1 || { err "mount /run failed"; unmount_target; exec 9>&-; return 1; }
   mount -t tmpfs -o mode=1777 tmpfs "$TARGET/tmp" >>"$LOG" 2>&1 || { err "mount /tmp failed"; unmount_target; exec 9>&-; return 1; }
+
+  # Refresh the target loader cache before running its python3/omni: a
+  # stale shipped ld.so.cache (missing e.g. libpython) otherwise makes
+  # every chroot binary fail to load on a fresh target.
+  chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin /usr/sbin/ldconfig >>"$LOG" 2>&1 || {
+    err "ldconfig in target failed; last log lines:"
+    tail -20 "$LOG"
+    unmount_target; exec 9>&-; return 1
+  }
 
   # libwacom/libgudev are Sway runtime deps listed explicitly for
   # prebuilt repos with older metadata (missing them broke the greeter).
@@ -351,6 +438,9 @@ EOF
   touch "$TARGET/etc/omni/repos.conf"
   grep -qxF "$OMNIOS_UPDATE_REPO" "$TARGET/etc/omni/repos.conf" || \
     printf '%s\n' "$OMNIOS_UPDATE_REPO" >>"$TARGET/etc/omni/repos.conf"
+  # Record the installed generation from the shipped manifest so
+  # `omni upgrade --plan` works without a manual `--adopt`.
+  write_generation_marker || { err "Could not record generation marker"; unmount_target; exec 9>&-; return 1; }
 
   say "Creating user $username"
   # Repair legacy GID collisions (video=messagebus etc.) in old bases.
@@ -406,7 +496,7 @@ EOF
   local home="$TARGET/home/$username"
   if [[ -d "$TARGET/usr/share/omnios/default-user" && -d $home ]]; then
     mkdir -p "$home/.config"
-    cp -a "$TARGET/usr/share/omnios/default-user/." "$home/.config/" >>"$LOG" 2>&1 || true
+    cp -a "$TARGET/usr/share/omnios/default-user/." "$home/.config/" >>"$LOG" 2>&1 || { err "Could not copy default-user config"; unmount_target; exec 9>&-; return 1; }
     # Sway's Super+Return uses the chosen terminal (foot here).
     if [[ -f $home/.config/sway/bindings.conf ]]; then
       sed -i -E 's/exec (kitty|alacritty)( |$)/exec foot\2/' "$home/.config/sway/bindings.conf"
@@ -414,7 +504,7 @@ EOF
     # Wallpapers + the symlink Background.qml reads (else black desktop).
     if [[ -d $TARGET/usr/share/omnios/wallpapers ]]; then
       mkdir -p "$home/Pictures/Wallpapers"
-      cp -a "$TARGET/usr/share/omnios/wallpapers/." "$home/Pictures/Wallpapers/" >>"$LOG" 2>&1 || true
+      cp -a "$TARGET/usr/share/omnios/wallpapers/." "$home/Pictures/Wallpapers/" >>"$LOG" 2>&1 || { err "Could not copy wallpapers"; unmount_target; exec 9>&-; return 1; }
       local first_wall
       # Prefer jpg/png: Quickshell 0.2.1 cannot decode webp.
       first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f \
@@ -516,16 +606,26 @@ WRAP
   mkdir -p "$TARGET/etc/dracut.conf.d"
   printf 'force_drivers+=" amdgpu i915 "\nomit_drivers+=" nouveau "\n' >"$TARGET/etc/dracut.conf.d/99-omnios-gpu.conf"
   say "Generating initramfs for $kver (this takes a few minutes)"
-  chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+  chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DRACUT_NO_XATTR=1 \
     /usr/bin/dracut --hostonly --force --kver "$kver" "/boot/initramfs-$kver.img" >>"$LOG" 2>&1 || {
       err "dracut failed; last log lines:"; tail -20 "$LOG"; unmount_target; exec 9>&-; return 1
     }
   # Generic fallback image (no hostonly filtering) as a rescue entry.
-  chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+  chroot "$TARGET" /usr/bin/env -i PATH=/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 DRACUT_NO_XATTR=1 \
     /usr/bin/dracut --no-hostonly --force --kver "$kver" "/boot/initramfs-$kver-fallback.img" >>"$LOG" 2>&1 || {
       err "fallback dracut failed; last log lines:"; tail -20 "$LOG"; unmount_target; exec 9>&-; return 1
     }
   rm -rf "$wrapdir"
+  # Dracut drops initrd-release into the target root and repoints os-release
+  # at it; both belong inside the initramfs only (systemd would boot the
+  # installed system in initrd mode).
+  rm -f "$TARGET/etc/initrd-release" "$TARGET/usr/lib/initrd-release"
+  if [[ -L $TARGET/usr/lib/os-release ]]; then
+    rm -f "$TARGET/usr/lib/os-release"
+    cp /usr/lib/os-release "$TARGET/usr/lib/os-release" >>"$LOG" 2>&1 || { err "Could not restore os-release"; unmount_target; exec 9>&-; return 1; }
+    ln -sfn ../usr/lib/os-release "$TARGET/etc/os-release"
+  fi
+  ln -sfn multi-user.target "$TARGET/usr/lib/systemd/system/default.target"
   initrd="$TARGET/boot/initramfs-$kver.img"
   local fallback_initrd="$TARGET/boot/initramfs-$kver-fallback.img"
   [[ -f $fallback_initrd ]] || { err "Fallback initramfs not found: $fallback_initrd"; unmount_target; exec 9>&-; return 1; }

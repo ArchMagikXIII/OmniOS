@@ -38,12 +38,22 @@ if [[ -f $BASE_META/index.tsv ]]; then
     as_root cp -f "$BASE_META/$bfile" "$HERE/../work/repo/$bfile"
   done < "$BASE_META/index.tsv"
 fi
+# Drop recipe-built packages a base package now shadows or supersedes, so
+# stale recipe copies cannot shadow the base .omni in the repo index.
+if [[ -x $HERE/../packages/clean-repo.sh ]]; then
+  as_root "$HERE/../packages/clean-repo.sh"
+fi
 as_root mkdir -p "$ROOTFS/var/lib/omni" "$ROOTFS/opt/omnios/repo"
 as_root python3 - "$ROOTFS" "$HERE/base-packages.list" "$BASE_META" <<'PY'
 import hashlib, json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-names = [l.split()[0] for l in pathlib.Path(sys.argv[2]).read_text().splitlines()
-         if l.strip() and not l.startswith("#")]
+_namevers = []
+for l in pathlib.Path(sys.argv[2]).read_text().splitlines():
+    parts = l.split()
+    if parts and not l.startswith("#"):
+        _namevers.append((parts[0], parts[1] if len(parts) > 1 else ""))
+names = [n for n, _v in _namevers]
+listed_version = dict(_namevers)
 meta = pathlib.Path(sys.argv[3])
 db_path = root / "var/lib/omni/installed.json"
 db = {}
@@ -77,7 +87,10 @@ for n in names:
             owners[rel] = n
 for n in names:
     if n not in entries:
-        db[n] = {"version": "base", "files": [], "base": True}
+        # No .omni was packed for this package (skipped/failed step): record
+        # its listed version, not the placeholder "base", so it is not stuck
+        # at a fictitious version forever.
+        db[n] = {"version": listed_version.get(n) or "base", "files": [], "base": True}
         continue
     ver, files = entries[n]
     owned = [rel for rel in files if owners.get(rel) == n

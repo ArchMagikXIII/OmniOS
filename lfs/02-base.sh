@@ -102,7 +102,19 @@ if [[ ${1:-} != --in-chroot ]]; then
   # Temporary bootstrap tools (bash/make/coreutils/perl...) cross-built.
   ROOTFS="$ROOTFS" SRC_DIR="$SRC_DIR" "$HERE/bootstrap-tools.sh" || \
     { echo "bootstrap-tools failed; fix and re-run 02-base.sh" >&2; exit 1; }
-  cp -a "$HERE/../rootfs-overlay/." "$ROOTFS/" 2>/dev/null || true
+  # rootfs-overlay also holds desktop-package payload (Plymouth/SDDM
+  # themes and configs, MagikOS shell, wallpapers). Those files are owned
+  # by .omni packages; planting them in the base rootfs leaves them unowned
+  # and omni refuses to overwrite them when the packages are installed.
+  tar -C "$HERE/../rootfs-overlay" \
+    --exclude=./etc/plymouth \
+    --exclude=./etc/sddm.conf.d \
+    --exclude=./etc/systemd/system/sddm.service.d \
+    --exclude=./usr/share/plymouth \
+    --exclude=./usr/share/sddm \
+    --exclude=./usr/share/magikos \
+    --exclude=./usr/share/omnios/wallpapers \
+    -cf - . | tar -C "$ROOTFS" -xf - 2>/dev/null || true
   # CA bundle seed (proper ca-certificates package is a later phase; the
   # host bundle makes in-chroot https fetches work during the build).
   mkdir -p "$ROOTFS/etc/ssl/certs"
@@ -179,9 +191,17 @@ if [[ ${1:-} != --in-chroot ]]; then
     exit $rc
   elif command -v bwrap >/dev/null; then
     echo "==> entering rootfs via bubblewrap (rootless)"
-    bwrap --unshare-user --uid 0 --gid 0 \
+    # Builds need a large /tmp. Use a disk-backed dir when asked (a tmpfs
+    # /tmp can fill RAM on full base builds).
+    if [[ -n ${OMNIOS_BUILD_TMP:-} ]]; then
+      mkdir -p "$OMNIOS_BUILD_TMP"
+      TMP_MOUNT=(--bind "$OMNIOS_BUILD_TMP" /tmp)
+    else
+      TMP_MOUNT=(--tmpfs /tmp)
+    fi
+    bwrap --unshare-user --uid 0 --gid 0 --cap-add CAP_DAC_OVERRIDE \
       --bind "$ROOTFS" / --dev /dev --proc /proc --ro-bind /sys /sys \
-      --tmpfs /tmp --tmpfs /run \
+      "${TMP_MOUNT[@]}" --tmpfs /run \
       /tools/bin/env -i "${RUN_ENV[@]}" \
       /tools/bin/bash /root/02-base.sh --in-chroot
     exit $?
@@ -266,8 +286,17 @@ build_one() { # build_one <name> <version>
           ./configure --prefix=/usr --without-bash-malloc \
           --with-installed-readline --bindir=/usr/bin && make && make install ;;
       perl)
+        # glibc (and its localedef) is built after perl, so in a clean build
+        # there is no locale archive yet. Configure's LC_ALL probe then falls
+        # back to positional notation (all undef), which locale.c fails to
+        # compile. glibc uses name=value pairs, so set that result in the
+        # generated config before building (a -D flag is overwritten by the
+        # probe).
         ./Configure -des -Dprefix=/usr -Dusethreads -Duseshrplib \
-          -Doptimize="-O2" && make && make install ;;
+          -Doptimize="-O2" \
+          && sed -i 's|^/\*#define PERL_LC_ALL_USES_NAME_VALUE_PAIRS.*|#define PERL_LC_ALL_USES_NAME_VALUE_PAIRS|' config.h \
+          && sed -i "s/^d_perl_lc_all_uses_name_value_pairs=.*/d_perl_lc_all_uses_name_value_pairs='define'/" config.sh \
+          && make && make install ;;
       pkgconf)
         ./configure --prefix=/usr \
           --with-pkg-config-dir=/usr/lib/pkgconfig:/usr/share/pkgconfig \
@@ -378,6 +407,34 @@ PY
           --disable-static --with-group-name-max-length=32 \
           && make && make install ;;
       util-linux)
+        # systemd 257's getty units pass "-" and let agetty resolve the tty
+        # from stdin. If that lookup fails (no tty on stdin), 2.40.4 leaves
+        # op->tty NULL and strncmp(op->tty, "tty", 3) segfaults in glibc's
+        # __strncmp_sse2. Backport upstream commit bd6c104f ("agetty: fix
+        # stdin conversion to tty name", included in util-linux 2.41).
+        patch -p1 <<'PATCH'
+--- a/term-utils/agetty.c
++++ b/term-utils/agetty.c
+@@ -928,11 +928,15 @@ static void parse_args(int argc, char **argv, struct options *op)
+ 
+ 	/* resolve the tty path in case it was provided as stdin */
+ 	if (strcmp(op->tty, "-") == 0) {
++		int fd;
++		const char *name = op->tty;
++
+ 		op->tty_is_stdin = 1;
+-		int fd = get_terminal_name(NULL, &op->tty, NULL);
+-		if (fd < 0) {
++		fd = get_terminal_name(NULL, &name, NULL);
++		if (fd >= 0)
++			op->tty = name;	/* set real device name */
++		else
+ 			log_warn(_("could not get terminal name: %d"), fd);
+-		}
+ 	}
+ 
+ 	/* On virtual console remember the line which is used for */
+PATCH
         ./configure --prefix=/usr --disable-nls --disable-liblastlog2 \
           --disable-makeinstall-chown --without-python --disable-static \
           && make && make install ;;
@@ -423,12 +480,17 @@ PY
           -Dbpf-framework=false \
           && ninja -C build && ninja -C build install ;;
       dbus)
+        # post_install chowns the launch helper to root:messagebus. A rootless
+        # user-namespace build does not map gid 106, so that chown fails with
+        # EINVAL: tolerate it and set the setuid mode here instead.
+        sed -i 's/^            os.chown(exe_path, 0, dbus_user_data.pw_gid)/            try: os.chown(exe_path, 0, dbus_user_data.pw_gid)\n            except OSError: pass/' meson_post_install.py
         meson setup build --prefix=/usr --buildtype=plain \
           -Dinstalled_tests=false -Dmodular_tests=disabled \
           -Ddoxygen_docs=disabled -Dducktype_docs=disabled \
           -Dxml_docs=disabled -Dselinux=disabled -Dapparmor=disabled \
           -Dlibaudit=disabled -Dsystemd=enabled \
-          && ninja -C build && ninja -C build install ;;
+          && ninja -C build && ninja -C build install \
+          && chmod 4750 /usr/libexec/dbus-daemon-launch-helper ;;
       duktape)
         make -f Makefile.sharedlibrary && \
           make -f Makefile.sharedlibrary install INSTALL_PREFIX=/usr LIBDIR=/lib ;;
@@ -557,6 +619,11 @@ PY
       dracut)
         ./configure --prefix=/usr --sysconfdir=/etc --disable-documentation \
           && make && make install ;;
+      gzip)
+        # zgrep's configure runs with /tools/bin first in PATH and bakes
+        # that grep path into the script; rewrite it for the final rootfs.
+        ./configure --prefix=/usr && make && make install
+        sed -i "s|'/tools/bin/grep'|'/usr/bin/grep'|" /usr/bin/zgrep ;;
       *)
         if [[ -x configure ]]; then
           ./configure --prefix=/usr && make && make install
@@ -613,6 +680,9 @@ while read -r name ver urlt extra; do
     echo "WARNING: $name failed, continuing" >&2; failures=$((failures+1))
   fi
 done < /root/base-packages.list
+# Resolve cross-package file deletions and steals: later installs own a
+# path, and deleted paths leave every .files list and .omni archive.
+base_finalize || { echo "ERROR: base package finalize failed" >&2; exit 1; }
 # /usr/bin/cc -> gcc (LFS system config; many Makefiles default to cc).
 [[ -x /usr/bin/gcc ]] && ln -sfn gcc /usr/bin/cc
 # Many build scripts call plain `python` (CPython installs only python3).
@@ -640,7 +710,7 @@ polkitd:x:105:107:systemd PolicyKit Daemon:/run/polkitd:/usr/sbin/nologin
 sshd:x:106:65534::/var/empty/sshd:/usr/sbin/nologin
 EOF
 echo "root:x:19565:0:99999:7:::" > /etc/shadow; chmod 640 /etc/shadow
-cat > /etc/group <<EOF
+cat > /etc/group <<'EOF'
 root:x:0:
 bin:x:1:root
 sys:x:100:

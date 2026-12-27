@@ -31,11 +31,20 @@ gh auth status >/dev/null 2>&1 || {
   exit 1
 }
 
-# Upload exactly what index.txt lists (plus index.txt itself) so the release
-# can never serve a package the index does not mention. Each line can be a
-# bare filename or filename + SHA256 in either order.
-files=("$REPO/index.txt")
-declare -A want=([index.txt]=1)
+# Upload exactly what index.txt lists so the release can never serve a
+# package the index does not mention. Each line can be a bare filename or
+# filename + SHA256 in either order.
+#
+# Upload order is deliberate (the fixed "repo" tag is mutable): .omni
+# payloads first, then the public key and signatures, then index.txt, and
+# manifest.json (the generation-upgrade trigger) LAST, so a client can
+# never observe a manifest pointing at packages that have not landed yet.
+# Old release assets are intentionally kept: previous-generation packages
+# must stay downloadable for rollback and for systems still on that
+# generation. Prune assets by hand only after every supported generation
+# has moved past them.
+files=()
+declare -A want=()
 while IFS= read -r line; do
   line=${line%$'\r'}
   [[ -n $line ]] || continue
@@ -57,7 +66,18 @@ while IFS= read -r line; do
 done < "$REPO/index.txt"
 
 # Signed updates and generation upgrades need these files and the public key.
-for extra in index.txt.sig manifest.json manifest.json.sig omnios-release.pub; do
+# Order: pubkey + index signature, then index, then manifest + signature last.
+for extra in omnios-release.pub index.txt.sig; do
+  [[ -f $REPO/$extra ]] || {
+    echo "missing $REPO/$extra; run: make release-manifest" >&2
+    exit 1
+  }
+  files+=("$REPO/$extra")
+  want["$extra"]=1
+done
+files+=("$REPO/index.txt")
+want["index.txt"]=1
+for extra in manifest.json manifest.json.sig; do
   [[ -f $REPO/$extra ]] || {
     echo "missing $REPO/$extra; run: make release-manifest" >&2
     exit 1
@@ -82,17 +102,13 @@ if ! gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
     --latest=false
 fi
 
-echo "==> uploading ${#files[@]} files from $REPO to $GH_REPO release $TAG"
+echo "==> uploading ${#files[@]} files from $REPO to $GH_REPO release $TAG (manifest last)"
 gh release upload "$TAG" --repo "$GH_REPO" --clobber "${files[@]}"
 
-# Old packages removed from the index stay as release assets unless deleted;
-# drop them so the release mirrors the current repo.
-while IFS= read -r asset; do
-  [[ -n $asset ]] || continue
-  if [[ -z ${want[$asset]:-} ]]; then
-    echo "==> removing stale asset $asset"
-    gh release delete-asset "$TAG" "$asset" --repo "$GH_REPO" --yes
-  fi
-done < <(gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null || true)
+# NOTE: assets from previous generations are deliberately NOT deleted.
+# Rollback and stragglers on older generations still need them; the signed
+# index/manifest-chain checks in omni refuse stale generations regardless
+# of what assets remain. Delete old assets manually once no supported
+# generation can reference them.
 
 echo "==> update repo URL: https://github.com/$GH_REPO/releases/download/$TAG"

@@ -458,3 +458,49 @@
 - **Not yet re-run:** full TUI/Calamares install from this ISO, and the
   ON-screen TUI installer (verified only by the boot log, not by
   driving the text UI).
+
+## 2026-12-27 — audit fixes (OmniPM 0.55.60), dracut sysroot pollution, emergency-mode fix
+
+- **Image:** `iso/release/omnios-0.1.0-x86_64.iso`
+- **SHA256:** `e1be0057bd0b15d03d108f561c86043b539f53512b95e12f61d467d2f3984df8`
+- **Code:** OmniOS working tree on HEAD `d45e664` (uncommitted at time of
+  proof; re-run `make release-manifest` after committing). OmniPM pin
+  `OMNIPM_COMMIT=c01849cd0404bfbdb8dc27c42e43ce5f57e8a44b` (v0.55.60,
+  pushed to OmniPM main). Repo generation 9 (188 packages, 88 flagged
+  base), `min_omnipm_version=0.55.60`, kernel 6.12.8 recorded;
+  `make-release-manifest --check` passes.
+- **Audit (2026-12-25 review) applied:** generation upgrades are now
+  generation *sets*, not catalog installs (explicit manifest
+  `install`/`remove`, replay/chain/downgrade refused in the plan,
+  preflight before touching `/`, per-package base rights, protected
+  `etc/omni/keys/*` paths, honest snapshot-file rollback, private-key
+  refusal, required `--key` file, adoption gating, cache metadata bound
+  to the signed index). OmniOS side: manifest kernel/min/base fields,
+  publish uploads packages first and manifest last and keeps old
+  generation assets, pipx wheels pinned to real PyPI URLs + baseline
+  hashes (verified: download hashes match, `pipx 1.22.0` runs, payload
+  under `usr/lib/python3.13/site-packages`), TOFU baseline priority and
+  no chroot copy-back merge, `make clean` keeps `work/keys/`,
+  clean-repo shadow detection by package name, base-pkg
+  deletion/steal finalization, installers record the shipped
+  generation in `/etc/omni/generation.json` and fail closed on missing
+  ESP copies; GUI Limine entries only when Calamares is present.
+- **Emergency-mode regression (intermediate ISO `91a56296…`) diagnosed
+  and fixed:** a dracut run in the sysroot had polluted the built rootfs
+  with `/etc/initrd-release`, `os-release -> initrd-release`, and
+  `default.target -> initrd.target`, so PID 1 booted `initrd.target`
+  and dropped to the maintenance shell. `lfs/03-boot.sh`,
+  `tools/make-base-squashfs.sh`, `iso/build-iso.sh`, and both installers
+  now scrub/restore all three after every dracut generation; verified
+  absent/correct in both `omnios.squashfs` and the embedded
+  `base.squashfs`.
+- **Boot checks (QEMU/KVM, 4 GiB, USB tablet + virtio-net):** default
+  Limine entry reached `omnios login:` under both OVMF/UEFI and SeaBIOS
+  with no emergency mode and no `agetty` segfault; intermediate ISO
+  reproduced the emergency loop (`initrd-switch-root` failure) before
+  the fix.
+- **Not yet re-run:** x360 bare-metal install/upgrade proof (adopt,
+  signed upgrade, tamper refusal) and a full TUI/Calamares install from
+  this ISO. Do not run `omni upgrade` on bare metal until that proof is
+  recorded; `omni update` against the signed index remains the safer
+  path.

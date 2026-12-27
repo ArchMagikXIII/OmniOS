@@ -40,7 +40,9 @@ if [[ $EUID -eq 0 ]]; then
 else
   command -v bwrap >/dev/null || { echo "need root or bubblewrap" >&2; exit 1; }
   run_root() {
-    bwrap --unshare-user --uid 0 --gid 0 \
+    # CAP_DAC_OVERRIDE lets dracut's root-only 000-mode files (etc/shadow)
+    # be read by cpio inside the user namespace.
+    bwrap --unshare-user --uid 0 --gid 0 --cap-add CAP_DAC_OVERRIDE \
       --bind "$ROOTFS" / --dev /dev --proc /proc --ro-bind /sys /sys \
       --tmpfs /tmp --tmpfs /run "$@"
   }
@@ -101,11 +103,29 @@ install_items+=" /usr/share/plymouth/themes/omnios/omnios.plymouth "
 EOF
 fi
 if run_root /usr/bin/bash -c 'command -v dracut >/dev/null'; then
-  run_root /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root \
+  run_root /usr/bin/env -i PATH=/usr/bin:/usr/sbin HOME=/root DRACUT_NO_XATTR=1 \
     dracut --force --kver "$LINUX_VER" "/boot/initramfs-$LINUX_VER.img"
 else
   echo "WARNING: dracut not in rootfs; run lfs/build-base.sh first, then re-run 03-boot.sh" >&2
 fi
+# Dracut generation drops /usr/lib/initrd-release (and an /etc/initrd-release
+# symlink) into the target root and repoints os-release at it. Those belong
+# inside the initramfs only: systemd treats any root containing
+# /etc/initrd-release as initrd mode, boots initrd.target, and
+# initrd-switch-root fails -> emergency shell.
+rm -f "$ROOTFS/etc/initrd-release" "$ROOTFS/usr/lib/initrd-release"
+if [[ -L $ROOTFS/usr/lib/os-release ]]; then
+  rm -f "$ROOTFS/usr/lib/os-release"
+  install -m644 "$HERE/../rootfs-overlay/etc/os-release" "$ROOTFS/usr/lib/os-release"
+  ln -sfn ../usr/lib/os-release "$ROOTFS/etc/os-release"
+fi
+# Same leak class: dracut generation repoints the sysroot default target at
+# initrd.target. The installed/live root must boot multi-user.target.
+ln -sfn multi-user.target "$ROOTFS/usr/lib/systemd/system/default.target"
+# Regenerate the loader cache in the sysroot: a cache generated mid-build
+# can be stale/incomplete (observed missing libpython3.13), which leaves a
+# fresh target unable to exec python3 until first-boot ldconfig.service.
+run_root /sbin/ldconfig 2>/dev/null || true
 if [[ $EUID -eq 0 ]]; then
   umount -R "$ROOTFS/dev" 2>/dev/null || true
   umount -R "$ROOTFS/sys" 2>/dev/null || true

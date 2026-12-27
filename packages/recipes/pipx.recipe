@@ -5,21 +5,23 @@ PKGDESC="pipx: install and run Python applications in isolated environments"
 # full dependency set avoids the broken/partial pipx installs seen when pipx
 # is dropped onto the system Python by hand.
 NO_FETCH=1
-WHEELS="pipx-1.22.0-py3-none-any.whl
-argcomplete-3.9.3-py3-none-any.whl
-filelock-4.7.0-py3-none-any.whl
-packaging-26.4-py3-none-any.whl
-platformdirs-4.16.0-py3-none-any.whl
-userpath-1.9.2-py3-none-any.whl
-click-8.5.1-py3-none-any.whl"
+WHEELS="
+pipx-1.22.0-py3-none-any.whl|https://files.pythonhosted.org/packages/99/31/afd5f41bcde8877a0c1e0d06f717ca60993b13ce074fed9e44ebd5da8647/pipx-1.22.0-py3-none-any.whl
+argcomplete-3.9.3-py3-none-any.whl|https://files.pythonhosted.org/packages/9a/7a/e32fbe6c4ef02934fa1188035039d5bc9d5b8928c8e8d4f74ab78bd31e9c/argcomplete-3.9.3-py3-none-any.whl
+filelock-4.7.0-py3-none-any.whl|https://files.pythonhosted.org/packages/98/67/9a25620cfe8714d1cbc824dfa137726f51c3f96907d03481d59dc4b9a826/filelock-4.7.0-py3-none-any.whl
+packaging-26.4-py3-none-any.whl|https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl
+platformdirs-4.16.0-py3-none-any.whl|https://files.pythonhosted.org/packages/f3/6a/0fa5bfa0587d7d9285b6d07bfbd1b27bd73cfd934119bd58998e77550c4d/platformdirs-4.16.0-py3-none-any.whl
+userpath-1.9.2-py3-none-any.whl|https://files.pythonhosted.org/packages/43/99/3ec6335ded5b88c2f7ed25c56ffd952546f7ed007ffb1e1539dc3b57015a/userpath-1.9.2-py3-none-any.whl
+click-8.5.1-py3-none-any.whl|https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl"
 build() {
   local site="$DESTDIR/$(target_python_site)"
   mkdir -p "$site" "$DESTDIR/usr/bin"
-  local w
-  for w in $WHEELS; do
-    fetch_source "https://files.pythonhosted.org/packages/0/0/0/$w" "$w"
+  local w url
+  while IFS='|' read -r w url; do
+    [[ -n $w ]] || continue
+    fetch_source "$url" "$w"
     python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$SOURCES/$w" "$site"
-  done
+  done <<<"$WHEELS"
   cat > "$DESTDIR/usr/bin/pipx" <<'EOF'
 #!/bin/sh
 exec python3 -m pipx "$@"

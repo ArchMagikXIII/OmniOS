@@ -55,9 +55,21 @@ fetch_source() { # fetch_source <url> <file> [sha256]
     # In dogfood/chroot builds the packages/ tree is copied flat into
     # /tmp/omnios-packages, so SHA256SUMS sits at the tree root.
     [[ -f $baseline ]] || baseline="$OMNIOS_ROOT/SHA256SUMS"
-    local hash recorded
+    local hash recorded base_hash work_hash
     hash=$(sha256sum "$SOURCES/$file" | awk '{print $1}')
-    recorded=$( { [[ -f $baseline ]] && cat "$baseline"; [[ -f $manifest ]] && cat "$manifest"; } | awk -v f="$file" '$2 == f {print $1}' | tail -1 )
+    # The checked-in baseline is authoritative. The local work manifest is
+    # only a fallback for entries the baseline lacks, and any disagreement
+    # between the two is fatal (a stale work/SHA256SUMS must never override
+    # the reviewed baseline).
+    base_hash=""; work_hash=""
+    [[ -f $baseline ]] && base_hash=$(awk -v f="$file" '$2 == f {print $1}' "$baseline" | tail -1)
+    [[ -f $manifest ]] && work_hash=$(awk -v f="$file" '$2 == f {print $1}' "$manifest" | tail -1)
+    if [[ -n $base_hash && -n $work_hash && $base_hash != "$work_hash" ]]; then
+      echo "CHECKSUM BASELINE CONFLICT for $file: packages/SHA256SUMS=$base_hash work/SHA256SUMS=$work_hash" >&2
+      echo "The checked-in baseline wins; remove the stale entry from $manifest." >&2
+      exit 1
+    fi
+    recorded=${base_hash:-$work_hash}
     if [[ -z $recorded ]]; then
       echo "NO PINNED CHECKSUM for $file" >&2
       echo "Add SHA256=\"$hash\" to its recipe (or a line to packages/SHA256SUMS) after review." >&2
@@ -79,7 +91,11 @@ target_python_site() { # -> usr/lib/pythonX.Y/site-packages for the target
   # In dogfood mode OMNIOS_ROOT is inside the target rootfs, so python3
   # there is the target interpreter; in host mode versions.env wins.
   [[ -n $v ]] || v=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
-  printf 'usr/lib/python%s/site-packages' "${v%.*}"
+  # Normalize to major.minor from either "3.13.1" (versions.env) or "3.13"
+  # (interpreter fallback): the old ${v%.*} turned the fallback "3.13"
+  # into "3", yielding usr/lib/python3/site-packages in chroot builds.
+  v=$(printf '%s' "$v" | cut -d. -f1,2)
+  printf 'usr/lib/python%s/site-packages' "$v"
 }
 
 unpack_source() { # unpack_source <file> -> $SRCDIR
@@ -132,8 +148,12 @@ pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.om
     scriptlet > "$DESTDIR/.INSTALL"
   fi
   local out="$REPO/$PKGNAME-$PKGVER.omni"
-  ( cd "$DESTDIR" && tar --sort=name --owner=0 --group=0 --numeric-owner \
-      -I 'zstd -19 -T0 -q' -cf "$out" . )
+  # Exclude the top-level "./" directory entry: OmniPM's _safe_members()
+  # rejects ""." members, and package archives must install cleanly.
+  ( cd "$DESTDIR" && find . -mindepth 1 -print0 | LC_ALL=C sort -z | \
+      tar --null --verbatim-files-from --no-recursion \
+      --owner=0 --group=0 --numeric-owner \
+      -I 'zstd -19 -T0 -q' -cf "$out" -T - )
   # Keep exactly one build per package in the repo: stale versions would
   # shadow the freshly packed one during omni version resolution.
   find "$REPO" -maxdepth 1 -name "$PKGNAME-*.omni" ! -name "$(basename "$out")" -delete

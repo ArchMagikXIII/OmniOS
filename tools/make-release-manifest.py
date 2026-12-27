@@ -4,7 +4,17 @@
 Writes work/repo/index.txt with inline ``<sha256>  <file>.omni`` digests and
 an OpenSSL detached signature (index.txt.sig) for `omni update`. It also
 builds work/repo/manifest.json with every package's name, version, filename
-and SHA256, and signs it (manifest.json.sig) for `omni upgrade`.
+and SHA256 (the release *catalog*), plus the generation fields `omni
+upgrade` needs: ``kernel``, ``min_omnipm_version``, ``config_version``, a
+per-package ``base`` flag, and explicit ``install``/``remove`` lists.
+
+The manifest is a catalog, NOT the generation package set: a generation
+upgrade only upgrades packages already installed on the target, installs
+the explicit ``install`` adds, and applies the explicit ``remove`` list.
+Base packages (from work/repo/base-packages.tsv) are flagged ``base`` and
+are the only packages granted replace/base rights during an upgrade.
+Use ``--install NAME`` / ``--remove NAME`` (repeatable) to declare the
+adds/removes for the new generation.
 
 The first run also creates the release key pair:
   private: work/keys/omnios-release.pem   (never commit or publish this)
@@ -151,6 +161,31 @@ def versions_value(key: str) -> str:
     return ""
 
 
+def base_package_names(repo: Path) -> set[str]:
+    """Names of base packages recorded by lfs/base-pkg.sh, if present."""
+    tsv = repo / "base-packages.tsv"
+    names: set[str] = set()
+    if tsv.is_file():
+        for line in tsv.read_text(encoding="utf-8", errors="replace").splitlines():
+            name = line.split("\t", 1)[0].strip()
+            if name:
+                names.add(name)
+    return names
+
+
+def omnipm_version() -> str:
+    """OmniPM version for min_omnipm_version (sibling checkout preferred)."""
+    pinned = versions_value("OMNIPM_VERSION")
+    if pinned:
+        return pinned
+    init = ROOT.parent / "OmniPM" / "omni" / "__init__.py"
+    if init.is_file():
+        for line in init.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith("__version__"):
+                return line.split("=", 1)[1].strip().strip("\"'")
+    return ""
+
+
 def previous_manifest(repo: Path) -> dict | None:
     path = repo / "manifest.json"
     if not path.is_file():
@@ -266,6 +301,40 @@ def check_repo(repo: Path, pubkey: Path) -> int:
             "manifest.json and index.txt list different packages "
             f"(missing from manifest: {missing[:5]}, extra: {extra[:5]})"
         )
+    base_names = base_package_names(repo)
+    if base_names:
+        for item in packages:
+            want_base = item["name"] in base_names
+            if bool(item.get("base")) != want_base:
+                fail(
+                    f"manifest base flag for {item['name']} is {item.get('base')!r}, "
+                    f"expected {want_base} from base-packages.tsv; "
+                    "re-run: make release-manifest"
+                )
+    install_list = manifest.get("install") or []
+    if not isinstance(install_list, list) or not all(
+        isinstance(n, str) for n in install_list
+    ):
+        fail("manifest 'install' must be a list of package names")
+    for name in install_list:
+        if name not in seen_names:
+            fail(f"manifest 'install' lists {name}, which is not in the catalog")
+    remove_list = manifest.get("remove") or []
+    if not isinstance(remove_list, list) or not all(
+        isinstance(n, str) for n in remove_list
+    ):
+        fail("manifest 'remove' must be a list of package names")
+    kernel = manifest.get("kernel")
+    if not isinstance(kernel, dict) or not kernel.get("version") or not kernel.get("package"):
+        fail(
+            "manifest.json lacks kernel {version, package}; "
+            "re-run: make release-manifest"
+        )
+    if not str(manifest.get("min_omnipm_version") or "").strip():
+        fail(
+            "manifest.json lacks min_omnipm_version; re-run: make release-manifest "
+            "(needs the sibling ../OmniPM checkout or OMNIPM_VERSION in versions.env)"
+        )
     pin = versions_value("OMNIPM_COMMIT")
     if pin and manifest.get("omnipm_pin") != pin:
         fail(
@@ -297,6 +366,13 @@ def main() -> int:
                     help="manifest generation (default: previous manifest + 1, or 1)")
     ap.add_argument("--commit", default=git_commit(),
                     help="OmniOS commit recorded in the manifest (default: git HEAD)")
+    ap.add_argument("--install", action="append", default=[],
+                    metavar="NAME",
+                    help="package this generation adds to systems (repeatable; "
+                         "default: add nothing - upgrades only touch installed packages)")
+    ap.add_argument("--remove", action="append", default=[],
+                    metavar="NAME",
+                    help="package this generation removes from systems on upgrade (repeatable)")
     ap.add_argument("--check", action="store_true",
                     help="verify index, manifest, signatures and hashes without writing")
     args = ap.parse_args()
@@ -336,9 +412,10 @@ def main() -> int:
     else:
         previous_generation = prev_gen
 
-    packages: list[dict[str, str]] = []
+    packages: list[dict[str, object]] = []
     index_rows: list[tuple[str, str]] = []
     seen: set[str] = set()
+    base_names = base_package_names(repo)
     for filename, indexed_sha in index_entries(index):
         pkg = repo / filename
         if not pkg.is_file():
@@ -359,16 +436,35 @@ def main() -> int:
             "version": version,
             "file": filename,
             "sha256": digest,
+            "base": name in base_names,
         })
-    packages.sort(key=lambda item: item["name"])
+    packages.sort(key=lambda item: str(item["name"]))
     index_rows.sort(key=lambda item: item[0])
 
+    install_names = sorted(set(args.install))
+    remove_names = sorted(set(args.remove))
+    for name in install_names:
+        if name not in seen:
+            fail(f"--install {name} is not in the package catalog")
+    overlap = sorted(set(install_names) & set(remove_names))
+    if overlap:
+        fail(f"package(s) listed in both --install and --remove: {overlap}")
+
+    linux_ver = versions_value("LINUX_VER")
     manifest = {
         "generation": generation,
         "omnios_commit": args.commit.strip(),
         "omnipm_pin": versions_value("OMNIPM_COMMIT"),
+        "min_omnipm_version": omnipm_version(),
+        "config_version": versions_value("CONFIG_VERSION") or "1",
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "previous_generation": previous_generation,
+        "kernel": (
+            {"version": linux_ver, "package": "linux-omnios", "sha256": ""}
+            if linux_ver else None
+        ),
+        "install": install_names,
+        "remove": remove_names,
         "packages": packages,
     }
 

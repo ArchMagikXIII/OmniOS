@@ -265,9 +265,21 @@ def run():
                 "refusing to report success for an install with no packages")
     dest = os.path.join(root, "opt/omnios/repo")
     os.makedirs(dest, exist_ok=True)
-    for f in glob.glob(os.path.join(live_repo, "*.omni")) + \
-            glob.glob(os.path.join(live_repo, "index.txt")):
+    repo_files = glob.glob(os.path.join(live_repo, "*.omni"))
+    for name in ("index.txt", "index.txt.sig", "manifest.json",
+                 "manifest.json.sig"):
+        p = os.path.join(live_repo, name)
+        if os.path.isfile(p):
+            repo_files.append(p)
+    for f in repo_files:
         shutil.copy2(f, dest)
+    # The release public key travels with the repo; trust it in the target.
+    pub = os.path.join(live_repo, "omnios-release.pub")
+    if os.path.isfile(pub):
+        keys = os.path.join(root, "etc/omni/keys")
+        os.makedirs(keys, exist_ok=True)
+        shutil.copyfile(pub, os.path.join(keys, "omnios-release.pub"))
+        os.chmod(os.path.join(keys, "omnios-release.pub"), 0o644)
     libcalamares.utils.debug(f"omnios: copied offline repo from {live_repo}")
 
     # Manual/LUKS layouts are unsupported: this job assumes a FAT /boot
@@ -298,6 +310,13 @@ def run():
         wanted += WM_PACKAGES[wm][:0]  # DE carries its own WM; still recorded
     # Deduplicate, keep order
     wanted = list(dict.fromkeys(wanted))
+    # Refresh the target loader cache before running its python3/omni: a
+    # stale shipped ld.so.cache (missing e.g. libpython) otherwise makes
+    # every chroot binary fail to load on a fresh target.
+    r_ld = _chroot(root, ["/usr/sbin/ldconfig"])
+    if r_ld.returncode != 0:
+        return ("ldconfig failed in target",
+                (r_ld.stdout or "") + (r_ld.stderr or ""))
     for pkg in wanted:
         r = _chroot(root, ["/usr/bin/omni", "install", "--yes", pkg])
         libcalamares.utils.debug(f"omnios: omni install {pkg} rc={r.returncode} {r.stdout} {r.stderr}")
@@ -318,6 +337,10 @@ def run():
             if txt and not txt.endswith("\n"):
                 fh.write("\n")
             fh.write(UPDATE_REPO + "\n")
+
+    # 2c. record the installed generation so `omni upgrade --plan` works
+    # without a manual `--adopt` on the new system.
+    _write_generation_marker(root, dest)
 
     # 3+4. plant default-user config, set Fish shell + chosen terminal
     if username:
@@ -571,6 +594,9 @@ def run():
             if depmod_err is None:
                 denv = dict(os.environ)
                 denv["PATH"] = "/tmp/dracut-bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                # Base cp lacks xattr support; tell dracut to omit xattr
+                # from its --preserve flags so keymap copies succeed.
+                denv["DRACUT_NO_XATTR"] = "1"
                 dracut_r = _run(["chroot", root, "/usr/bin/dracut", "--hostonly", "--force", "--kver", kver,
                                  f"/boot/initramfs-{kver}.img"], env=denv)
                 libcalamares.utils.debug(f"omnios: dracut --kver {kver} rc={dracut_r.returncode} {dracut_r.stdout} {dracut_r.stderr}")
@@ -585,6 +611,26 @@ def run():
         finally:
             _run(["umount", "-l", devdir])
             shutil.rmtree(wrapdir, ignore_errors=True)
+            # Dracut drops initrd-release into the target root and repoints
+            # os-release at it; both belong inside the initramfs only
+            # (systemd would boot the installed system in initrd mode and
+            # fail at initrd-switch-root).
+            for stale in ("etc/initrd-release", "usr/lib/initrd-release"):
+                p = os.path.join(root, stale)
+                if os.path.islink(p) or os.path.isfile(p):
+                    os.unlink(p)
+            osrel = os.path.join(root, "usr/lib/os-release")
+            if os.path.islink(osrel):
+                os.unlink(osrel)
+                shutil.copyfile("/usr/lib/os-release", osrel)
+                etc_osrel = os.path.join(root, "etc/os-release")
+                if os.path.islink(etc_osrel) or os.path.isfile(etc_osrel):
+                    os.unlink(etc_osrel)
+                os.symlink("../usr/lib/os-release", etc_osrel)
+            default_link = os.path.join(root, "usr/lib/systemd/system/default.target")
+            if os.path.islink(default_link) or os.path.isfile(default_link):
+                os.unlink(default_link)
+            os.symlink("multi-user.target", default_link)
         if depmod_err is not None:
             return (f"depmod failed for kernel {kver}", depmod_err)
         if dracut_r is None or dracut_r.returncode != 0:
@@ -607,6 +653,81 @@ def run():
     if err:
         return err
     return None
+
+
+def _write_generation_marker(root, repo_dir):
+    """Write <root>/etc/omni/generation.json for the shipped generation.
+
+    Uses the signed manifest in the target repo when present. Without a
+    manifest (older live media) it records an adopted generation-0 baseline
+    so upgrades are still possible; the chain check is skipped for adopted
+    systems in omni.
+    """
+    import datetime
+    import hashlib
+    manifest_path = os.path.join(repo_dir, "manifest.json")
+    state = None
+    try:
+        raw = open(manifest_path, "rb").read()
+        m = json.loads(raw.decode("utf-8"))
+        if isinstance(m, dict) and isinstance(m.get("generation"), int) \
+                and not isinstance(m.get("generation"), bool):
+            kernel = m.get("kernel")
+            state = {
+                "generation": m["generation"],
+                "omnios_commit": str(m.get("omnios_commit") or ""),
+                "omnipm_version": "",
+                "omnipm_commit": "",
+                "manifest_sha256": hashlib.sha256(raw).hexdigest(),
+                "installed_at": datetime.datetime.now(
+                    datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "kernel": str(kernel.get("version") or "")
+                if isinstance(kernel, dict) else "",
+                "previous_generation": m.get("previous_generation"),
+                "backup": None,
+            }
+    except Exception as exc:
+        libcalamares.utils.debug(f"omnios: no usable manifest for generation marker: {exc}")
+    if state is None:
+        state = {
+            "generation": 0,
+            "omnios_commit": "adopted",
+            "omnipm_version": "",
+            "omnipm_commit": "",
+            "manifest_sha256": None,
+            "installed_at": datetime.datetime.now(
+                datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "kernel": "",
+            "previous_generation": None,
+            "backup": None,
+        }
+    try:
+        pin_file = os.path.join(root, "etc/omni/omnipm-commit")
+        if os.path.isfile(pin_file):
+            state["omnipm_commit"] = open(
+                pin_file, encoding="utf-8", errors="ignore").read().strip()
+    except OSError:
+        pass
+    for init in glob.glob(os.path.join(
+            root, "usr/lib/python*/site-packages/omni/__init__.py")):
+        try:
+            for line in open(init, encoding="utf-8", errors="ignore"):
+                if line.startswith("__version__"):
+                    state["omnipm_version"] = line.split("=", 1)[1].strip().strip("\"'")
+                    break
+        except OSError:
+            pass
+        if state["omnipm_version"]:
+            break
+    out = os.path.join(root, "etc/omni/generation.json")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(state, indent=2, sort_keys=True) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, out)
+    libcalamares.utils.debug(
+        f"omnios: recorded generation {state['generation']} in /etc/omni/generation.json")
 
 
 def _chosen_kver(root, kernel):
@@ -916,6 +1037,8 @@ def _install_limine(root, kernel, kver, firmware_type=None,
                 "the omnios job requires the automatic layout (separate FAT /boot); "
                 "manual layouts without one are unsupported")
 
+    fw = str(firmware_type).lower() if firmware_type else ""
+    uefi = fw in ("uefi", "efi")
     esp = None
     candidates = []
     if efi_mount_point:
@@ -937,6 +1060,18 @@ def _install_limine(root, kernel, kver, firmware_type=None,
         except (OSError, RuntimeError) as exc:
             return ("Failed to install Limine UEFI files on ESP", str(exc))
         libcalamares.utils.debug(f"omnios: installed Limine UEFI files on {esp}")
+    elif uefi:
+        # UEFI boot needs an ESP. /boot carrying EFI/BOOT is acceptable only
+        # when it is itself the ESP (no separate ESP mount point was expected);
+        # a named or mounted separate ESP that is missing is fatal.
+        expected = str(efi_mount_point or "").rstrip("/")
+        boot_has_efi = os.path.isfile(os.path.join(boot_dest, "EFI/BOOT/BOOTX64.EFI"))
+        if expected and expected not in ("/", "/boot") and not boot_has_efi:
+            return ("UEFI system partition is not mounted",
+                    f"expected the ESP at {expected}; refusing to report success for an unbootable UEFI install")
+        if not boot_has_efi:
+            return ("No UEFI system partition found",
+                    "UEFI install needs a FAT ESP with Limine; none is mounted at /boot or /boot/efi")
 
     # BIOS: install the Limine stage1/stage2 to the disk holding the root fs.
     # On GPT this also works when the machine is UEFI; keep both boot paths.
@@ -950,8 +1085,7 @@ def _install_limine(root, kernel, kver, firmware_type=None,
     # fallback loader is the boot path, so a BIOS failure is a warning.
     # (Calamares reports the firmware as "uefi"/"efi"/"bios" depending
     # on version; normalize before comparing.)
-    fw = str(firmware_type).lower() if firmware_type else ""
-    bios_fatal = fw not in ("uefi", "efi")
+    bios_fatal = not uefi
     if not disk:
         msg = "omnios: root device not found; Limine BIOS not installed"
         if bios_fatal:
