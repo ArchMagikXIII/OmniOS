@@ -18,10 +18,14 @@ Item {
   readonly property var idleConfig: shell && shell.shellConfig && shell.shellConfig.idle ? shell.shellConfig.idle : ({})
   readonly property int screensaverTimeoutSeconds: secondsFromConfig(idleConfig.screensaver, defaultScreensaverSeconds)
   readonly property int lockTimeoutSeconds: secondsFromConfig(idleConfig.lock, defaultLockSeconds)
-  readonly property int firstIdleTimeoutSeconds: Math.min(screensaverTimeoutSeconds, lockTimeoutSeconds)
-  readonly property int screensaverDelaySeconds: Math.max(0, screensaverTimeoutSeconds - firstIdleTimeoutSeconds)
-  readonly property int lockDelaySeconds: Math.max(0, lockTimeoutSeconds - firstIdleTimeoutSeconds)
-  readonly property bool idleEnabled: stayAwakeStateLoaded && !stayAwake
+  readonly property bool screensaverEnabled: screensaverTimeoutSeconds > 0
+  readonly property bool lockEnabled: lockTimeoutSeconds > 0
+  readonly property int firstIdleTimeoutSeconds: (screensaverEnabled && lockEnabled)
+    ? Math.min(screensaverTimeoutSeconds, lockTimeoutSeconds)
+    : (screensaverEnabled ? screensaverTimeoutSeconds : (lockEnabled ? lockTimeoutSeconds : 0))
+  readonly property int screensaverDelaySeconds: screensaverEnabled ? Math.max(0, screensaverTimeoutSeconds - firstIdleTimeoutSeconds) : 0
+  readonly property int lockDelaySeconds: lockEnabled ? Math.max(0, lockTimeoutSeconds - firstIdleTimeoutSeconds) : 0
+  readonly property bool idleEnabled: stayAwakeStateLoaded && !stayAwake && firstIdleTimeoutSeconds > 0
   readonly property string screensaverClass: "org.magikos.screensaver"
 
   property bool stayAwake: false
@@ -89,11 +93,15 @@ Item {
     root.screensaverStartedThisCycle = false
     resetScreensaverWindows()
 
-    if (root.screensaverDelaySeconds === 0) launchScreensaver()
-    else screensaverTimer.restart()
+    if (root.screensaverEnabled) {
+      if (root.screensaverDelaySeconds === 0) launchScreensaver()
+      else screensaverTimer.restart()
+    }
 
-    if (root.lockDelaySeconds === 0) lockSystem("lock-timeout-immediate")
-    else lockTimer.restart()
+    if (root.lockEnabled) {
+      if (root.lockDelaySeconds === 0) lockSystem("lock-timeout-immediate")
+      else lockTimer.restart()
+    }
   }
 
   function cancelIdleCycle(reason) {
