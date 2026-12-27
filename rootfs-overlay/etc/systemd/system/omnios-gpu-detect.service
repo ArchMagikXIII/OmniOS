@@ -1,0 +1,13 @@
+[Unit]
+Description=OmniOS GPU driver auto-detection
+DefaultDependencies=no
+After=systemd-udevd.service systemd-modules-load.service local-fs.target
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/omnios-gpu-detect --apply
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

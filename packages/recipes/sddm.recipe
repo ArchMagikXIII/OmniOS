@@ -12,7 +12,9 @@ build() {
   DESTDIR="$DESTDIR" cmake --install build
   # MagikOS drop-ins borrowed verbatim: theme=magikos->omnios, wayland/sway,
   # and the sddm.service.d wait-for-plymouth guard.
-  mkdir -p "$DESTDIR/etc/sddm.conf.d" "$DESTDIR/etc/systemd/system/sddm.service.d"
+  mkdir -p "$DESTDIR/etc/sddm" "$DESTDIR/etc/sddm.conf.d" "$DESTDIR/etc/systemd/system/sddm.service.d"
+  cp "$OMNIOS_ROOT/rootfs-overlay/etc/sddm/sway.conf" \
+     "$DESTDIR/etc/sddm/sway.conf"
   cp "$OMNIOS_ROOT/rootfs-overlay/etc/sddm.conf.d/10-wayland.conf" \
      "$DESTDIR/etc/sddm.conf.d/10-wayland.conf"
   sed 's/Current=magikos/Current=omnios/' \

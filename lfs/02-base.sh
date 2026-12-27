@@ -389,6 +389,10 @@ PY
       icu)
         # The icu4c tarball has the configure script in source/.
         cd source && ./configure --prefix=/usr && make && make install ;;
+      pcre2)
+        # Qt6 (SDDM, Quickshell) needs libpcre2-16 and fish needs libpcre2-32.
+        ./configure --prefix=/usr --enable-pcre2-16 --enable-pcre2-32 \
+          --enable-unicode && make && make install ;;
       libndp)
         # GitHub tag archive has no generated configure script.
         [[ -x configure ]] || autoreconf --force --install -I m4

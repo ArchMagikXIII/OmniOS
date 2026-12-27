@@ -371,7 +371,7 @@ def run():
             # Background.qml displays whatever
             # ~/.local/state/magikos/current/background points at; without
             # this symlink the desktop is black on first login.
-            # Prefer jpg/png: Quickshell 0.2.1's Qt image plugin cannot
+            # Prefer jpg/png first as a safe fallback for Qt image plugins:
             # decode webp ("Unsupported image format" -> black desktop).
             wallpapers = sorted(
                 (f for f in glob.glob(os.path.join(wall_dst, "*"))
@@ -474,24 +474,101 @@ def run():
         if r.returncode != 0:
             return ("systemd-sysusers failed in target",
                     (r.stdout or "") + (r.stderr or ""))
-    sddm_uid = sddm_gid = None
-    try:
-        for line in open(os.path.join(root, "etc/passwd"), encoding="utf-8", errors="ignore"):
-            f = line.strip().split(":")
-            if len(f) >= 4 and f[0] == "sddm":
-                sddm_uid, sddm_gid = int(f[2]), int(f[3])
-                break
-    except Exception:
-        pass
-    sddm_dir = os.path.join(root, "var/lib/sddm")
-    os.makedirs(sddm_dir, exist_ok=True)
-    if sddm_uid is not None:
-        os.chown(sddm_dir, sddm_uid, sddm_gid)
-        os.chmod(sddm_dir, 0o750)
-    else:
-        return ("sddm user not found in target passwd after sysusers",
-                "refusing to enable SDDM without its greeter home (/var/lib/sddm)")
-    _ensure_groups(root, ["wheel", "render", "seat", "network"])
+    if desktop == "magikos":
+        sddm_uid = sddm_gid = None
+        try:
+            for line in open(os.path.join(root, "etc/passwd"), encoding="utf-8", errors="ignore"):
+                f = line.strip().split(":")
+                if len(f) >= 4 and f[0] == "sddm":
+                    sddm_uid, sddm_gid = int(f[2]), int(f[3])
+                    break
+        except Exception:
+            pass
+        sddm_dir = os.path.join(root, "var/lib/sddm")
+        os.makedirs(sddm_dir, exist_ok=True)
+        if sddm_uid is not None:
+            os.chown(sddm_dir, sddm_uid, sddm_gid)
+            os.chmod(sddm_dir, 0o750)
+        else:
+            return ("sddm user not found in target passwd after sysusers",
+                    "refusing to enable SDDM without its greeter home (/var/lib/sddm)")
+        # Minimal greeter-only Sway config + software rendering scoped strictly
+        # to SDDM (the user's desktop session still gets hardware acceleration).
+        sddm_etc = os.path.join(root, "etc/sddm")
+        sddm_conf_d = os.path.join(root, "etc/sddm.conf.d")
+        os.makedirs(sddm_etc, exist_ok=True)
+        os.makedirs(sddm_conf_d, exist_ok=True)
+        with open(os.path.join(sddm_etc, "sway.conf"), "w", encoding="utf-8") as fh:
+            fh.write("# Minimal Sway compositor config for the SDDM login greeter.\n"
+                     "xwayland disable\n"
+                     "output * bg #1a1b26 solid_color\n")
+        with open(os.path.join(sddm_conf_d, "10-wayland.conf"), "w", encoding="utf-8") as fh:
+            fh.write("# MagikOS SDDM Wayland Configuration\n"
+                     "[General]\n"
+                     "DisplayServer=wayland\n"
+                     "GreeterEnvironment=QT_QUICK_BACKEND=software\n\n"
+                     "[Wayland]\n"
+                     "CompositorCommand=env WLR_RENDERER=pixman WLR_DRM_NO_ATOMIC=1 sway -c /etc/sddm/sway.conf\n")
+        # Smart Sway wrapper: hardware EGL by default, automatic pixman fallback
+        # on GPUs where EGL init fails (e.g. nouveau nvc0 -19, non-3D VMs).
+        sway_wrapper = os.path.join(root, "usr/bin/omnios-sway")
+        os.makedirs(os.path.dirname(sway_wrapper), exist_ok=True)
+        with open(sway_wrapper, "w", encoding="utf-8") as fh:
+            fh.write(
+                "#!/bin/sh\n"
+                'USER_WLR_RENDERER="${WLR_RENDERER:-}"\n'
+                "if [ -r /etc/omnios/gpu.env ]; then\n"
+                "  set -a\n"
+                "  . /etc/omnios/gpu.env\n"
+                "  set +a\n"
+                "fi\n"
+                "if [ -r /etc/omnios/gpu.env.local ]; then\n"
+                "  set -a\n"
+                "  . /etc/omnios/gpu.env.local\n"
+                "  set +a\n"
+                "fi\n"
+                'if [ -n "$USER_WLR_RENDERER" ]; then\n'
+                '  export WLR_RENDERER="$USER_WLR_RENDERER"\n'
+                "fi\n"
+                'if [ -n "${WLR_RENDERER:-}" ]; then\n'
+                '  exec /usr/bin/sway "$@"\n'
+                "fi\n"
+                'LOG="${XDG_RUNTIME_DIR:-/tmp}/omnios-sway.log"\n'
+                "start_ts=$(date +%s)\n"
+                '/usr/bin/sway "$@" 2>"$LOG"\n'
+                "rc=$?\n"
+                "end_ts=$(date +%s)\n"
+                'if [ "$rc" -eq 0 ] || [ $((end_ts - start_ts)) -gt 10 ]; then\n'
+                '  exit "$rc"\n'
+                "fi\n"
+                "if grep -qE 'EGL_NOT_INITIALIZED|Base screen init failed|Failed to initialize renderer|failed to create dri2 screen|Failed to create renderer|Could not initialize EGL' \"$LOG\" 2>/dev/null; then\n"
+                "  export WLR_RENDERER=pixman\n"
+                "  export WLR_NO_HARDWARE_CURSORS=1\n"
+                "  export QT_QUICK_BACKEND=software\n"
+                "  export LIBGL_ALWAYS_SOFTWARE=1\n"
+                '  exec /usr/bin/sway "$@"\n'
+                "fi\n"
+                'cat "$LOG" >&2 2>/dev/null || true\n'
+                'exit "$rc"\n'
+            )
+        os.chmod(sway_wrapper, 0o755)
+        gpu_svc = os.path.join(root, "etc/systemd/system/omnios-gpu-detect.service")
+        if os.path.isfile(gpu_svc):
+            wants_dir = os.path.join(root, "etc/systemd/system/multi-user.target.wants")
+            os.makedirs(wants_dir, exist_ok=True)
+            link_path = os.path.join(wants_dir, "omnios-gpu-detect.service")
+            if os.path.lexists(link_path):
+                os.unlink(link_path)
+            os.symlink("../omnios-gpu-detect.service", link_path)
+        sway_desktop = os.path.join(root, "usr/share/wayland-sessions/sway.desktop")
+        if os.path.isfile(sway_desktop):
+            with open(sway_desktop, encoding="utf-8") as fh:
+                txt = fh.read()
+            new_txt = txt.replace("\nExec=sway\n", "\nExec=/usr/bin/omnios-sway\n")
+            if new_txt != txt:
+                with open(sway_desktop, "w", encoding="utf-8") as fh:
+                    fh.write(new_txt)
+    _ensure_groups(root, ["wheel", "render", "seat", "network", "netdev"])
     sudoers_dir = os.path.join(root, "etc/sudoers.d")
     os.makedirs(sudoers_dir, exist_ok=True)
     sudoers = os.path.join(sudoers_dir, "00-wheel")
@@ -503,9 +580,9 @@ def run():
         if r.returncode != 0:
             return ("Installed sudoers drop-in failed validation",
                     (r.stdout or "") + (r.stderr or ""))
-    r = _chroot(root, ["/usr/sbin/usermod", "-aG", "wheel,render,seat,network", username])
+    r = _chroot(root, ["/usr/sbin/usermod", "-aG", "wheel,render,seat,network,netdev", username])
     if r.returncode != 0:
-        return (f"Failed to add {username} to wheel/render/seat/network",
+        return (f"Failed to add {username} to wheel/render/seat/network/netdev",
                 (r.stdout or "") + (r.stderr or ""))
     # iwd owns Wi-Fi (NetworkManager's default wpa_supplicant backend is
     # built without nl80211); say so explicitly.
@@ -513,13 +590,27 @@ def run():
     os.makedirs(nm_dir, exist_ok=True)
     with open(os.path.join(nm_dir, "10-omnios.conf"), "w", encoding="utf-8") as fh:
         fh.write("[device]\nwifi.backend=iwd\n")
-    for unit in ("sddm.service", "NetworkManager.service", "iwd.service",
+    # A desktop install uses SDDM; without a desktop there is no display
+    # manager, so enable a text login on tty1 (else the screen shows
+    # only a blinking cursor).
+    login_unit = "sddm.service" if desktop == "magikos" else "getty@tty1.service"
+    for unit in (login_unit, "NetworkManager.service", "iwd.service",
                  "systemd-resolved.service", "dbus.socket"):
         r = _chroot(root, ["/usr/bin/systemctl", "enable", unit])
         libcalamares.utils.debug(f"omnios: systemctl enable {unit} rc={r.returncode}")
         if r.returncode != 0:
             return (f"Failed to enable {unit}",
                     (r.stdout or "") + (r.stderr or ""))
+    # sddm.service only defines Alias=display-manager.service (no WantedBy),
+    # which is pulled in by graphical.target. Without setting default.target to
+    # graphical.target, a desktop install boots multi-user.target and never
+    # starts SDDM (black screen on tty1).
+    target_unit = "graphical.target" if desktop == "magikos" else "multi-user.target"
+    r = _chroot(root, ["/usr/bin/systemctl", "set-default", target_unit])
+    libcalamares.utils.debug(f"omnios: systemctl set-default {target_unit} rc={r.returncode}")
+    if r.returncode != 0:
+        return (f"Failed to set default target to {target_unit}",
+                (r.stdout or "") + (r.stderr or ""))
     # Audio stack user services (PipeWire + pulse server + WirePlumber).
     # Enabled for every user through /etc/systemd/user so sound and the
     # MagikOS audio panel work without a manual `systemctl --user enable`.
@@ -800,7 +891,10 @@ def _root_cmdline(root):
     parts = [root_arg]
     if rootflags:
         parts.append(rootflags)
-    parts += ["rw", "quiet", "splash"]
+    # Match the live ISO hardening: plymouthd's DRM/VT handoff can wedge
+    # boot and hide the login prompt or desktop greeter.
+    parts += ["rw", "quiet", "plymouth.enable=0",
+              "systemd.show_status=false", "systemd.log_level=warning"]
     return " ".join(parts)
 
 

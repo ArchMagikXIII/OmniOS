@@ -481,16 +481,20 @@ EOF
   if [[ -x $TARGET/usr/bin/systemd-sysusers ]]; then
     chroot "$TARGET" /usr/bin/systemd-sysusers >>"$LOG" 2>&1 || { err "systemd-sysusers failed in target"; unmount_target; exec 9>&-; return 1; }
   fi
-  mkdir -p "$TARGET/var/lib/sddm"
-  local sddm_uid sddm_gid
-  sddm_uid=$(awk -F: '$1 == "sddm" {print $3}' "$TARGET/etc/passwd")
-  sddm_gid=$(awk -F: '$1 == "sddm" {print $4}' "$TARGET/etc/passwd")
-  if [[ -n $sddm_uid && -n $sddm_gid ]]; then
-    chown "$sddm_uid:$sddm_gid" "$TARGET/var/lib/sddm"
-    chmod 0750 "$TARGET/var/lib/sddm"
-  else
-    err "sddm user not found in target passwd after sysusers"
-    unmount_target; exec 9>&-; return 1
+  # sddm is only required for the MagikOS desktop (minimal installs don't
+  # install or enable SDDM, so the sddm user need not exist).
+  if [[ $desktop == magikos ]]; then
+    mkdir -p "$TARGET/var/lib/sddm"
+    local sddm_uid sddm_gid
+    sddm_uid=$(awk -F: '$1 == "sddm" {print $3}' "$TARGET/etc/passwd")
+    sddm_gid=$(awk -F: '$1 == "sddm" {print $4}' "$TARGET/etc/passwd")
+    if [[ -n $sddm_uid && -n $sddm_gid ]]; then
+      chown "$sddm_uid:$sddm_gid" "$TARGET/var/lib/sddm"
+      chmod 0750 "$TARGET/var/lib/sddm"
+    else
+      err "sddm user not found in target passwd after sysusers"
+      unmount_target; exec 9>&-; return 1
+    fi
   fi
 
   local home="$TARGET/home/$username"
@@ -506,7 +510,7 @@ EOF
       mkdir -p "$home/Pictures/Wallpapers"
       cp -a "$TARGET/usr/share/omnios/wallpapers/." "$home/Pictures/Wallpapers/" >>"$LOG" 2>&1 || { err "Could not copy wallpapers"; unmount_target; exec 9>&-; return 1; }
       local first_wall
-      # Prefer jpg/png: Quickshell 0.2.1 cannot decode webp.
+      # Prefer jpg/png first as a safe fallback for Qt image plugins.
       first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f \
         \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) | sort | head -1) || true
       [[ -n $first_wall ]] || first_wall=$(find "$home/Pictures/Wallpapers" -maxdepth 1 -type f | sort | head -1) || true
@@ -535,6 +539,87 @@ EOF
       err "sddm.service not found in target (checked usr/lib and usr/lib64)"
       unmount_target; exec 9>&-; return 1
     fi
+    # Minimal greeter-only Sway config + software rendering scoped strictly
+    # to SDDM (the user's desktop session still gets hardware acceleration).
+    # Keeps installs working with the current signed sddm-0.21.0.omni too.
+    mkdir -p "$TARGET/etc/sddm" "$TARGET/etc/sddm.conf.d"
+    cat >"$TARGET/etc/sddm/sway.conf" <<'EOF'
+# Minimal Sway compositor config for the SDDM login greeter.
+xwayland disable
+output * bg #1a1b26 solid_color
+EOF
+    cat >"$TARGET/etc/sddm.conf.d/10-wayland.conf" <<'EOF'
+# MagikOS SDDM Wayland Configuration
+[General]
+DisplayServer=wayland
+GreeterEnvironment=QT_QUICK_BACKEND=software
+
+[Wayland]
+CompositorCommand=env WLR_RENDERER=pixman WLR_DRM_NO_ATOMIC=1 sway -c /etc/sddm/sway.conf
+EOF
+    # Smart Sway wrapper: hardware EGL by default, automatic pixman fallback
+    # on GPUs where EGL init fails (e.g. nouveau nvc0 -19, non-3D VMs).
+    mkdir -p "$TARGET/usr/bin"
+    cat >"$TARGET/usr/bin/omnios-sway" <<'EOF'
+#!/bin/sh
+USER_WLR_RENDERER="${WLR_RENDERER:-}"
+if [ -r /etc/omnios/gpu.env ]; then
+  set -a
+  . /etc/omnios/gpu.env
+  set +a
+fi
+if [ -r /etc/omnios/gpu.env.local ]; then
+  set -a
+  . /etc/omnios/gpu.env.local
+  set +a
+fi
+if [ -n "$USER_WLR_RENDERER" ]; then
+  export WLR_RENDERER="$USER_WLR_RENDERER"
+fi
+if [ -n "${WLR_RENDERER:-}" ]; then
+  exec /usr/bin/sway "$@"
+fi
+LOG="${XDG_RUNTIME_DIR:-/tmp}/omnios-sway.log"
+start_ts=$(date +%s)
+/usr/bin/sway "$@" 2>"$LOG"
+rc=$?
+end_ts=$(date +%s)
+if [ "$rc" -eq 0 ] || [ $((end_ts - start_ts)) -gt 10 ]; then
+  exit "$rc"
+fi
+if grep -qE 'EGL_NOT_INITIALIZED|Base screen init failed|Failed to initialize renderer|failed to create dri2 screen|Failed to create renderer|Could not initialize EGL' "$LOG" 2>/dev/null; then
+  export WLR_RENDERER=pixman
+  export WLR_NO_HARDWARE_CURSORS=1
+  export QT_QUICK_BACKEND=software
+  export LIBGL_ALWAYS_SOFTWARE=1
+  exec /usr/bin/sway "$@"
+fi
+cat "$LOG" >&2 2>/dev/null || true
+exit "$rc"
+EOF
+    chmod 755 "$TARGET/usr/bin/omnios-sway"
+    # Enable GPU auto-detection before display manager starts on first boot
+    if [[ -f "$TARGET/etc/systemd/system/omnios-gpu-detect.service" ]]; then
+      mkdir -p "$TARGET/etc/systemd/system/multi-user.target.wants"
+      ln -sf ../omnios-gpu-detect.service \
+        "$TARGET/etc/systemd/system/multi-user.target.wants/omnios-gpu-detect.service"
+    fi
+    if [[ -f "$TARGET/usr/share/wayland-sessions/sway.desktop" ]]; then
+      sed -i 's|^Exec=sway$|Exec=/usr/bin/omnios-sway|' "$TARGET/usr/share/wayland-sessions/sway.desktop"
+    fi
+    # sddm.service only defines Alias=display-manager.service, pulled in by
+    # graphical.target; multi-user.target never starts SDDM (black screen).
+    chroot "$TARGET" /usr/bin/systemctl set-default graphical.target >>"$LOG" 2>&1 || { err "Could not set default target to graphical.target"; unmount_target; exec 9>&-; return 1; }
+  else
+    # Minimal installs have no display manager: enable a text login on
+    # tty1 or the machine boots to a blank screen with a cursor.
+    if [[ -f "$TARGET/usr/lib/systemd/system/getty@.service" || -f "$TARGET/usr/lib64/systemd/system/getty@.service" ]]; then
+      chroot "$TARGET" /usr/bin/systemctl enable getty@tty1.service >>"$LOG" 2>&1 || { err "Could not enable getty@tty1.service"; unmount_target; exec 9>&-; return 1; }
+    else
+      err "getty@.service not found in target (checked usr/lib and usr/lib64)"
+      unmount_target; exec 9>&-; return 1
+    fi
+    chroot "$TARGET" /usr/bin/systemctl set-default multi-user.target >>"$LOG" 2>&1 || { err "Could not set default target to multi-user.target"; unmount_target; exec 9>&-; return 1; }
   fi
   mkdir -p "$TARGET/etc/NetworkManager/conf.d"
   printf '[device]\nwifi.backend=iwd\n' >"$TARGET/etc/NetworkManager/conf.d/10-omnios.conf"
@@ -644,13 +729,13 @@ default_entry: 1
 /OmniOS
     protocol: linux
     kernel_path: boot():/limine/vmlinuz
-    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash
+    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning
     module_path: boot():/limine/initramfs.img"
   conf+="
 /OmniOS (fallback initramfs)
     protocol: linux
     kernel_path: boot():/limine/vmlinuz
-    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash
+    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning
     module_path: boot():/limine/initramfs-fallback.img"
   # Rescue entry: GPUs that hang in DRM modeset during early boot
   # (black screen with backlight) boot fine with nomodeset.
@@ -658,7 +743,7 @@ default_entry: 1
 /OmniOS (nomodeset)
     protocol: linux
     kernel_path: boot():/limine/vmlinuz
-    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet splash nomodeset
+    cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning nomodeset
     module_path: boot():/limine/initramfs.img"
 
   say "Installing Limine boot files"

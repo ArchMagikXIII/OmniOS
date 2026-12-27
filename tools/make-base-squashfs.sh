@@ -26,7 +26,9 @@ rm -f "$STAGE/rootfs"/etc/ssh/ssh_host_*_key* 2>/dev/null || true
 # Dracut's initrd-release belongs inside the initramfs only; in a real root
 # it makes systemd boot in initrd mode and fail at initrd-switch-root.
 rm -f "$STAGE/rootfs/etc/initrd-release" "$STAGE/rootfs/usr/lib/initrd-release"
-# Same dracut-generation leak: default.target repointed at initrd.target.
+# Same dracut-generation leak: default.target repointed at initrd.target,
+# and initrd.target.wants left behind in /etc/systemd/system.
+rm -rf "$STAGE/rootfs/etc/systemd/system/initrd.target.wants"
 ln -sfn multi-user.target "$STAGE/rootfs/usr/lib/systemd/system/default.target"
 # Regenerate the loader cache for the staging root. The cache copied from
 # the build rootfs can be stale/incomplete (missing libpython3.13 was
@@ -83,11 +85,26 @@ if "xkeyboard-config" not in db:
 PY
 mkdir -p "$(dirname "$OUT")"
 echo "==> mksquashfs -> $OUT"
+# Preserve setuid/setgid bits across unprivileged staging (tar without root
+# strips them from sudo, su, passwd, pkexec, mount, umount, etc.).
+PSEUDO="$STAGE/suid.pseudo"
+: >"$PSEUDO"
+while IFS=$'\t' read -r mode rel; do
+  [[ -e "$STAGE/rootfs/$rel" ]] || continue
+  gid=0
+  [[ $rel == usr/libexec/dbus-daemon-launch-helper ]] && gid=106
+  printf '%s m %s 0 %s\n' "$rel" "$mode" "$gid" >>"$PSEUDO"
+done < <(find "$ROOTFS" -xdev -perm /6000 -type f \
+  ! -path "$ROOTFS/sources/*" ! -path "$ROOTFS/tools/*" \
+  -printf '%m\t%P\n' | sort)
+# Always ensure dbus-daemon-launch-helper has messagebus gid 106.
+grep -q '^usr/libexec/dbus-daemon-launch-helper ' "$PSEUDO" || \
+  printf 'usr/libexec/dbus-daemon-launch-helper m 4750 0 106\n' >>"$PSEUDO"
 # -all-root is essential: without it the squashfs root directory keeps
 # the build host dir's owner (e.g. uid 1000), unpackfs preserves that,
 # and systemd-tmpfiles then refuses to create dirs (unsafe ownership
 # transition / -> /var), breaking sddm's /var/lib/sddm at first boot.
 mksquashfs "$STAGE/rootfs" "$OUT.new" -comp zstd -Xcompression-level 19 -b 1M -all-root \
-  -pseudo-override -p "usr/libexec/dbus-daemon-launch-helper m 4750 0 106" -noappend -quiet
+  -pseudo-override -pf "$PSEUDO" -noappend -quiet
 mv "$OUT.new" "$OUT"
 ls -lh "$OUT"
