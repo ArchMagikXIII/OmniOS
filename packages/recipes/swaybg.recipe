@@ -1,0 +1,6 @@
+PKGNAME=swaybg
+PKGVER=1.2.1
+PKGDESC="Wallpaper tool for wlroots compositors"
+SOURCE_URL="git+https://github.com/swaywm/swaybg@v1.2.1"
+DEPENDS="wayland wayland-protocols gdk-pixbuf libdisplay-info"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dman-pages=enabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

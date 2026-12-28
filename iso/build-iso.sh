@@ -212,7 +212,7 @@ fi
 #                                a VT/serial console is unresponsive
 #   systemd.log_level=warning    cut console log traffic during coldplug
 cat > "$STAGE/iso/boot/limine/limine.conf" <<EOF
-timeout: 5
+timeout: 3
 default_entry: 1
 
 /OmniOS Live (text TUI installer)

@@ -723,7 +723,7 @@ WRAP
   [[ -f $limine_src/BOOTX64.EFI ]] || { err "Limine payload not found"; unmount_target; exec 9>&-; return 1; }
 
   local conf
-  conf="timeout: 5
+  conf="timeout: 3
 default_entry: 1
 
 /OmniOS

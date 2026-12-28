@@ -1,0 +1,8 @@
+PKGNAME=playerctl
+PKGVER=2.4.1
+PKGDESC="Media player control via MPRIS (play/pause/next keys)"
+SOURCE_URL="https://github.com/altdesktop/playerctl/archive/refs/tags/v2.4.1.tar.gz"
+SOURCE_FILE="playerctl-2.4.1.tar.gz"
+SHA256="75957ad5071956f563542c7557af16a57e40b4a7f66bc9b6373d022ec5eef548"
+DEPENDS="glib"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dintrospection=false -Dgtk-doc=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

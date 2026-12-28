@@ -127,3 +127,41 @@ this repo, so a clean ISO rebuild does not include them yet.
   in the pipewire and wireplumber recipes). Steam's
   bundled PulseAudio 16.1 client no longer crashes once a healthy
   server+sink exist; do NOT set `PULSE_SERVER=/nonexistent` for Steam.
+
+## System audit (2026-12-28, second round)
+
+- **GLib split (same class as glvnd/Cairo)**: newer GLib 2.84.4 lived in
+  `/usr/lib/x86_64-linux-gnu/`, older 2.82 in `/usr/lib64` won the loader
+  order, crashing `udisks2` and `xdg-desktop-portal` (missing
+  `g_variant_builder_init_static`, `g_unix_mount_entry_get_options`).
+  Promoted the 2.84.4 family (glib/gio/gobject/gmodule/gthread) to
+  `/usr/lib64`; old 2.82 backed up at `~/xwayland-fix/glib-backup-copy/`.
+  `glib.recipe` updated to 2.84.4 with `-Dlibdir=lib64` pinned. Both
+  services now active; `systemctl --failed` is empty.
+- **New packages built via recipes** (in `packages/recipes/`, staged +
+  tar-installed via pkexec; tarball install route because omnipkg lacks
+  `_sqlite3` and apt is broken): `nano`, `htop`, `playerctl`, `swaylock`,
+  `swayidle`, `swaybg`, `alsa-utils` (1.2.12 to match alsa-lib), `groff`,
+  `libpipeline`, `man-db` (2.13.0, installed). Recipes added and
+  `meta-magikos` `DEPENDS` updated.
+  Backups in `~/xwayland-fix/audit-backup-1798473233/`.
+- **Idle lock**: `swayidle-start` runs via `exec_always` in sway
+  autostart: lock at 600s (honours stay-awake flag), DPMS off 660s,
+  lock before sleep. Live copy in `~/.local/bin/`; repo copy in
+  `rootfs-overlay/usr/local/bin/swayidle-start`, autostart updated, and
+  PAM file added at `rootfs-overlay/etc/pam.d/swaylock`.
+- **Boot**: Limine `timeout: 5 -> 3` in all copies under `/boot`; repo
+  `iso/build-iso.sh` and `iso/live-overlay/usr/bin/omnios-live-tui`
+  now use `timeout: 3`.
+- **Fish**: `/usr/sbin:/sbin` on PATH + `EDITOR`/`VISUAL=nvim` in
+  `config/default-user/fish/config.fish` and
+  `config/default-user/fish/conf.d/00-audit.fish`.
+- **Sway screenshots**: region/fullscreen screenshot bindings
+  (`grim` + `slurp` + `wl-copy`) added to
+  `config/default-user/sway/bindings.conf`.
+- **notify-send**: gdbus shim at `~/.local/bin/notify-send` (fixed arg
+  quoting; verified rc 0). libnotify package not installed. Repo copy at
+  `rootfs-overlay/usr/local/bin/notify-send`.
+- **Still known**: `libpangocairo` duplicate in `/usr/lib` (harmless,
+  ldconfig picks lib64); no `libepoxy.recipe` (Xwayland wrapper path
+  depends on the Arch copy in `/usr/lib`).

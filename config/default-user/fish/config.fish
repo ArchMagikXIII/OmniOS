@@ -5,6 +5,10 @@ set -gx PATH "$HOME/.local/bin" $PATH
 if test -d /usr/share/magikos/bin
     fish_add_path --global --move /usr/share/magikos/bin
 end
+# System admin tools (ip, swapon, sysctl, ...) live in /usr/sbin on OmniOS
+fish_add_path --global /usr/sbin /sbin
+set -gx EDITOR nvim
+set -gx VISUAL nvim
 
 if status is-interactive
     # Prompt: oh-my-posh with the vendored Night Owl theme

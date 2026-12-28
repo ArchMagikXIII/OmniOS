@@ -1,0 +1,6 @@
+PKGNAME=swaylock
+PKGVER=1.8.5
+PKGDESC="Wayland screen locker (swaylock)"
+SOURCE_URL="git+https://github.com/swaywm/swaylock@v1.8.5"
+DEPENDS="wayland-protocols cairo libxkbcommon pango pixman pam"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dman-pages=enabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

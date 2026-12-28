@@ -1,0 +1,7 @@
+PKGNAME=groff
+PKGVER=1.23.0
+PKGDESC="Text formatting (man page renderer)"
+SOURCE_URL="https://ftp.gnu.org/gnu/groff/groff-1.23.0.tar.gz"
+SHA256="6b9757f592b7518b4902eb6af7e54570bdccba37a871fddb2d30ae3863511c13"
+DEPENDS=""
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

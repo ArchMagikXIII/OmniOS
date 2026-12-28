@@ -1,0 +1,7 @@
+PKGNAME=alsa-utils
+PKGVER=1.2.12
+PKGDESC="ALSA utilities (aplay, arecord, alsamixer)"
+SOURCE_URL="https://www.alsa-project.org/files/pub/utils/alsa-utils-1.2.12.tar.bz2"
+SHA256="98bc6677d0c0074006679051822324a0ab0879aea558a8f68b511780d30cd924"
+DEPENDS="alsa-lib"
+build() { export PKG_CONFIG_PATH=/usr/lib/pkgconfig:$PKG_CONFIG_PATH; ./configure --prefix=/usr --disable-alsaconf --disable-alsaloop --disable-alsamixer --disable-bash-completion --disable-nls --with-alsa-inc-prefix=/usr/include --with-alsa-prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

@@ -1,0 +1,6 @@
+PKGNAME=swayidle
+PKGVER=1.9.0
+PKGDESC="Idle timeout and lock inhibitor for Wayland"
+SOURCE_URL="git+https://github.com/swaywm/swayidle@v1.9.0"
+DEPENDS="wayland-protocols libxkbcommon"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dman-pages=enabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

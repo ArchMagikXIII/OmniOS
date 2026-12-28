@@ -1,0 +1,7 @@
+PKGNAME=nano
+PKGVER=8.7.1
+PKGDESC="Small friendly text editor"
+SOURCE_URL="http://mirrors.kernel.org/gnu/nano/nano-8.7.1.tar.xz"
+SHA256="76f0dcb248f2e2f1251d4ecd20fd30fb400a360a3a37c6c340e0a52c2d1cdedf"
+DEPENDS=""
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }
