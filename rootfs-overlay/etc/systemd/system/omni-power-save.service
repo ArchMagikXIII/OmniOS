@@ -1,0 +1,12 @@
+[Unit]
+Description=OmniOS power saving (AC-aware governor, idle unused NVIDIA GPU)
+After=systemd-udev-settle.service cpu-performance.service
+Wants=cpu-performance.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-power-save
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

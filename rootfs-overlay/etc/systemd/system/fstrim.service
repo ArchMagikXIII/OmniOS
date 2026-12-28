@@ -1,0 +1,7 @@
+[Unit]
+Description=Discard unused blocks on mounted filesystems (TRIM)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/fstrim --all --verbose --quiet --fstab

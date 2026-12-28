@@ -1,0 +1,19 @@
+#!/bin/sh
+# 1) AC-aware governor
+/usr/local/sbin/omni-cpu-performance
+# 2) NVIDIA TU117M in this laptop has no driver loaded (no nouveau/
+# nvidia), so it just sat powered. Allow runtime PM; if the PCI core
+# won't suspend a driverless device, stub-bind it so it can reach D3.
+for d in /sys/bus/pci/devices/*; do
+  ven=$(cat "$d/vendor" 2>/dev/null)
+  [ "$ven" = "0x10de" ] || continue
+  echo auto > "$d/power/control" 2>/dev/null || true
+done
+sleep 1
+nv=/sys/bus/pci/devices/0000:01:00.0
+if [ -d "$nv" ] && [ "$(cat $nv/power/runtime_status 2>/dev/null)" != "suspended" ]; then
+  if [ -e /sys/bus/pci/drivers/pci-stub/bind ]; then
+    echo 0000:01:00.0 > /sys/bus/pci/drivers/pci-stub/bind 2>/dev/null || true
+    echo auto > "$nv/power/control" 2>/dev/null || true
+  fi
+fi

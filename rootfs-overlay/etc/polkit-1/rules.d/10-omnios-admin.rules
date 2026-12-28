@@ -1,0 +1,4 @@
+// OmniOS: wheel is the admin group here (no `sudo` group exists).
+polkit.addAdminRule(function(action, subject) {
+    return ["unix-group:wheel"];
+});
