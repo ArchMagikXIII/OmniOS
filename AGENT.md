@@ -54,8 +54,12 @@ this repo, so a clean ISO rebuild does not include them yet.
   scripts in `/usr/bin/Xwayland` and `/usr/bin/xkbcomp` that set
   `LD_LIBRARY_PATH=/opt/xwayland-libs`. Private libs there include
   libpixman, libXfont2, libxcvt, libxshmfence, libxkbfile, libfontenc,
-  libei, liboeffis, libdecor-0 and wayland. Repo has no recipes for
-  Xwayland/xkbcomp or several of those deps yet.
+  libei, liboeffis, libdecor-0 and wayland. The repo now has recipes for
+  the Xwayland build deps (`libxcb-util`, `libxcb-util-wm`,
+  `libxshmfence`, `libxkbfile`, `libxxf86vm`), an `xwayland.recipe` that
+  supplies `xwayland.pc`, and Mesa/wlroots rebuilt with X11/GLX and
+  Xwayland support. The live binaries, wrappers and `/opt/xwayland-libs`
+  are still staged by hand and not in this repo.
 - **pinentry-qt** 1.3.3: `/usr/bin/pinentry-qt` wrapper runs
   `/usr/bin/pinentry-qt.bin` with `LD_LIBRARY_PATH=/opt/pinentry-qt-libs`
   because the Arch binary needs Qt 6.11/KF6 libs newer than the repo Qt

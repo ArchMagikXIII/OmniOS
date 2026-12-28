@@ -1,0 +1,8 @@
+PKGNAME=libxcb-util
+PKGVER=0.4.1
+PKGDESC="XCB utility functions (xcb-atom/aux/event/util)"
+SOURCE_URL="https://xcb.freedesktop.org/dist/xcb-util-$PKGVER.tar.xz"
+SOURCE_FILE="xcb-util-$PKGVER.tar.xz"
+SHA256="5abe3bbbd8e54f0fa3ec945291b7e8fa8cfd3cccc43718f8758430f94126e512"
+DEPENDS="libxcb"
+build() { ./configure --prefix=/usr --libdir=/usr/lib64 && make && make install DESTDIR="$DESTDIR"; }

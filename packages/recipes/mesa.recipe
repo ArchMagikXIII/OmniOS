@@ -1,9 +1,9 @@
 PKGNAME=mesa
 PKGVER=25.0.3
-PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland-only build for v1)"
+PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland + X11/GLX for Xwayland)"
 SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
 SHA256="5ff426ed6ce0588fd96d18975bdff451ae2ab2fe98b5d1528842ee71ec66711b"
-DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm"
+DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm libx11 libxcb libxshmfence libxkbfile libxxf86vm xproto"
 build() {
   # Wayland-only Mesa with hardware Gallium drivers (LLVM from the llvm
   # package): radeonsi (AMD), crocus (pre-Gen8 Intel), nouveau (NVIDIA),
@@ -13,10 +13,10 @@ build() {
   # what SDDM/Sway use). Bare metal with only softpipe+virgl left the
   # SDDM greeter looping on a black VT.
   meson setup build --prefix=/usr --buildtype=plain \
-    -Dplatforms=wayland -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,crocus,nouveau \
-    -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=disabled \
+    -Dplatforms=wayland,x11 -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,crocus,nouveau \
+    -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=dri \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
-    -Dllvm=enabled -Dlibunwind=disabled -Dcpp_rtti=false \
+    -Dllvm=enabled -Dlibunwind=disabled \
     -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=false -Dshader-cache=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install

@@ -4,6 +4,10 @@
 
 set $mod Mod4
 
+# Enable XWayland for X11 apps (Steam, etc.). Must stay near the top:
+# sway only honours `xwayland` at launch.
+xwayland enable
+
 # Include order is load-bearing: a malformed line aborts the rest of the parse,
 # so anything that can fail on an unusual machine has to load before the files
 # whose absence actually breaks the session. appearance.conf goes last because
@@ -17,5 +21,3 @@ include ~/.config/sway/bindings.conf
 include ~/.config/sway/windows.conf
 include ~/.config/sway/autostart.conf
 include ~/.config/sway/appearance.conf
-# Enable XWayland for X11 apps (Steam, etc.)
-xwayland enable

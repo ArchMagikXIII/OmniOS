@@ -1,0 +1,8 @@
+PKGNAME=libxcb-util-wm
+PKGVER=0.4.2
+PKGDESC="XCB window-manager helpers (xcb-ewmh, xcb-icccm) — required by wlroots Xwayland"
+SOURCE_URL="https://xcb.freedesktop.org/dist/xcb-util-wm-$PKGVER.tar.xz"
+SOURCE_FILE="xcb-util-wm-$PKGVER.tar.xz"
+SHA256="62c34e21d06264687faea7edbf63632c9f04d55e72114aa4a57bb95e4f888a0b"
+DEPENDS="libxcb libxcb-util"
+build() { ./configure --prefix=/usr --libdir=/usr/lib64 && make && make install DESTDIR="$DESTDIR"; }

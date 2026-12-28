@@ -1,0 +1,33 @@
+PKGNAME=xwayland
+PKGVER=26.1.0
+PKGDESC="Xwayland server (Arch 26.1.0 binary staged in /usr/bin/Xwayland.bin; provides xwayland.pc for wlroots)"
+SOURCE_URL=""
+SOURCE_FILE=""
+SHA256=""
+DEPENDS="wayland pixman libx11 libxcb"
+build() {
+  # OmniOS currently ships the Arch Xwayland 26.1.0 binary copied to
+  # /usr/bin/Xwayland.bin with a wrapper at /usr/bin/Xwayland setting
+  # LD_LIBRARY_PATH=/opt/xwayland-libs (see AGENT.md). This recipe only
+  # provides the pkg-config metadata wlroots needs to enable its
+  # Xwayland support (-Dxwayland=enabled reads the `xwayland` variable
+  # and have_* feature vars from xwayland.pc).
+  mkdir -p "$DESTDIR/usr/lib64/pkgconfig"
+  cat > "$DESTDIR/usr/lib64/pkgconfig/xwayland.pc" <<'PC'
+prefix=/usr
+exec_prefix=${prefix}
+bindir=${exec_prefix}/bin
+libdir=${prefix}/lib64
+
+Name: xwayland
+Description: Xwayland server
+Version: 26.1.0
+Libs:
+Cflags:
+xwayland=${bindir}/Xwayland
+have_listenfd=true
+have_no_touch_pointer_emulation=false
+have_force_xrandr_emulation=true
+have_terminate_delay=true
+PC
+}
