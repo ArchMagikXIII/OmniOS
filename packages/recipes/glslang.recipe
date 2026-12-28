@@ -1,0 +1,8 @@
+PKGNAME=glslang
+PKGVER=16.7.0
+PKGDESC="OpenGL/GLSL to SPIR-V validator (needed by Mesa RADV build)"
+SOURCE_FILE=glslang.tar.gz
+SOURCE_URL="https://github.com/KhronosGroup/glslang/releases/download/16.7.0/glslang-16.7.0-linux-x86_64-release.tar.gz"
+SHA256="d0b5b4e5c49555481787cbe609dc1852e5b3c2c077d2ff2c1c1286f2d8697b9c"
+DEPENDS=""
+build() { install -Dm755 bin/glslang "$DESTDIR/usr/bin/glslang"; install -Dm755 bin/glslangValidator "$DESTDIR/usr/bin/glslangValidator"; }

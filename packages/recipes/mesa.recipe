@@ -1,20 +1,20 @@
 PKGNAME=mesa
 PKGVER=25.0.3
-PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland + X11/GLX for Xwayland)"
+PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland + X11/GLX for Xwayland) + RADV Vulkan"
 SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
 SHA256="5ff426ed6ce0588fd96d18975bdff451ae2ab2fe98b5d1528842ee71ec66711b"
-DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm libx11 libxcb libxshmfence libxkbfile libxxf86vm xproto"
+DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm libx11 libxcb libxshmfence libxkbfile libxxf86vm xproto spirv-tools glslang"
 build() {
-  # Wayland-only Mesa with hardware Gallium drivers (LLVM from the llvm
-  # package): radeonsi (AMD), crocus (pre-Gen8 Intel), nouveau (NVIDIA),
-  # llvmpipe (fast software), softpipe+virgl (VMs). iris (Gen8+ Intel)
-  # follows once libclc+clang are packaged (mesa hard-requires libclc
-  # for iris). No Vulkan yet (needs SPIRV tooling; gallium EGL/GBM is
-  # what SDDM/Sway use). Bare metal with only softpipe+virgl left the
-  # SDDM greeter looping on a black VT.
-  meson setup build --prefix=/usr --buildtype=plain \
+  # Patches needed for glibc 2.44 + LLVM 23 (live-build proven):
+  # - src/c11/threads.h: glibc 2.44 <threads.h> now defines once_flag,
+  #   clashing with Mesa's own; guard with __once_flag_defined (upstream 179e744f).
+  # - src/amd/llvm/ac_llvm_helper.cpp: LLVM 23 getMCSubtargetInfo()
+  #   returns a reference; setTargetTriple() takes a Triple object.
+  python3 -c "import pathlib; p=pathlib.Path('src/amd/llvm/ac_llvm_helper.cpp'); s=p.read_text(); s=s.replace('TM->getMCSubtargetInfo()->isCPUStringValid(processor)','TM->getMCSubtargetInfo().isCPUStringValid(processor)'); s=s.replace('unwrap(module)->setTargetTriple(TM->getTargetTriple().getTriple());','unwrap(module)->setTargetTriple(TM->getTargetTriple());'); p.write_text(s)"
+  python3 -c "import pathlib; p=pathlib.Path('src/c11/threads.h'); s=p.read_text(); s=s.replace('typedef pthread_once_t  once_flag;\n#  define ONCE_FLAG_INIT PTHREAD_ONCE_INIT','\\n#ifndef __once_flag_defined\ntypedef pthread_once_t  once_flag;\n#  define ONCE_FLAG_INIT PTHREAD_ONCE_INIT\n#endif'); p.write_text(s)"; python3 -c "import pathlib; p=pathlib.Path('src/c11/impl/threads_posix.c'); s=p.read_text(); old='void\ncall_once(once_flag *flag, void (*func)(void))\n{\n    pthread_once(flag, func);\n}'; new='#ifndef __once_flag_defined\nvoid\ncall_once(once_flag *flag, void (*func)(void))\n{\n    pthread_once(flag, func);\n}\n#endif'; s=s.replace(old,new); p.write_text(s)"
+  M4=/usr/bin/m4 meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 \
     -Dplatforms=wayland,x11 -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,crocus,nouveau \
-    -Dvulkan-drivers= -Degl=enabled -Dgbm=enabled -Dglx=dri \
+    -Dvulkan-drivers=amd -Degl=enabled -Dgbm=enabled -Dglx=dri \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
     -Dllvm=enabled -Dlibunwind=disabled \
     -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=false -Dshader-cache=disabled

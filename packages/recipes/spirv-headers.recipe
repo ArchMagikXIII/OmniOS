@@ -1,0 +1,8 @@
+PKGNAME=spirv-headers
+PKGVER=1.4.309.0
+PKGDESC="SPIR-V headers"
+SOURCE_FILE=spirv-headers.tar.gz
+SOURCE_URL="https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-$PKGVER.tar.gz"
+SHA256="a96f8b4f2dfb18f7432e5c523e220ab0075372a9509e0c25fbff21c76af0de7c"
+DEPENDS=""
+build() { cmake -B build -S . -DCMAKE_INSTALL_PREFIX=/usr -DSPIRV_HEADERS_ENABLE_TESTS=OFF && DESTDIR="$DESTDIR" cmake --install build; }

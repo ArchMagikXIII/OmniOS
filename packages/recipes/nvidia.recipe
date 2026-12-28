@@ -1,0 +1,19 @@
+PKGNAME=nvidia
+PKGVER=620.85.02
+PKGDESC="NVIDIA open kernel modules (620.85.02, signed, for linux-cachyos 7.3.9) + matching userspace"
+SOURCE_URL="https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst"
+SOURCE_FILE="linux-cachyos-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst"
+SHA256="cfd8a98d1a06aaec767068bd3a7b6da8a179a820bc23f932b6d81d537155ce77"
+DEPENDS="kmod nvidia-utils"
+build() {
+  # Prebuilt signed open modules: usr/lib/modules/<ver>/extramodules/*.ko.zst
+  # (vermagic matches the running kernel under Secure Boot; no DKMS/headers needed).
+  tar -I zstd -xf "$SOURCES/$SOURCE_FILE" -C "$DESTDIR" usr/lib/modules
+  rm -f "$DESTDIR/.PKGINFO" "$DESTDIR/.MTREE" "$DESTDIR/.BUILDINFO" "$DESTDIR/.INSTALL"
+  for d in "$DESTDIR"/usr/lib/modules/*/; do
+    [[ -d $d ]] || continue
+    depmod -b "$DESTDIR" "$(basename "$d")" || true
+  done
+  mkdir -p "$DESTDIR/usr/share/doc/nvidia"
+  printf 'NVIDIA 620.85.02 open modules (CachyOS prebuilt, signed) for linux-cachyos 7.3.9.\nUserspace: nvidia-utils 620.85.02 (matching set). Load via modules-load.d/nvidia.conf.\n' > "$DESTDIR/usr/share/doc/nvidia/README.omnios"
+}

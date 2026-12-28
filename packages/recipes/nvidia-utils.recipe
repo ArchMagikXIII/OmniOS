@@ -1,0 +1,13 @@
+PKGNAME=nvidia-utils
+PKGVER=620.85.02-1
+PKGDESC="NVIDIA userspace drivers 620.85.02 (OpenGL/Vulkan/CUDA, matches nvidia open modules)"
+SOURCE_URL="https://mirror.cachyos.org/repo/x86_64/cachyos/nvidia-utils-$PKGVER-x86_64.pkg.tar.zst"
+SOURCE_FILE="nvidia-utils-$PKGVER-x86_64.pkg.tar.zst"
+SHA256="f56addc4343406c2750da62d3de7cde296f33ac661117c5988bccfe86f9dda80"
+DEPENDS=""
+build() {
+  tar -I zstd -xf "$SOURCES/$SOURCE_FILE" -C "$DESTDIR" usr etc
+  rm -f "$DESTDIR/.PKGINFO" "$DESTDIR/.MTREE" "$DESTDIR/.BUILDINFO" "$DESTDIR/.INSTALL"
+  mkdir -p "$DESTDIR/etc/modules-load.d"
+  printf 'nvidia\nnvidia_modeset\nnvidia_drm\nnvidia_uvm\n' > "$DESTDIR/etc/modules-load.d/nvidia.conf"
+}

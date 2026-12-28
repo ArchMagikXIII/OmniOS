@@ -250,3 +250,27 @@ Mystery disk /dev/sda (465.8G) identified via pkexec blkid:
 GPT, sda1 MSR 16M, sda2 464.9G BitLocker (Windows, encrypted,
 not mountable/accessible from Linux), sda3 815M NTFS recovery.
 Left untouched — do not touch without user request.
+
+## Drivers (2026-12-28): AMD RADV + NVIDIA 620 open
+
+AMD Renoir Vulkan (RADV): Mesa 25.0.3 rebuilt identical to live GLX
+build + -Dvulkan-drivers=amd (deps: SPIRV-Tools 2025.1, glslang 16.7.0).
+Only libvulkan_radeon.so + radeon_icd.x86_64.json installed to
+/usr/lib64 + /usr/share/vulkan/icd.d (live GL/EGL untouched). Verified:
+Vulkan enumerates the AMD GPU (and the NVIDIA one, below). Missing
+headers fixed by installing upstream X11/xshmfence.h (libxshmfence 1.3.1)
+and X11/extensions/xf86vmode.h (libXxf86vm 1.1.0) to /usr/include.
+mesa.recipe updated (upstream 179e744f once_flag guard + LLVM23 fixes).
+
+NVIDIA TU117M GTX 1650 Mobile: was userspace-only 580.196.07, no kernel
+module. Installed matching set: CachyOS prebuilt signed open modules
+620.85.02 for linux-cachyos 7.3.9 (vermagic matches; Secure Boot loads
+them, no MOK/DKMS needed) to /usr/lib/modules/7.3.9-1-cachyos/extramodules/
++ depmod, and nvidia-utils 620.85.02 userspace (580 stack backed up to
+/root/xwayland-fix/nvidia580-backup-*). Loaded live: modprobe nvidia
+nvidia_drm nvidia_modeset nvidia_uvm + udevadm trigger; nvidia-smi shows
+GTX 1650 42C 2W idle. Enabled at boot via /etc/modules-load.d/nvidia.conf.
+omni-power-save patched: never pci-stub-bind a device that has a driver
+bound (only auto runtime-PM). Sway stays on AMD (WLR_DRM_DEVICES=/dev/dri/
+card1 = AMD; NVIDIA is card0/renderD129, unused by compositor).
+New recipes: nvidia, nvidia-utils, libxshmfence (fixed), libxxf86vm (fixed).
