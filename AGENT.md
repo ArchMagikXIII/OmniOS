@@ -165,3 +165,32 @@ this repo, so a clean ISO rebuild does not include them yet.
 - **Still known**: `libpangocairo` duplicate in `/usr/lib` (harmless,
   ldconfig picks lib64); no `libepoxy.recipe` (Xwayland wrapper path
   depends on the Arch copy in `/usr/lib`).
+
+## Rolling release (2026-12-28, OmniPM 0.56.0)
+
+OmniOS is rolling-release: no fixed generations. In `~/Projects/OmniPM`:
+`omni upgrade` now defaults to a rolling system update (newest version in
+the signed repos per package, Btrfs snapshot first, run recorded in
+`/etc/omni/rolling.json`); legacy signed-manifest mode is `--manifest`.
+`omni detect` reports `Release model: rolling`. Remote repo indexes are
+re-fetched every run (cache TTL 0). Pip/pipx self-update is disabled on
+the live OmniOS system (omni is a system `.omni` package updated by
+`omni update`). Live system copy still 0.55.60 until rebuilt/published.
+Note: `/var/lib/omni/installed.json` is root:root 600, so unprivileged
+`omni update --plan`/`versions` see no packages; use the sudo helper path.
+
+## OmniPM self-update on OmniOS (2026-12-28, OmniPM 0.57.0)
+
+`omni self-update` on a live OmniOS system now installs the `omnipm`
+package from the signed rolling repos (same privileged path as
+`omni update`) instead of refusing / only working from a local OmniPM
+checkout via git pull. Checkout git-pull and pip/pipx paths unchanged
+off OmniOS. `omni update`/`upgrade` plans synthesize the `omnipm`
+record when the DB predates tracking it. New recipe
+`packages/recipes/omnipm.recipe` (PKGVER must match OmniPM
+`__version__`; builds from pinned sibling checkout, `OMNIPM_COMMIT`
+in `lfs/versions.env`) packs `omnipm-0.57.0.omni` (DEPENDS empty:
+`python` is base, not a repo package). Built + fake-root install
+verified; publishing into `/opt/omnios/repo` + GitHub release still
+needs the release signing key (`work/keys/omnios-release.pem`, not
+present on this machine) via `make release-manifest` + `publish-repo.sh`.

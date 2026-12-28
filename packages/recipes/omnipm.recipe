@@ -1,0 +1,39 @@
+PKGNAME=omnipm
+# Keep in step with OmniPM omni/__init__.py __version__ (bumped per release;
+# `omni self-update` compares the repo pkgver against the running version).
+PKGVER=0.57.0
+PKGDESC="OmniPackageManager (omni) - OmniOS system package manager"
+# Pinned by commit: the built package is exactly this OmniPM tree. Bump
+# GIT_COMMIT (and PKGVER on release) together when publishing a new omni.
+NO_FETCH=1
+SOURCE_URL="local:omnipm"
+DEPENDS=""
+build() {
+  # Same source/layout the LFS base seeds (lfs/02-base.sh): the pinned
+  # sibling OmniPM checkout (OMNIPM_DIR, default ../OmniPM; commit pinned
+  # in lfs/versions.env OMNIPM_COMMIT). This is the package
+  # `omni self-update` / `omni update` install from the signed repos on a
+  # live OmniOS system, so the system copy can update itself without a
+  # local OmniPM checkout.
+  local src="${OMNIPM_DIR:-$OMNIOS_ROOT/../OmniPM}"
+  [[ -f "$src/omni/omnios.py" ]] || {
+    echo "OmniPM checkout not found at $src (set OMNIPM_DIR)" >&2; exit 1; }
+  local pin=""
+  [[ -f "$OMNIOS_ROOT/lfs/versions.env" ]] && \
+    pin=$(sed -n 's/^OMNIPM_COMMIT=//p' "$OMNIOS_ROOT/lfs/versions.env" | head -1)
+  local got=""
+  [[ -n $pin ]] && got=$(git -C "$src" rev-parse HEAD 2>/dev/null || true)
+  if [[ -n $pin && -n $got && $got != "$pin" ]]; then
+    echo "OmniPM commit mismatch: expected $pin, got $got in $src" >&2
+    echo "Update OMNIPM_COMMIT in lfs/versions.env after reviewing, then rebuild." >&2
+    exit 1
+  fi
+  local site="$DESTDIR/$(target_python_site)"
+  mkdir -p "$site" "$DESTDIR/usr/bin" "$DESTDIR/etc/omni"
+  cp -a "$src/omni" "$site/"
+  rm -rf "$site/omni/__pycache__"
+  printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' > "$DESTDIR/usr/bin/omni"
+  chmod 755 "$DESTDIR/usr/bin/omni"
+  # Record the exact OmniPM commit this package was built from.
+  printf '%s\n' "${got:-$pin}" > "$DESTDIR/etc/omni/omnipm-commit"
+}
