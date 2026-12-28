@@ -11,7 +11,7 @@ for d in /sys/bus/pci/devices/*; do
 done
 sleep 1
 nv=/sys/bus/pci/devices/0000:01:00.0
-if [ -d "$nv" ] && [ "$(cat $nv/power/runtime_status 2>/dev/null)" != "suspended" ]; then
+if [ -d "$nv" ] && [ ! -e "$nv/driver" ] && [ "$(cat $nv/power/runtime_status 2>/dev/null)" != "suspended" ]; then
   if [ -e /sys/bus/pci/drivers/pci-stub/bind ]; then
     echo 0000:01:00.0 > /sys/bus/pci/drivers/pci-stub/bind 2>/dev/null || true
     echo auto > "$nv/power/control" 2>/dev/null || true
