@@ -1,0 +1,8 @@
+PKGNAME=fd
+PKGVER=10.2.0
+PKGDESC="Simple, fast and user-friendly alternative to find (fd)"
+SOURCE_FILE=fd.tar.gz
+SOURCE_URL="https://github.com/sharkdp/fd/releases/download/v10.2.0/fd-v10.2.0-x86_64-unknown-linux-gnu.tar.gz"
+SHA256="5f9030bcb0e1d03818521ed2e3d74fdb046480a45a4418ccff4f070241b4ed25"
+DEPENDS=""
+build() { local b; b=$(find . -type f -name fd | head -n1); install -Dm755 "$b" "$DESTDIR/usr/bin/fd"; }

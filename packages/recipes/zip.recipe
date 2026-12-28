@@ -1,0 +1,8 @@
+PKGNAME=zip
+PKGVER=3.0
+PKGDESC="Info-ZIP zip archiver"
+SOURCE_FILE=zip30.tar.gz
+SOURCE_URL="http://deb.debian.org/debian/pool/main/z/zip/zip_3.0.orig.tar.gz"
+SHA256="f0e8bb1f9b7eb0b01285495a2699df3a4b766784c1765a8f1aeedf63c0806369"
+DEPENDS=""
+build() { [ -d zip30 ] && cd zip30; make -f unix/Makefile generic_gcc && make -f unix/Makefile prefix="$DESTDIR/usr" BINDIR="$DESTDIR/usr/bin" MANDIR="$DESTDIR/usr/share/man/man1" install; }

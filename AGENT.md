@@ -194,3 +194,59 @@ in `lfs/versions.env`) packs `omnipm-0.57.0.omni` (DEPENDS empty:
 verified; publishing into `/opt/omnios/repo` + GitHub release still
 needs the release signing key (`work/keys/omnios-release.pem`, not
 present on this machine) via `make release-manifest` + `publish-repo.sh`.
+
+## Battery drain (2026-12-28): fixed 22W -> ~15W
+
+Battery itself healthy (44.7Wh = design, 402 cycles, 100% capacity).
+Culprits: (1) /etc/systemd/system/cpu-performance.service +
+/usr/local/sbin/omni-cpu-performance forced every CPU to the
+`performance` governor at boot even on battery; (2) NVIDIA TU117M
+(GTX 1650 Mobile, 01:00.0) had no driver bound (nouveau/nvidia not
+loaded) so it sat at runtime_status=active wasting several W;
+(3) backlight at 100%. Fixes (pkexec, persistent):
+omni-cpu-performance now AC-aware (performance on AC, schedutil on
+battery); new omni-power-save.service sets vendor 0x10de devices to
+power/control=auto and pci-stub-binds 01:00.0 if it won't suspend
+(verified: runtime_status=suspended); brightnessctl set 40%.
+Measured draw 22.2W -> 14.8W (~1.2h -> ~1.7h at full charge ~2.9h
+-> ~4h at 57%->; remaining draw is Steam webhelper + Freecode +
+freebuff CPU). Note: GPU work needing the NVIDIA card will need
+nouveau/proprietary driver + unbind first.
+
+## Audit 2 (2026-12-28): speed/stability pass
+
+Boot 20.8s is mostly firmware (4.9s) + loader (9.3s) + kernel/initrd —
+not OS-fixable. Userspace ~2.9s, no failed units, RAM/disk healthy.
+
+Applied live (pkexec):
+- Weekly TRIM: /etc/systemd/system/fstrim.{timer,service} enabled
+  (next run randomized weekly, Persistent). /usr/sbin/fstrim existed
+  but nothing ran it on this btrfs/NVMe system.
+- Time sync: systemd-timesyncd enabled+started, timedatectl set-ntp;
+  clock was unsynchronized UTC (likely cause of odd timestamps).
+- journald capped: /etc/systemd/journald.conf.d/99-omnios.conf
+  SystemMaxUse=200M RuntimeMaxUse=50M MaxRetentionSec=14day.
+- coredump capped+pruned: /etc/systemd/coredump.conf.d/99-omnios.conf
+  ExternalSize=10MiB KeepFree=20%; pruned 121 cores/441M -> newest 5.
+- polkit: /etc/polkit-1/rules.d/10-omnios-admin.rules returns
+  unix-group:wheel (default upstream rule referenced nonexistent
+  unix-group:sudo, spamming warnings). No more warnings observed.
+- Pango split fixed like GLib: /usr/lib had newer 1.56.3 while
+  /usr/lib64 (loader-first) had older 1.54.0 winning for sway.
+  Promoted 5600.3 family to /usr/lib64 (1.54 backed up to
+  xwayland-fix/audit2-backup-*); pango.recipe bumped to 1.56.3 with
+  -Dlibdir=lib64 pinned so rebuilds land in canonical dir.
+
+Installed via new OmniOS recipes (built work/repo/*.omni, staged
+tar-extracted live): tmux 3.5a, smartmontools 7.4 (smartctl/smartd,
+~/.local/bin symlinks since /usr/sbin not on agent PATH; fish conf
+already adds /usr/sbin), ncdu 1.22, btop 1.4.8, eza 0.21.4, fd 10.2.0,
+bat 0.24.0, dust 1.1.1. All verified runnable.
+NOT built: zip 3.0 / unzip 6.0 recipes exist but old Info-ZIP code
+conflicts with modern glibc headers (memset/DIR redefinitions);
+parked — python3 zipfile covers scripting; revisit with patches.
+
+Mystery disk /dev/sda (465.8G) identified via pkexec blkid:
+GPT, sda1 MSR 16M, sda2 464.9G BitLocker (Windows, encrypted,
+not mountable/accessible from Linux), sda3 815M NTFS recovery.
+Left untouched — do not touch without user request.

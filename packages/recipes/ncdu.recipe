@@ -1,0 +1,7 @@
+PKGNAME=ncdu
+PKGVER=1.22
+PKGDESC="ncurses disk usage analyzer"
+SOURCE_URL="https://dev.yorhel.nl/download/ncdu-1.22.tar.gz"
+SHA256="0ad6c096dc04d5120581104760c01b8f4e97d4191d6c9ef79654fa3c691a176b"
+DEPENDS="ncurses"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

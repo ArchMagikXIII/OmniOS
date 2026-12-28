@@ -1,7 +1,7 @@
 PKGNAME=pango
-PKGVER=1.54.0
+PKGVER=1.56.3
 PKGDESC="Text layout and rendering library"
-SOURCE_URL="https://download.gnome.org/sources/pango/1.54/pango-$PKGVER.tar.xz"
-SHA256="8a9eed75021ee734d7fc0fdf3a65c3bba51dfefe4ae51a9b414a60c70b2d1ed8"
+SOURCE_URL="https://download.gnome.org/sources/pango/1.56/pango-$PKGVER.tar.xz"
+SHA256="2606252bc25cd8d24e1b7f7e92c3a272b37acd6734347b73b47a482834ba2491"
 DEPENDS="cairo harfbuzz fontconfig glib freetype fribidi"
-build() { meson setup build --prefix=/usr --buildtype=plain -Dintrospection=disabled -Dxft=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dintrospection=disabled -Dxft=disabled && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

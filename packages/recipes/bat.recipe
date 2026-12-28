@@ -1,0 +1,8 @@
+PKGNAME=bat
+PKGVER=0.24.0
+PKGDESC="Cat clone with syntax highlighting (bat)"
+SOURCE_FILE=bat.tar.gz
+SOURCE_URL="https://github.com/sharkdp/bat/releases/download/v0.24.0/bat-v0.24.0-x86_64-unknown-linux-gnu.tar.gz"
+SHA256="0faf5d51b85bf81b92495dc93bf687d5c904adc9818b16f61ec2e7a4f925c77a"
+DEPENDS=""
+build() { local b; b=$(find . -type f -name bat | head -n1); install -Dm755 "$b" "$DESTDIR/usr/bin/bat"; }

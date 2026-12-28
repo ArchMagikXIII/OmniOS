@@ -1,0 +1,7 @@
+PKGNAME=smartmontools
+PKGVER=7.4
+PKGDESC="SMART disk health monitoring (smartctl/smartd)"
+SOURCE_URL="https://downloads.sourceforge.net/project/smartmontools/smartmontools/7.4/smartmontools-7.4.tar.gz"
+SHA256="e9a61f641ff96ca95319edfb17948cd297d0cd3342736b2c49c99d4716fb993d"
+DEPENDS=""
+build() { ./configure --prefix=/usr --sysconfdir=/etc --with-selinux=no && make && make install DESTDIR="$DESTDIR"; }

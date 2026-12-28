@@ -1,0 +1,8 @@
+PKGNAME=eza
+PKGVER=0.21.4
+PKGDESC="Modern ls replacement (eza)"
+SOURCE_FILE=eza_x86_64.tar.gz
+SOURCE_URL="https://github.com/eza-community/eza/releases/download/v0.21.4/eza_x86_64-unknown-linux-gnu.tar.gz"
+SHA256="21459705857a08dacd48ee5b6ed2ef878e85096b645eb60938bac5238e3056e7"
+DEPENDS=""
+build() { local b; b=$(find . -type f -name eza | head -n1); install -Dm755 "$b" "$DESTDIR/usr/bin/eza"; }
