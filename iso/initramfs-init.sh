@@ -3,7 +3,7 @@
 # Finds the OmniOS live media (LABEL=OMNIOS_LIVE, kernel cmdline
 # omnios.live=LABEL=...), mounts its squashfs rootfs read-only, puts a
 # writable tmpfs overlay on top (live root is RAM-backed, so systemd,
-# logind and Calamares can write), and switch_roots into it.
+# logind and omnios-live-tui can write), and switch_roots into it.
 # Deliberately independent of archiso: the ISO layout is ours
 # (omnios.squashfs + kernel/initramfs at the ISO root).
 set -u

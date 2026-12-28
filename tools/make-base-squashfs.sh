@@ -1,6 +1,6 @@
 #!/bin/bash
 # Rebuild work/iso-staging/base.squashfs from the current $ROOTFS:
-# a pristine base-system image for Calamares unpackfs (no dogfood
+# a pristine base-system image for omnios-live-tui (no dogfood
 # .omni desktop packages, no /tools toolchain copy). Files belonging
 # to non-base omni packages are removed using the omni DB file lists
 # recorded during dogfood installs; the DB is reset to base-only entries.
@@ -50,6 +50,8 @@ root = sys.argv[1]
 db_path = os.path.join(root, "var/lib/omni/installed.json")
 db = json.load(open(db_path))
 kept, removed = {}, 0
+import glob
+removed_dirs = set()
 for name, entry in db.items():
     if entry.get("base"):
         kept[name] = entry
@@ -60,8 +62,42 @@ for name, entry in db.items():
         try:
             if os.path.isfile(p) or os.path.islink(p):
                 os.unlink(p)
+                parent = os.path.dirname(p)
+                removed_dirs.add(parent)
+                if p.endswith(".py"):
+                    stem = os.path.basename(p)[:-3]
+                    pycache = os.path.join(parent, "__pycache__")
+                    if os.path.isdir(pycache):
+                        for pyc in glob.glob(os.path.join(pycache, f"{glob.escape(stem)}.*.pyc")):
+                            try:
+                                os.unlink(pyc)
+                            except OSError:
+                                pass
+                        for pyo in glob.glob(os.path.join(pycache, f"{glob.escape(stem)}.*.pyo")):
+                            try:
+                                os.unlink(pyo)
+                            except OSError:
+                                pass
+                        removed_dirs.add(pycache)
         except OSError:
             pass
+# Prune empty directories left behind by stripped non-base packages (e.g.
+# empty site-packages/pipx/ shells that make python3 -m pipx think the module
+# exists with no __main__.py).
+root_abs = os.path.abspath(root)
+for d in sorted(removed_dirs, key=lambda x: len(x), reverse=True):
+    cur = d
+    while cur.startswith(root_abs + os.sep):
+        rel_cur = os.path.relpath(cur, root_abs)
+        if rel_cur in ("usr", "usr/bin", "usr/sbin", "usr/lib", "usr/lib64", "usr/share", "etc", "var", "opt"):
+            break
+        if os.path.basename(cur) == "site-packages":
+            break
+        try:
+            os.rmdir(cur)
+        except OSError:
+            break
+        cur = os.path.dirname(cur)
 json.dump(kept, open(db_path, "w"), indent=2, sort_keys=True)
 open(db_path, "a").write("\n")
 print(f"removed {removed} non-base packages from staging; kept {len(kept)} base entries")

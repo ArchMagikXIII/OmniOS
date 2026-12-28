@@ -5,7 +5,7 @@ sleep 45
 {
   echo "=== OMNIO-DEBUG ==="
   echo "--- top ---"; top -b -n 1 | head -20
-  echo "--- proc states ---"; for p in $(pgrep -f "sway|calamares"); do printf "%s %s " "$p" "$(cat /proc/$p/comm 2>/dev/null)"; awk '{print "state=" $3 " utime=" $14 " stime=" $15 " wchan=" $35}' /proc/$p/stat 2>/dev/null; done
+  echo "--- proc states ---"; for p in $(pgrep -f "sway|omnios-live-tui"); do printf "%s %s " "$p" "$(cat /proc/$p/comm 2>/dev/null)"; awk '{print "state=" $3 " utime=" $14 " stime=" $15 " wchan=" $35}' /proc/$p/stat 2>/dev/null; done
   echo "--- omnios-live status ---"; systemctl status omnios-live --no-pager -l | head -30
   echo "--- omnios-live log head ---"; head -80 /run/omnios-sway.log 2>&1
   echo "--- omnios-live log drm ---"; grep -iE "drm|virtual|modeset|render|backend|session|seat|error|fail" /run/omnios-sway.log 2>&1 | head -120
@@ -19,7 +19,6 @@ sleep 45
   echo "--- session 1 ---"; loginctl show-session 1 --no-pager 2>&1 | head -25
   echo "--- dri/tty ---"; ls -l /dev/dri /dev/tty1 /run/user/0 2>&1
   echo "--- sway build ---"; sway --version 2>&1 | head -3
-  echo "--- calamares coredump ---"; coredumpctl info calamares --no-pager 2>&1 | head -60
   echo "--- ps ---"; ps -ef | grep -E 'systemd|sway|omni' | grep -v grep
   echo "=== END-DEBUG ==="
 } > "$OUT" 2>&1

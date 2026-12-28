@@ -1,4 +1,0 @@
-type: "job"
-name: "omnios"
-interface: "python"
-script: "omnios.py"
