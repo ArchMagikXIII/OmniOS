@@ -274,3 +274,24 @@ omni-power-save patched: never pci-stub-bind a device that has a driver
 bound (only auto runtime-PM). Sway stays on AMD (WLR_DRM_DEVICES=/dev/dri/
 card1 = AMD; NVIDIA is card0/renderD129, unused by compositor).
 New recipes: nvidia, nvidia-utils, libxshmfence (fixed), libxxf86vm (fixed).
+
+## Audit 3 (2026-12-28 late): stability pass
+
+- Fixed /etc/udev/rules.d/60-ssd-scheduler.rules: KERNEL=="nvme*" matched
+  controllers/workqueues (sysfs paths that don't exist -> journal spam on
+  every udev run). Now KERNEL=="nvme[0-9]*n[0-9]*" (block device, verified
+  scheduler=none) + sd[a-z] for SATA. Synced to rootfs-overlay.
+- Enabled user pipewire.socket + wireplumber (pipewire-pulse.socket was
+  already enabled): audio now starts cleanly at login instead of needing
+  a manual start after the earlier stale-socket failure. Overlay
+  sockets.target.wants/pipewire.socket added.
+- NVMe health: PASSED, 2% used, 0 media errors (76 unsafe shutdowns
+  are past power losses, not drive faults).
+- Steam wrapper ~/.local/bin/steam: launches Steam then renices
+  steamwebhelper to nice 10 after 3s (was eating ~23% CPU idle,
+  starving games/desktop). Current running helper already nice 10.
+- Synced: overlay modules-load.d/nvidia.conf (620 open modules at boot),
+  omni-power-save driver-bound guard.
+- NOT doing: forcing performance governor or swappiness changes
+  (swappiness already 10; schedutil correct on battery). Offered
+  persistent webhelper renice earlier; now automated via wrapper.
