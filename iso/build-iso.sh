@@ -163,14 +163,46 @@ done
 install -m755 "$HERE/initramfs-init.sh" "$STAGE/initramfs/init"
 ( cd "$STAGE/initramfs" && find . | cpio -o -H newc 2>/dev/null | gzip -9 > "$STAGE/initramfs.img" )
 
-# Limine hybrid ISO layout (BIOS + UEFI)
+# Limine hybrid ISO layout (BIOS + UEFI + optional Secure Boot via shim/MOK)
 mkdir -p "$STAGE/iso/boot/limine" "$STAGE/iso/EFI/BOOT"
-cp "$LIMINE_DIR/limine-bios.sys" "$LIMINE_DIR/limine-bios-cd.bin" \
-   "$LIMINE_DIR/limine-uefi-cd.bin" "$STAGE/iso/boot/limine/"
-cp "$LIMINE_DIR/BOOTX64.EFI" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI"
-cp "$STAGE/$KERNEL" "$STAGE/iso/$KERNEL"
+cp "$LIMINE_DIR/limine-bios.sys" "$LIMINE_DIR/limine-bios-cd.bin" "$STAGE/iso/boot/limine/"
 cp "$STAGE/initramfs.img" "$STAGE/iso/initramfs.img"
 cp "$STAGE/omnios.squashfs" "$STAGE/iso/omnios.squashfs"
+cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
+
+# Locate Secure Boot signing tools & Microsoft-signed shim (system or work/secureboot-tools).
+SB_ENABLED=0
+SBSIGN=$(command -v sbsign 2>/dev/null || ls "$ROOT/work/secureboot-tools/sbsigntools/usr/bin/sbsign" 2>/dev/null | head -1 || true)
+SBVERIFY=$(command -v sbverify 2>/dev/null || ls "$ROOT/work/secureboot-tools/sbsigntools/usr/bin/sbverify" 2>/dev/null | head -1 || true)
+SHIM_EFI=$(ls /usr/share/shim-signed/shimx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/shimx64.efi" 2>/dev/null | head -1 || true)
+MM_EFI=$(ls /usr/share/shim-signed/mmx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/mmx64.efi" 2>/dev/null | head -1 || true)
+SB_KEY="${OMNI_SB_KEY:-$ROOT/work/keys/omnios-sb.key}"
+SB_CERT="${OMNI_SB_CERT:-$ROOT/work/keys/omnios-sb.crt}"
+SB_DER="${OMNI_SB_DER:-$ROOT/work/keys/omnios-mok.cer}"
+if [[ "${OMNI_SECURE_BOOT:-auto}" != "0" && -x "$SBSIGN" && -x "$SBVERIFY" && -f "$SHIM_EFI" && -f "$MM_EFI" && -f "$SB_KEY" && -f "$SB_CERT" && -f "$SB_DER" ]] \
+   && command -v mkfs.fat >/dev/null && command -v mmd >/dev/null && command -v mcopy >/dev/null; then
+  SB_ENABLED=1
+elif [[ "${OMNI_SECURE_BOOT:-auto}" == "1" ]]; then
+  echo "OMNI_SECURE_BOOT=1 but sbsign/sbverify/shim/mkfs.fat/mtools or work/keys/omnios-sb.* are missing" >&2
+  exit 1
+fi
+
+b2hash() {
+  python3 -c 'import hashlib, sys; print(hashlib.blake2b(open(sys.argv[1], "rb").read()).hexdigest())' "$1"
+}
+
+if [[ $SB_ENABLED == 1 ]]; then
+  echo "==> Signing kernel for UEFI Secure Boot"
+  "$SBSIGN" --key "$SB_KEY" --cert "$SB_CERT" --output "$STAGE/iso/$KERNEL" "$STAGE/$KERNEL"
+  "$SBVERIFY" --cert "$SB_CERT" "$STAGE/iso/$KERNEL"
+  KERNEL_B2="#$(b2hash "$STAGE/iso/$KERNEL")"
+  INITRD_B2="#$(b2hash "$STAGE/iso/initramfs.img")"
+else
+  cp "$STAGE/$KERNEL" "$STAGE/iso/$KERNEL"
+  KERNEL_B2=""
+  INITRD_B2=""
+fi
+
 # Live-boot hardening for real hardware and VMs:
 #   plymouth.enable=0            skip plymouthd's DRM/VT handoff (can wedge
 #                                plymouth-quit-wait.service forever)
@@ -185,21 +217,52 @@ default_entry: 1
 
 /OmniOS Live (text TUI installer)
     protocol: linux
-    kernel_path: boot():/$KERNEL
+    kernel_path: boot():/$KERNEL${KERNEL_B2}
     cmdline: plymouth.enable=0 nomodeset systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
+    module_path: boot():/initramfs.img${INITRD_B2}
 
 /OmniOS Live (text TUI installer, KMS)
     protocol: linux
-    kernel_path: boot():/$KERNEL
+    kernel_path: boot():/$KERNEL${KERNEL_B2}
     cmdline: plymouth.enable=0 systemd.show_status=false systemd.log_level=warning omnios.live=LABEL=OMNIOS_LIVE omnios.live.tui=1 console=tty0 console=ttyS0,115200
-    module_path: boot():/initramfs.img
+    module_path: boot():/initramfs.img${INITRD_B2}
 EOF
-cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
+
+if [[ $SB_ENABLED == 1 ]]; then
+  echo "==> Enrolling limine.conf BLAKE2b checksum & signing Limine"
+  CONF_B2=$(b2hash "$STAGE/iso/boot/limine/limine.conf")
+  cp "$LIMINE_DIR/BOOTX64.EFI" "$STAGE/limine-unsigned.efi"
+  "$STAGE/limine" enroll-config "$STAGE/limine-unsigned.efi" "$CONF_B2"
+  "$SBSIGN" --key "$SB_KEY" --cert "$SB_CERT" --output "$STAGE/grubx64.efi" "$STAGE/limine-unsigned.efi"
+  "$SBVERIFY" --cert "$SB_CERT" "$STAGE/grubx64.efi"
+
+  cp "$SHIM_EFI" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI"
+  cp "$MM_EFI" "$STAGE/iso/EFI/BOOT/mmx64.efi"
+  cp "$STAGE/grubx64.efi" "$STAGE/iso/EFI/BOOT/grubx64.efi"
+  cp "$SB_DER" "$STAGE/iso/omnios-mok.cer"
+
+  # Build a fresh El Torito FAT16 EFI System Partition containing shim + MokManager + signed Limine.
+  EFI_IMG="$STAGE/iso/boot/limine/efi.img"
+  truncate -s 16M "$EFI_IMG"
+  mkfs.fat -F 16 -n OMNIOS_EFI "$EFI_IMG" >/dev/null
+  mmd -i "$EFI_IMG" ::/EFI ::/EFI/BOOT
+  mcopy -i "$EFI_IMG" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+  mcopy -i "$EFI_IMG" "$STAGE/iso/EFI/BOOT/mmx64.efi" ::/EFI/BOOT/mmx64.efi
+  mcopy -i "$EFI_IMG" "$STAGE/iso/EFI/BOOT/grubx64.efi" ::/EFI/BOOT/grubx64.efi
+  mcopy -i "$EFI_IMG" "$SB_DER" ::/omnios-mok.cer
+  EFI_BOOT_PATH="boot/limine/efi.img"
+  echo "==> UEFI Secure Boot enabled (shim + MokManager + signed Limine + signed kernel)"
+else
+  cp "$LIMINE_DIR/limine-uefi-cd.bin" "$STAGE/iso/boot/limine/"
+  cp "$LIMINE_DIR/BOOTX64.EFI" "$STAGE/iso/EFI/BOOT/BOOTX64.EFI"
+  EFI_BOOT_PATH="boot/limine/limine-uefi-cd.bin"
+  echo "==> UEFI Secure Boot disabled (unsigned Limine)"
+fi
+
 xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_LIVE \
   -b boot/limine/limine-bios-cd.bin -no-emul-boot \
   -boot-load-size 4 -boot-info-table \
-  --efi-boot boot/limine/limine-uefi-cd.bin -efi-boot-part --efi-boot-image \
+  --efi-boot "$EFI_BOOT_PATH" -efi-boot-part --efi-boot-image \
   --protective-msdos-label \
   "$STAGE/iso" -o "$ISO"
 "$STAGE/limine" bios-install "$ISO"
