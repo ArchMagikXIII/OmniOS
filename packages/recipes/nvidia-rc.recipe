@@ -1,0 +1,15 @@
+PKGNAME=nvidia-rc
+PKGVER=620.85.02
+PKGDESC="NVIDIA open kernel modules for linux-cachyos-rc 7.4.0-rc5 (signed, prebuilt)"
+SOURCE_URL="https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-rc-nvidia-open-7.4.rc5-2-x86_64.pkg.tar.zst"
+SOURCE_FILE="linux-cachyos-rc-nvidia-open-7.4.rc5-2-x86_64.pkg.tar.zst"
+SHA256="85367d87d7644dd0734b0c5f067b05d278e0c30e2a82ad58eca3034b51174c6c"
+DEPENDS="kmod nvidia-utils"
+build() {
+  tar -I zstd -xf "$SOURCES/$SOURCE_FILE" -C "$DESTDIR" usr/lib/modules
+  rm -f "$DESTDIR/.PKGINFO" "$DESTDIR/.MTREE" "$DESTDIR/.BUILDINFO" "$DESTDIR/.INSTALL"
+  for d in "$DESTDIR"/usr/lib/modules/*/; do
+    [[ -d $d ]] || continue
+    depmod -b "$DESTDIR" "$(basename "$d")" || true
+  done
+}

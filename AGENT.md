@@ -295,3 +295,29 @@ New recipes: nvidia, nvidia-utils, libxshmfence (fixed), libxxf86vm (fixed).
 - NOT doing: forcing performance governor or swappiness changes
   (swappiness already 10; schedutil correct on battery). Offered
   persistent webhelper renice earlier; now automated via wrapper.
+
+## Audit 4 / post-restart (2026-12-28 23:14): deep dive
+
+Restart booted RC kernel 7.4.0-rc5 (Limine default_entry was 1 = RC
+fallback) -> NVIDIA modules-load failed (no modules for RC kernel),
+no /dev/nvidia*, nvidia-smi dead. Audio/PipeWire, Sway, services
+all healthy (0 failed units, crackling-free: default sink OK).
+
+Fixes:
+- Installed matching signed open modules for RC kernel
+  (linux-cachyos-rc-nvidia-open 7.4.rc5-2, driver 620.85.02,
+  vermagic matches) to 7.4.0-rc5-2-cachyos-rc/extramodules + depmod;
+  recipe nvidia-rc. Now NVIDIA works on BOTH kernels; loaded live
+  and verified (nvidia-smi GTX 1650, 2W idle).
+- Limine default_entry 1 -> 3 (stable 7.3.9) so reboots land on the
+  supported kernel; RC still selectable in menu. Backup
+  /boot/limine.conf.bak-audit3-*.
+- SSD udev rule v3: partitions matched again (nvme0n1p1) because the
+  earlier KERNEL glob didn't exclude DEVTYPE=partition. Now whole-disk
+  only via ENV{DEVTYPE}!="partition" (scheduler=none verified).
+- Boot is dominated by loader wait (57s = Limine 3s timeout x retries?)
+  + firmware 7.6s; userspace only 4s. dracut-pre-udev 5.9s is initrd
+  cost, not fixable without lighter initramfs.
+- Left alone: ACPI BIOS warnings (vendor firmware, harmless),
+  journal 8M, coredumps 5/52M, cache 1.7G (normal), swappiness 10,
+  schedutil (correct), governor shows performance only because on AC.
