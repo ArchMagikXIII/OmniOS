@@ -47,7 +47,7 @@ while IFS= read -r line; do
 done < "$REPO/index.txt"
 for need in limine meta-magikos sway foot fish sddm libwacom libgudev pam \
             at-spi2-core cups brave-origin libx11 \
-            pipewire wireplumber pulseaudio libsndfile lua; do
+            pipewire wireplumber pulseaudio libsndfile lua mesa nvidia nvidia-utils; do
   grep -qE "(^|[[:space:]])$need-[^[:space:]]*\.omni$" "$REPO/index.txt" || {
     echo "repo closure missing $need; run make dogfood first" >&2; exit 1
   }

@@ -15,7 +15,7 @@ mapfile -t ALL < <(python3 - "$HERE/recipes" <<'PY'
 import os, re, sys
 recipes = sys.argv[1]
 legacy = """wayland-protocols wayland pixman libpciaccess libdrm
-xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput vulkan-headers
+xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput vulkan-headers nvidia-utils nvidia
 freetype harfbuzz fontconfig libpng cairo pcre2 glib pango libjpeg-turbo
 libtiff json-c scdoc fish oh-my-posh zig nodejs opencode libdisplay-info
 wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
