@@ -57,6 +57,19 @@ post_install() {
 post_upgrade() { post_install "$@"; }
 EOF
     echo "$install" >> "$tar_list"
+  elif [[ $name == polkit ]]; then
+    cat > "$BASE_ROOT/$install" <<'EOF'
+post_install() {
+  chmod 4755 /usr/bin/pkexec 2>/dev/null || true
+  for h in /usr/lib/polkit-1/polkit-agent-helper-1 \
+           /usr/libexec/polkit-agent-helper-1 \
+           /usr/lib/policykit-1/polkit-agent-helper-1; do
+    [ -e "$h" ] && chmod 4755 "$h" 2>/dev/null || true
+  done
+}
+post_upgrade() { post_install "$@"; }
+EOF
+    echo "$install" >> "$tar_list"
   fi
   rm -f "$BASE_PKG_DIR/$name-"*.omni
   ( cd "$BASE_ROOT" && tar --verbatim-files-from --no-recursion --sort=name \

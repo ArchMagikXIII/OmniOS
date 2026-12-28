@@ -1,0 +1,3 @@
+# Use "none" scheduler for NVMe and SATA SSDs (no seek penalty)
+ACTION=="add|change", KERNEL=="nvme*", ATTR{queue/scheduler}="none"
+ACTION=="add|change", KERNEL=="sda", ATTR{queue/rotation}=="0", ATTR{queue/scheduler}="none"

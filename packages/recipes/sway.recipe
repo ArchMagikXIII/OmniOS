@@ -17,5 +17,9 @@ build() {
   if [ -f "$DESTDIR/usr/share/wayland-sessions/sway.desktop" ]; then
     sed -i 's|^Exec=sway$|Exec=/usr/bin/omnios-sway|' \
       "$DESTDIR/usr/share/wayland-sessions/sway.desktop"
+    # SDDM sets XDG_CURRENT_DESKTOP from DesktopNames; xdg-desktop-portal
+    # and the MagikOS autostart import rely on it being set.
+    grep -q '^DesktopNames=' "$DESTDIR/usr/share/wayland-sessions/sway.desktop" || \
+      echo 'DesktopNames=sway' >> "$DESTDIR/usr/share/wayland-sessions/sway.desktop"
   fi
 }

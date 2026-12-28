@@ -508,7 +508,9 @@ PATCH
           -Dman=false -Dexamples=false -Dgtk_doc=false -Dintrospection=false \
           -Dsession_tracking=libsystemd-login -Djs_engine=duktape \
           -Dauthfw=shadow \
-          && ninja -C build && ninja -C build install ;;
+          && ninja -C build && ninja -C build install \
+          && chmod 4755 /usr/bin/pkexec \
+          && find /usr -name polkit-agent-helper-1 -exec chmod 4755 {} + ;;
       sudo)
         ./configure --prefix=/usr --libexecdir=/usr/lib \
           --with-env-editor --disable-nls && make && make install ;;
@@ -713,6 +715,23 @@ if [[ -x /usr/bin/perl ]]; then
     esac
   done
 fi
+# Refresh caches generated from installed data: DESTDIR installs do not
+# run the post-install generators, leaving missing or stale caches.
+command -v glib-compile-schemas >/dev/null 2>&1 && \
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+if command -v gdk-pixbuf-query-loaders >/dev/null 2>&1; then
+  mkdir -p /usr/lib/gdk-pixbuf-2.0/2.10.0
+  gdk-pixbuf-query-loaders > /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders.cache 2>/dev/null || true
+fi
+if command -v gio-querymodules >/dev/null 2>&1; then
+  mkdir -p /usr/lib/gio/modules
+  gio-querymodules /usr/lib/gio/modules 2>/dev/null || true
+fi
+command -v update-mime-database >/dev/null 2>&1 && \
+  update-mime-database /usr/share/mime 2>/dev/null || true
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f 2>/dev/null || true
+command -v update-desktop-database >/dev/null 2>&1 && \
+  update-desktop-database -q /usr/share/applications 2>/dev/null || true
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
 echo "==> base build: $((total-failures))/$total packages succeeded"
 if (( failures > 0 )); then

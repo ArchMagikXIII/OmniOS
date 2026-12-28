@@ -2,6 +2,9 @@
 # oh-my-posh prompt degrades gracefully when the binary is not installed.
 
 set -gx PATH "$HOME/.local/bin" $PATH
+if test -d /usr/share/magikos/bin
+    fish_add_path --global --move /usr/share/magikos/bin
+end
 
 if status is-interactive
     # Prompt: oh-my-posh with the vendored Night Owl theme
