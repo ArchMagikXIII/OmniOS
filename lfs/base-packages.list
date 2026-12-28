@@ -43,7 +43,7 @@ python			3.13.1	https://www.python.org/ftp/python/3.13.1/Python-3.13.1.tar.xz
 markupsafe		3.0.4	https://files.pythonhosted.org/packages/38/9b/e422a865e1d5d57d0e509b4e0bf1c1a70a7f6382c29a5aa428df994c8bc8/markupsafe-3.0.4.tar.gz
 jinja2			3.1.6	https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz
 # Stage 2: native toolchain + core libraries.
-glibc			2.40	https://ftp.gnu.org/gnu/glibc/glibc-2.40.tar.xz
+glibc			2.44	https://ftp.gnu.org/gnu/glibc/glibc-2.44.tar.xz
 binutils		2.43.1	https://ftp.gnu.org/gnu/binutils/binutils-2.43.1.tar.xz
 gcc			14.2.0	https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/gcc-14.2.0.tar.xz
 flex			2.6.4	https://github.com/westes/flex/releases/download/v2.6.4/flex-2.6.4.tar.gz

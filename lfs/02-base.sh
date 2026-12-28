@@ -334,7 +334,12 @@ build_one() { # build_one <name> <version>
         # soname, including -lnsl/-lnss_dns which have no dev symlink
         # here, and would fail after a good install.
         sed -i '/test-installation\.pl/d' "$dir/Makefile"
-        make && make install ;;
+        make && make install
+        # Ensure glibc built with --libdir=/usr/lib64 resolves locale & gconv cache
+        if [[ -d /usr/lib/locale && ! -e /usr/lib64/locale ]]; then
+          ln -sfn ../lib/locale /usr/lib64/locale
+        fi
+        [[ -x /usr/sbin/iconvconfig && -d /usr/lib64/gconv ]] && /usr/sbin/iconvconfig /usr/lib64/gconv 2>/dev/null || true ;;
       binutils)
         ./configure --prefix=/usr --disable-nls --disable-werror \
           --disable-gprofng --enable-plugin && make && make install ;;
@@ -696,6 +701,18 @@ mkdir -p /etc/ssl/certs
 [[ -f /etc/ssl/certs/ca-certificates.crt ]] && ln -sfn certs/ca-certificates.crt /etc/ssl/cert.pem
 # /usr/bin/sh must survive without /tools once /tools is removed/deprecated.
 [[ -x /usr/bin/bash ]] && ln -sfn bash /usr/bin/sh
+# Rewrite any bootstrap /tools/bin/perl shebangs left by autoconf/automake/texinfo.
+if [[ -x /usr/bin/perl ]]; then
+  for f in /usr/bin/*; do
+    [[ -f $f && ! -L $f ]] || continue
+    IFS= read -r first <"$f" 2>/dev/null || continue
+    case "$first" in
+      '#!/tools/bin/perl'*|'#! /tools/bin/perl'*)
+        sed -i '1s|^#![[:space:]]*/tools/bin/perl|#!/usr/bin/perl|' "$f"
+        ;;
+    esac
+  done
+fi
 [[ -x /usr/sbin/ldconfig ]] && /usr/sbin/ldconfig 2>/dev/null || true
 echo "==> base build: $((total-failures))/$total packages succeeded"
 if (( failures > 0 )); then

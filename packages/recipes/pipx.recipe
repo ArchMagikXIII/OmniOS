@@ -24,7 +24,7 @@ build() {
   done <<<"$WHEELS"
   cat > "$DESTDIR/usr/bin/pipx" <<'EOF'
 #!/bin/sh
-exec python3 -m pipx "$@"
+exec /usr/bin/python3 -m pipx "$@"
 EOF
   chmod 755 "$DESTDIR/usr/bin/pipx"
 }
