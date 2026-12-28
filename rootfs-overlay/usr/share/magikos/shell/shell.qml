@@ -15,6 +15,7 @@ ShellRoot {
   // rather than re-importing them as singletons — relative-path imports do
   // not share singleton state, which silently leaves consumers with their
   // own empty copies.
+  readonly property var shellRoot: shell
   property PluginRegistry pluginRegistry: PluginRegistry { }
   property BarWidgetRegistry barWidgetRegistry: BarWidgetRegistry { }
   property AppLibrary appLibrary: AppLibrary { }
@@ -229,7 +230,7 @@ ShellRoot {
       magikosPath: shell.magikosPath
       barWidgetRegistry: shell.barWidgetRegistry
       barConfig: shell.barConfig
-      shell: shell
+      shell: shellRoot
       manifest: shell.barManifestFor(shell.defaultBarId)
     }
   }

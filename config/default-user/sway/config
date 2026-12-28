@@ -17,3 +17,5 @@ include ~/.config/sway/bindings.conf
 include ~/.config/sway/windows.conf
 include ~/.config/sway/autostart.conf
 include ~/.config/sway/appearance.conf
+# Enable XWayland for X11 apps (Steam, etc.)
+xwayland enable

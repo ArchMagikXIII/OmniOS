@@ -14,6 +14,12 @@ OmniOS install test unit and the matching changes added to this repo.
 | `/etc/xdg-desktop-portal/portals.conf`: default `wlr`; Access, FileChooser, Settings = `gtk` | `rootfs-overlay/etc/xdg-desktop-portal/portals.conf` |
 | `pkexec` and `polkit-agent-helper-1` setuid root | `lfs/02-base.sh` chmods them after the polkit build; `lfs/base-pkg.sh` adds a polkit `.INSTALL` scriptlet so `.omni` installs/upgrades restore setuid |
 | Rebuilt GLib/GIO/GDK-Pixbuf/MIME/font/desktop caches on the live system | `lfs/02-base.sh` regenerates them after the base build |
+| `~/.config/fastfetch/MagikOS.txt` uses the OMNIOS ASCII logo | `config/default-user/fastfetch/MagikOS.txt` |
+| `~/.config/sway/config` adds `xwayland enable` for X11 apps | `config/default-user/sway/config` |
+| `shell.qml` binds the bar to a `shellRoot` alias to avoid a QML loop | `rootfs-overlay/usr/share/magikos/shell/shell.qml` |
+| `/etc/sysctl.d/99-omni-performance.conf`: `vm.swappiness=10` | `rootfs-overlay/etc/sysctl.d/99-omni-performance.conf` |
+| `cpu-performance.service` runs `/usr/local/sbin/omni-cpu-performance` to set the performance governor | `rootfs-overlay/etc/systemd/system/cpu-performance.service`, enabled in `multi-user.target.wants`, and `rootfs-overlay/usr/local/sbin/omni-cpu-performance` |
+| `/usr/local/bin/magikos-agent-usage-update`: compatibility collector wrapper for the agents panel | `rootfs-overlay/usr/local/bin/magikos-agent-usage-update` |
 
 ## Live-system-only packages and workarounds
 

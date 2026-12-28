@@ -1,0 +1,11 @@
+[Unit]
+Description=Set CPU governor to performance
+After=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-cpu-performance
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

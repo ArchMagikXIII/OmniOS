@@ -1,0 +1,102 @@
+#!/usr/bin/python3
+"""Run available magikos-agent-usage-<agent> collectors and write their JSON records.
+
+Compatibility implementation for OmniOS builds that ship the agents panel
+without the optional per-agent collector scripts. Discovers collectors on PATH,
+honors the flags used by shell/plugins/agents/Main.qml, and writes one JSON
+record per agent to $XDG_STATE_HOME/magikos/agents/usage/<agent>.json.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PREFIX = "magikos-agent-usage-"
+
+
+def main():
+    parser = argparse.ArgumentParser(add_help=True)
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--limits-only", action="store_true")
+    parser.add_argument("--except", dest="excluded", action="append", default=[])
+    parser.add_argument("agents", nargs="*")
+    args = parser.parse_args()
+
+    home = os.environ.get("HOME", str(Path.home()))
+    state_home = os.environ.get("XDG_STATE_HOME") or os.path.join(home, ".local", "state")
+    usage_dir = Path(state_home) / "magikos" / "agents" / "usage"
+    usage_dir.mkdir(parents=True, exist_ok=True)
+
+    self_path = Path(__file__).resolve()
+    collectors = {}
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if not entry:
+            continue
+        try:
+            for path in Path(entry).iterdir():
+                if (
+                    path.name.startswith(PREFIX)
+                    and path.name != PREFIX + "update"
+                    and path.resolve() != self_path
+                    and path.is_file()
+                    and os.access(path, os.X_OK)
+                ):
+                    collectors.setdefault(path.name[len(PREFIX):], path)
+        except OSError:
+            continue
+
+    selected = args.agents if args.agents else sorted(collectors)
+    excluded = set(args.excluded)
+    flags = []
+    if args.force:
+        flags.append("--force")
+    if args.limits_only:
+        flags.append("--limits-only")
+
+    for agent_id in selected:
+        if agent_id in excluded:
+            continue
+        collector = collectors.get(agent_id)
+        if collector is None:
+            continue
+        try:
+            result = subprocess.run(
+                [str(collector)] + flags,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        text = result.stdout.strip()
+        if not text:
+            continue
+        try:
+            record = json.loads(text)
+        except ValueError:
+            print(f"{collector.name}: invalid JSON output", file=sys.stderr)
+            continue
+        if isinstance(record, dict):
+            record.setdefault("id", agent_id)
+        fd, tmp = tempfile.mkstemp(prefix=f".{agent_id}.", suffix=".tmp", dir=usage_dir)
+        try:
+            with os.fdopen(fd, "w") as f:
+                json.dump(record, f)
+                f.write("\n")
+            os.replace(tmp, usage_dir / f"{agent_id}.json")
+        except OSError:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+        if result.stderr.strip():
+            print(result.stderr.strip(), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
