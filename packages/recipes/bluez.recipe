@@ -1,0 +1,15 @@
+PKGNAME=bluez
+PKGVER=5.82
+PKGDESC="Bluetooth daemon (org.bluez) for Quickshell Bluetooth integration"
+SOURCE_URL="https://www.kernel.org/pub/linux/bluetooth/bluez-$PKGVER.tar.xz"
+SOURCE_FILE="bluez-$PKGVER.tar.xz"
+SHA256="0739fa608a837967ee6d5572b43fb89946a938d1c6c26127158aaefd743a790b"
+DEPENDS="glib dbus systemd"
+build() {
+  PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig ./configure \
+    --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
+    --libexecdir=/usr/lib \
+    --disable-obex --disable-manpages --disable-client --disable-monitor
+  make -j$(nproc)
+  make DESTDIR="$DESTDIR" install
+}

@@ -321,3 +321,33 @@ Fixes:
 - Left alone: ACPI BIOS warnings (vendor firmware, harmless),
   journal 8M, coredumps 5/52M, cache 1.7G (normal), swappiness 10,
   schedutil (correct), governor shows performance only because on AC.
+
+## Audit 5 / Quickshell defaults + Bluetooth (2026-12-28 23:29)
+
+- Default Quickshell shell.json: source is MagikOS
+  config/magikos/shell.json (github ArchMagikXIII/MagikOS). It was
+  missing at /usr/share/magikos/config/magikos/shell.json, causing
+  "default shell.json load failed: 2" on every launch. Fetched from
+  raw.githubusercontent and installed live (pkexec), verified in new
+  Quickshell log: 0 failures, user override at
+  ~/.config/magikos/shell.json still loads. Synced into
+  rootfs-overlay/usr/share/magikos/config/magikos/shell.json.
+- Bluetooth / BlueZ: kernel BT healthy (hci0, rfkill unblocked) but
+  no userspace existed (bluetoothd/bluetoothctl absent,
+  bluetooth.service not-found), so Quickshell logged failure to
+  create DBusObjectManagerInterface for org.bluez / "BlueZ is not
+  running". Built BlueZ 5.82 (sha256 0739fa60..., kernel.org) with
+  --disable-obex --disable-manpages --disable-client
+  --disable-monitor, PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig
+  (dbus-1.pc only there), installed staged via pkexec to
+  /usr/lib/bluetooth/bluetoothd, /usr/lib/systemd/system/
+  bluetooth.service, dbus-1 service/conf. Enabled + started;
+  verified org.bluez on system bus, Quickshell now tracks adapter
+  /org/bluez/hci0 Powered=true, alias omnios. Recipe:
+  packages/recipes/bluez.recipe. Note: --disable-client means no
+  bluetoothctl binary (daemon-only install, by design).
+- Quickshell reload verified: new instance log shows 0 default
+  shell.json failures, adapter tracked. Remaining noise:
+  QQmlComponent Cannot create a component in an invalid context
+  (pre-existing, shell stays up) and one transient polkit
+  "already exists" while old instance was still registered.
