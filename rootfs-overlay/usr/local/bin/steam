@@ -1,0 +1,8 @@
+#!/bin/sh
+# Launch Steam, then keep its webhelper low-priority so it never starves games/desktop.
+/usr/bin/steam "$@" &
+STEAM_PID=$!
+( sleep 3
+  for p in $(pgrep -f steamwebhelper); do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
+) &
+wait $STEAM_PID

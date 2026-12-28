@@ -351,3 +351,16 @@ Fixes:
   QQmlComponent Cannot create a component in an invalid context
   (pre-existing, shell stays up) and one transient polkit
   "already exists" while old instance was still registered.
+
+## Repo sync after audits (2026-12-28 late)
+
+- Added the live `~/.local/bin/steam` wrapper (renices `steamwebhelper`)
+  to `rootfs-overlay/usr/local/bin/steam`.
+- Added `rootfs-overlay/etc/systemd/system/bluetooth.target.wants/bluetooth.service`
+  so the BlueZ daemon is enabled at boot like on the live unit.
+- `meta-magikos` now depends on the audit tools/daemons installed live:
+  `tmux smartmontools ncdu btop eza fd bat dust` plus `bluez` and
+  `nvidia-rc` (NVIDIA modules for the RC kernel).
+- Live-only packages with no source recipe yet remain unchanged: portal
+  stack, fuse3/json-glib/gtk3, grim/slurp/libinih, pinentry-qt, Xwayland
+  and xkbcomp binaries, and upower.
