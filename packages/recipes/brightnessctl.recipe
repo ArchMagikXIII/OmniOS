@@ -1,0 +1,10 @@
+PKGNAME=brightnessctl
+PKGVER=0.5.1
+PKGDESC="Read and control backlight and LED brightness"
+SOURCE_URL="https://github.com/Hummer12007/brightnessctl/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="brightnessctl-$PKGVER.tar.gz"
+SHA256="a68869e23f56ac4f2e28f1783002810ddbf10f95e1af9b48b2912fb169f46994"
+build() {
+  make
+  make DESTDIR="$DESTDIR" install UDEVDIR=/usr/lib/udev/rules.d
+}

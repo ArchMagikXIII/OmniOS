@@ -4,6 +4,7 @@ PKGDESC="Xwayland server (Arch 26.1.0 binary staged in /usr/bin/Xwayland.bin; pr
 SOURCE_URL=""
 SOURCE_FILE=""
 SHA256=""
+NO_FETCH=1
 DEPENDS="wayland pixman libx11 libxcb"
 build() {
   # OmniOS currently ships the Arch Xwayland 26.1.0 binary copied to
@@ -12,6 +13,8 @@ build() {
   # provides the pkg-config metadata wlroots needs to enable its
   # Xwayland support (-Dxwayland=enabled reads the `xwayland` variable
   # and have_* feature vars from xwayland.pc).
+  install -Dm755 "$OMNIOS_ROOT/rootfs-overlay/usr/bin/Xwayland" \
+    "$DESTDIR/usr/bin/Xwayland"
   mkdir -p "$DESTDIR/usr/lib64/pkgconfig"
   cat > "$DESTDIR/usr/lib64/pkgconfig/xwayland.pc" <<'PC'
 prefix=/usr

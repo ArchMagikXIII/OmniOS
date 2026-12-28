@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=freecode
+Comment=Freecode desktop coding workspace
+Exec=env -u GTK_THEME -u LD_LIBRARY_PATH /opt/freecode/freecode %u
+Icon=/opt/freecode/resources/freecode.png
+Type=Application
+Categories=Development;IDE;
+MimeType=x-scheme-handler/freecode;
+Terminal=false
+StartupWMClass=freecode

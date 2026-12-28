@@ -7,7 +7,7 @@ SHA256="73dd5d5c7e67993d33de0930df5189bd5cb8883d8e3c81ab7866b1370f029eb3"
 DEPENDS="alsa-lib dbus glib libsndfile"
 build() {
   # Session manager (wireplumber) is a separate package.
-  meson setup build --prefix=/usr --buildtype=plain \
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain \
     -Dsession-managers= -Ddocs=disabled -Dman=disabled -Dtests=disabled \
     -Dexamples=disabled -Dgstreamer=disabled -Dpipewire-jack=disabled \
     -Dpipewire-v4l2=disabled -Dbluez5=disabled -Dlibpulse=disabled \

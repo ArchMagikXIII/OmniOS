@@ -20,6 +20,13 @@ OmniOS install test unit and the matching changes added to this repo.
 | `/etc/sysctl.d/99-omni-performance.conf`: `vm.swappiness=10` | `rootfs-overlay/etc/sysctl.d/99-omni-performance.conf` |
 | `cpu-performance.service` runs `/usr/local/sbin/omni-cpu-performance` to set the performance governor | `rootfs-overlay/etc/systemd/system/cpu-performance.service`, enabled in `multi-user.target.wants`, and `rootfs-overlay/usr/local/sbin/omni-cpu-performance` |
 | `/usr/local/bin/magikos-agent-usage-update`: compatibility collector wrapper for the agents panel | `rootfs-overlay/usr/local/bin/magikos-agent-usage-update` |
+| `brightnessctl` was missing so the Display panel hid its brightness slider (`FIXED BRIGHTNESS`); installed it from a new `packages/recipes/brightnessctl.recipe` (with its udev rule giving group `video` write access to `/sys/class/backlight/*/brightness`) | `packages/recipes/brightnessctl.recipe`; added to `DEPENDS` of `meta-magikos` and `omnios-magikos-config` |
+| `/usr/bin/Xwayland` wrapper (`EGL_PLATFORM` unset, EGL vendor dir, `/opt/xwayland-libs:/usr/lib64`, `-glamor es`), `/usr/bin/xkbcomp` and `/usr/bin/pinentry-qt` wrappers, and `/usr/local/bin/freecode` plain `exec /opt/freecode/freecode` | `rootfs-overlay/usr/bin/{Xwayland,xkbcomp,pinentry-qt}`, `rootfs-overlay/usr/local/bin/freecode`, `packages/recipes/xwayland.recipe` installs the Xwayland wrapper |
+| `~/.local/share/applications/freecode.desktop` runs freecode with `env -u GTK_THEME -u LD_LIBRARY_PATH` | `rootfs-overlay/usr/share/applications/freecode.desktop` |
+| xdg-document-portal fuse3 workaround: `/opt/fuse3-compat/libfuse3.so.3`, `/etc/ld.so.conf.d/fuse3-compat.conf`, `/usr/lib64/libfuse3.so.3`, setuid `fusermount3` | `rootfs-overlay/opt/fuse3-compat/libfuse3.so.3`, `rootfs-overlay/etc/ld.so.conf.d/fuse3-compat.conf` (setuid `fusermount3` still needs a fuse3 recipe scriptlet) |
+| Audio fix: `pipewire-pulse.socket` enabled (`~/.config/systemd/user/sockets.target.wants/`), PipeWire user services in `/etc/systemd/user`, and `/usr/lib/spa-0.2/{alsa,filter-graph}` -> `/usr/lib64/spa-0.2/...` symlinks | `rootfs-overlay/etc/systemd/user/...` symlinks, `rootfs-overlay/usr/lib/spa-0.2/{alsa,filter-graph}`, and `--libdir=lib64` pinned in `pipewire.recipe` and `wireplumber.recipe` |
+| `/etc/omnios/gpu.env.local` sets `WLR_DRM_DEVICES=/dev/dri/card1` and `WLR_RENDERER=gles2` on this hybrid AMD/NVIDIA unit (machine-specific, not shipped) | read by `rootfs-overlay/usr/bin/omnios-sway` from `/etc/omnios/gpu.env.local` |
+| `/usr/lib64/libcairo` was rebuilt with Xlib/XCB support so `/usr/lib/libgdk-3.so.0` resolves `cairo_xlib_surface_get_display` (it was missing in the old 1.18.0 build and freecode failed with a symbol lookup error); the temporary `~/.local/bin/freecode` wrapper with `~/.local/lib/freecode-cairo` was removed and the wrapper is now a plain `exec /opt/freecode/freecode` | `packages/recipes/cairo.recipe` enables `-Dxlib=enabled -Dxcb=enabled` and depends on `libx11 libxext libxcb libxrender` |
 
 ## Live-system-only packages and workarounds
 
@@ -57,9 +64,10 @@ this repo, so a clean ISO rebuild does not include them yet.
   libei, liboeffis, libdecor-0 and wayland. The repo now has recipes for
   the Xwayland build deps (`libxcb-util`, `libxcb-util-wm`,
   `libxshmfence`, `libxkbfile`, `libxxf86vm`), an `xwayland.recipe` that
-  supplies `xwayland.pc`, and Mesa/wlroots rebuilt with X11/GLX and
-  Xwayland support. The live binaries, wrappers and `/opt/xwayland-libs`
-  are still staged by hand and not in this repo.
+  supplies `xwayland.pc` and the `/usr/bin/Xwayland` wrapper, and
+  Mesa/wlroots rebuilt with X11/GLX and Xwayland support. The live
+  binaries (`Xwayland.bin`, `xkbcomp.bin`) and `/opt/xwayland-libs` are
+  still staged by hand and not in this repo.
 - **pinentry-qt** 1.3.3: `/usr/bin/pinentry-qt` wrapper runs
   `/usr/bin/pinentry-qt.bin` with `LD_LIBRARY_PATH=/opt/pinentry-qt-libs`
   because the Arch binary needs Qt 6.11/KF6 libs newer than the repo Qt
@@ -79,6 +87,7 @@ this repo, so a clean ISO rebuild does not include them yet.
   portal; the portal log shows `sending response: 0`.
 - `grim /tmp/grimtest.png` works directly.
 - `Xwayland -version` reports 26.1.0; `xkbcomp -version` reports 1.5.0.
+- `freecode` launches and shows a working window via `freecode` in the shell, `swaymsg exec freecode`, and `uwsm-app -- gtk-launch freecode.desktop`. A second launch focuses the existing window and exits 0.
 - `make validate` passes in this repo after the changes above.
 
 ## Known hazards / rules for future edits
@@ -94,3 +103,27 @@ this repo, so a clean ISO rebuild does not include them yet.
   portal rely on `XDG_CURRENT_DESKTOP`.
 - Repo rootfs overlay files land in `/` of the base rootfs; add new
   config files there rather than only editing the live system.
+- **Library split (fixed 2026-12-28)**: OmniOS recipes install to
+  `/usr/lib64` but foreign Arch packages landed the same SONAMEs in
+  `/usr/lib`, giving two glvnd/Cairo copies. Fixed permanently by
+  rebuilding cairo (Xlib+XCB enabled) and libglvnd 1.7.0 into
+  `/usr/lib64` (`-Dlibdir=lib64` pinned in both recipes), deleting the
+  stale `/usr/lib` duplicates (backup in `~/xwayland-fix/unify-backup-*`),
+  and removing session `LD_LIBRARY_PATH` shims. Rule: never install a
+  second copy of a SONAME in the other libdir; pin `-Dlibdir=lib64` /
+  `--libdir=/usr/lib64` in every graphics recipe. Remaining known
+  duplicate: `libpangocairo` (resolves to `/usr/lib64`, harmless).
+- **Xwayland wrapper** (`/usr/bin/Xwayland`): unsets `EGL_PLATFORM`, sets
+  `__EGL_VENDOR_LIBRARY_DIRS` to the mesa-vendor dir and
+  `LD_LIBRARY_PATH=/opt/xwayland-libs:/usr/lib64`, appends `-glamor es`.
+  Without this epoxy aborts on `GL_VERSION` and GLX is missing for Steam.
+- **Audio (fixed 2026-12-28)**: `pipewire-pulse` failed at boot (exit 254,
+  socket was disabled) leaving a stale Pulse socket, and
+  `/usr/lib/spa-0.2/` lacked `alsa`/`filter-graph` (only in
+  `/usr/lib64/spa-0.2/`), so WirePlumber found no sound cards. Fixed by
+  enabling+starting `pipewire-pulse.socket` and symlinking
+  `/usr/lib/spa-0.2/{alsa,filter-graph}` -> `/usr/lib64/spa-0.2/...`.
+  All of these are now in the repo (overlay symlinks + `--libdir=lib64`
+  in the pipewire and wireplumber recipes). Steam's
+  bundled PulseAudio 16.1 client no longer crashes once a healthy
+  server+sink exist; do NOT set `PULSE_SERVER=/nonexistent` for Steam.

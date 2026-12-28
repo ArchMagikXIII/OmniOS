@@ -7,7 +7,7 @@ SHA256="b5da3bbcd2c4f5cbb2527533718403b4414fd4c3e7a334cc2e4f5f5da3ee97aa"
 DEPENDS="pipewire lua dbus glib systemd"
 build() {
   # system-lua=true + lua package instead of meson's online wrap download.
-  meson setup build --prefix=/usr --buildtype=plain \
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain \
     -Dsystem-lua=true -Dsystem-lua-version=5.4 \
     -Ddoc=disabled -Dintrospection=disabled -Dtests=false -Ddbus-tests=false \
     -Dsystemd=enabled -Dsystemd-user-service=true -Dsystemd-system-service=false

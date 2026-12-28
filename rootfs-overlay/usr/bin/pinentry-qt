@@ -1,0 +1,2 @@
+#!/bin/sh
+LD_LIBRARY_PATH=/opt/pinentry-qt-libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec /usr/bin/pinentry-qt.bin "$@"
