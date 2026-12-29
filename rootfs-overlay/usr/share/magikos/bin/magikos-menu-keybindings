@@ -204,7 +204,7 @@ sway_binding_description() {
     "magikos-menu toggle style.theme"*) echo "Theme menu" ;;
     "magikos-menu toggle"*) echo "Magikos menu" ;;
     "magikos-shell shell toggle magikos.clipboard"*) echo "Clipboard history" ;;
-    swaylock*) echo "Lock system" ;;
+    magikos-system-lock*) echo "Lock system" ;;
     foot) echo "Terminal" ;;
     brave-origin*) echo "Browser" ;;
     'swaymsg [workspace="__current__"] kill') echo "Close all windows in current workspace" ;;

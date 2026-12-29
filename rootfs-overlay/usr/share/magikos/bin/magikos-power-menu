@@ -7,7 +7,7 @@ choice=$(printf 'Lock\nLogout\nReboot\nShutdown\nScreenshot' \
     | fuzzel --dmenu --prompt='Power: ' --width=20)
 
 case "$choice" in
-    Lock)       swaylock -f -c 000000 ;;
+    Lock)       magikos-system-lock ;;
     Logout)     swaymsg exit ;;
     Reboot)     systemctl reboot ;;
     Shutdown)   systemctl poweroff ;;

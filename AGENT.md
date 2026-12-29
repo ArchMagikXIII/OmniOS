@@ -467,3 +467,45 @@ passwordPam:true. swayidle restarted live with new command
 and /etc/pam.d/swaylock left on disk unused (harmless; deleting
 system binary not needed). unix_chkpwd 2755 fix retained -
 QS lock PAM also needs it.
+
+## Audit 8 / full-system perf + swaylock purge (2026-12-29)
+
+Live perf: 0 failed units (system+user); Ryzen 5 4600H,
+governor schedutil on battery (performance on AC via
+omni-cpu-performance - correct, this boot is on battery,
+39.177/41.764Wh); acpitz 49C; NVIDIA GTX1650 46C 2W P8 idle
+(runtime-PM auto, nvidia bound 620.85.02); Mem 14Gi, 13Gi
+available, swap 0; swappiness 10 (99-omni-performance.conf);
+fstrim.timer enabled. Kernel ACPI errors are harmless HP BIOS
+noise (TAAD/WMID). Top CPU is Freecode itself, then sway;
+Quickshell 0.3-0.5% - no background hogs.
+
+Fixed live during audit:
+- /dev/nvidia0 + /dev/nvidiactl missing (nvidia-smi failed
+  though driver loaded/bound). udevadm trigger --action=change
+  on 0000:01:00.0 + settle recreated nodes; nvidia-smi OK.
+  Likely boot race vs omni-power-save; watch next boot.
+- NVMe came up mq-deadline despite 60-ssd-scheduler.rules
+  (none). Set queue/scheduler=none live ([none] verified).
+  Rule existed in overlay+live; boot-order/race - recheck
+  after next reboot.
+
+swaylock purge (user: remove from lid close on ALL systems;
+broken out of box, ugly, may not want it back):
+- packages/recipes/meta-magikos.recipe: DEPENDS swaylock
+  REMOVED (ISO builds from meta-magikos, so fresh installs
+  no longer pull swaylock). swaylock.recipe file kept in
+  repo but nothing depends on it.
+- rootfs-overlay/usr/share/magikos/bin/magikos-power-menu:
+  Lock action swaylock -f -c 000000 -> magikos-system-lock.
+- rootfs-overlay/.../magikos-menu-keybindings: swaylock*
+  label -> magikos-system-lock*.
+- config/default-user/sway/autostart.conf + live
+  ~/.config/sway/autostart.conf: comment corrected to QS lock.
+- rootfs-overlay/etc/pam.d/swaylock DELETED; live
+  /etc/pam.d/swaylock removed. (swaylock binary may remain
+  on existing installs, unused; nothing launches it.)
+- Live /usr/share/magikos/bin/{magikos-power-menu,
+  magikos-menu-keybindings} synced from overlay via pkexec.
+Gate: make validate / repo-closure still needs swaylock
+recipe? No - removed from DEPENDS, closure recomputes.
