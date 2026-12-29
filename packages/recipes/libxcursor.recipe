@@ -1,0 +1,8 @@
+PKGNAME=libxcursor
+PKGVER=1.2.2
+PKGDESC="X11 cursor management library (GTK4 X11 backend dependency)"
+SOURCE_URL="https://xorg.freedesktop.org/archive/individual/lib/libXcursor-$PKGVER.tar.xz"
+SOURCE_FILE="libXcursor-$PKGVER.tar.xz"
+SHA256="53d071bd2cc56e517a30998d5e685c8a74556ddada43c6985d14da9a023a88ee"
+DEPENDS="libx11 libxfixes libxrender util-macros"
+build() { ./configure --prefix=/usr --libdir=/usr/lib64 && make && make install DESTDIR="$DESTDIR"; }

@@ -53,7 +53,14 @@ kept, removed = {}, 0
 import glob
 removed_dirs = set()
 for name, entry in db.items():
-    if entry.get("base"):
+    # OmniPM is seeded into the base by 02-base.sh (see build-base.sh DB
+    # seeding) and omnios-live-tui runs the TARGET's own /usr/bin/omni
+    # via chroot. Never strip it, even if an older DB lacks base=True:
+    # without it every fresh install dies with
+    # "/usr/bin/env /usr/bin/omni: no such file or directory".
+    if entry.get("base") or name == "omnipm":
+        if name == "omnipm":
+            entry = dict(entry); entry["base"] = True
         kept[name] = entry
         continue
     removed += 1
@@ -101,6 +108,14 @@ for d in sorted(removed_dirs, key=lambda x: len(x), reverse=True):
 json.dump(kept, open(db_path, "w"), indent=2, sort_keys=True)
 open(db_path, "a").write("\n")
 print(f"removed {removed} non-base packages from staging; kept {len(kept)} base entries")
+# Hard invariant: the installer runs the target's own omni (chroot
+# "$TARGET" ... /usr/bin/omni install). A base image without it is
+# un-installable, so fail the build rather than ship a broken ISO.
+if not os.path.isfile(os.path.join(root, "usr/bin/omni")):
+    raise SystemExit("ERROR: usr/bin/omni missing from staging rootfs after base strip; refusing to build an un-installable base.squashfs")
+if not glob.glob(os.path.join(root, "usr/lib/python*/site-packages/omni/__main__.py")):
+    raise SystemExit("ERROR: omni python package missing from staging rootfs; refusing to build")
+print("omni present in staging rootfs: usr/bin/omni + site-packages/omni")
 PY
 # Leftover-layout guard: dogfood installs can leave a real directory where
 # the shipped package has a symlink (observed: usr/share/X11/xkb as a real

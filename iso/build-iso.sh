@@ -108,6 +108,25 @@ ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/getty@tty1.service"
 # uevent; on graphical/DRM consoles that ioctl path can hang early boot, and
 # the live ISO only uses the default "us" keymap anyway.
 ln -sfn /dev/null "$STAGE/rootfs-copy/etc/systemd/system/systemd-vconsole-setup.service"
+# Preflight: the install target (base.squashfs) MUST carry the target own omni.
+# omnios-live-tui chroots into the unpacked base and runs /usr/bin/omni for
+# every package install. A base rebuilt by an older make-base-squashfs
+# (omnipm stripped as non-base) fails every install with:
+#   /usr/bin/env /usr/bin/omni: no such file or directory
+if command -v unsquashfs >/dev/null 2>&1; then
+  _base_list=$(unsquashfs -l "$BASE_SQFS" 2>/dev/null || true)
+  # herestring, not a pipe: grep -q exits on first match and SIGPIPEs
+  # printf under 'set -o pipefail', falsely failing this check.
+  grep -qE 'usr/bin/omni$' <<<"$_base_list" || {
+    echo "ERROR: $BASE_SQFS has no usr/bin/omni; run make base-squashfs (omnipm must be base) first" >&2
+    exit 1
+  }
+  grep -qE 'site-packages/omni/__main__\.py$' <<<"$_base_list" || {
+    echo "ERROR: $BASE_SQFS has no omni python package; refusing to build an un-installable ISO" >&2
+    exit 1
+  }
+  echo "==> base.squashfs carries target omni (usr/bin/omni + site-packages/omni)"
+fi
 # Preflight the proven live stack: TUI installer + omni + desktop runtime.
 for b in usr/bin/sway usr/bin/foot usr/bin/omni usr/bin/omnios-live-tui; do
   [[ -x "$STAGE/rootfs-copy/$b" ]] || {

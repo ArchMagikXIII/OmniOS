@@ -35,7 +35,14 @@ if os.path.exists(_base_list):
             base_provides.add(_line.split()[0].lower())
 if not base_provides:
     base_provides = set("""coreutils dbus elfutils expat kmod libffi libxcrypt
-libxml2 ncurses openssl polkit python sqlite systemd xz zlib zstd""".split())
+libxml2 ncurses openssl polkit python sqlite systemd xz zlib zstd
+ninja cmake meson glib pcre2 pam shadow util-linux gettext attr acl
+libcap duktape icu curl git jq busybox procps-ng psmisc pciutils
+iproute2 dracut gmp mpfr mpc isl readline m4 bison gawk bash diffutils
+file findutils grep gzip make patch sed tar cpio perl autoconf automake
+libtool pkgconf bzip2 lz4""".split())
+    # Dogfood fallback must cover every name in lfs/base-packages.list
+    # deps now need (meson->ninja was the first miss); keep in sync there.
 deps, experimental = {}, set()
 for entry in os.listdir(recipes):
     if not entry.endswith(".recipe"):

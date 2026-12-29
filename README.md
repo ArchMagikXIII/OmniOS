@@ -2,7 +2,7 @@
 
 An independent Linux distribution built from source (Linux From Scratch
 methodology), using [OmniPM](../OmniPM) (`omni`) as its native package
-manager and [Calamares](https://calamares.io/) as the installer front-end.
+manager and the text TUI installer (`omnios-live-tui`) as the installer front-end.
 Not based on Arch, Fedora, or Debian — the base system is compiled from
 upstream sources by the scripts in `lfs/`, and every desktop/terminal/WM
 package is compiled from its upstream release by the recipes in
@@ -16,7 +16,7 @@ package is compiled from its upstream release by the recipes in
   installed system boot with **Limine** in both BIOS and UEFI mode;
   installed systems use the **stock LFS** kernel by default
   (CachyOS regular / RC optional).
-- **Installer**: the Limine boot menu offers Calamares (GUI) and a text
+- **Installer**: the Limine boot menu offers the text
   **TUI installer** that works without Sway. GPT partitioning is automatic:
   1 MiB BIOS boot partition, 1 GiB `/boot/efi`, 1 GiB FAT `/boot`, Btrfs `/`,
   optional swapfile on Btrfs when no swap is chosen.
@@ -25,7 +25,7 @@ package is compiled from its upstream release by the recipes in
   - Kernel: **stock LFS** (default), CachyOS regular, or CachyOS RC
 - **Desktop**: **MagikOS Sway + Quickshell** with Sway (fixed default).
   KDE Plasma, GNOME, Xfce, Hyprland and OXWM recipes are experimental
-  and are not offered by Calamares or the TUI installer yet.
+  and are not offered by the TUI installer yet.
 - **Default shell**: Fish + Oh-My-Posh (Night Owl theme, vendored in
   `config/default-user/fish/`).
 - **Preinstalled**: OpenCode, Node.js + npm, Brave Origin (default
@@ -51,8 +51,8 @@ package is compiled from its upstream release by the recipes in
 Compiling a full LFS base plus the desktop stack from source is a
 multi-hour, multi-10-GiB build on the build host. This repo contains the complete,
 runnable pipeline (download → toolchain → base → kernel → packages →
-ISO → Calamares VM test); it does not ship prebuilt binaries. First
-successful runs are tracked in `docs/ROADMAP.md`. Calamares makes the
+ISO → TUI VM test); it does not ship prebuilt binaries. First
+successful runs are tracked in `docs/ROADMAP.md`. The TUI makes the
 *install* easy for end users; it does not shorten the *distro build*.
 
 ## Layout
@@ -60,12 +60,12 @@ successful runs are tracked in `docs/ROADMAP.md`. Calamares makes the
 | Path | What |
 |---|---|
 | `lfs/` | Source downloads, cross-toolchain, base-system and kernel build scripts |
-| `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty, sway, fish, nodejs, opencode, brave-origin, at-spi2-core, Calamares, …; experimental desktop recipes are skipped by default) |
+| `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty, sway, fish, nodejs, opencode, brave-origin, at-spi2-core, …; experimental desktop recipes are skipped by default) |
 | `calamares/` | Installer config: partitioning (GPT/BIOS boot/1G EFI/1G `/boot`/Btrfs), package choosers, `omnios` job module |
 | `iso/` | Live-ISO assembly (xorriso, Limine, live initramfs) |
 | `rootfs-overlay/` | Files planted into the base rootfs (os-release, Plymouth/SDDM, MagikOS shell+bin, wallpapers) |
 | `config/default-user/` | Default user config planted on install (Sway, Fish+OMP, MagikOS, terminals) |
-| `docs/` | Architecture, build order, package list, Calamares notes, roadmap |
+| `docs/` | Architecture, build order, package list, roadmap |
 
 ## Build (outline)
 
@@ -74,7 +74,7 @@ make check-host     # verify build-host tools (gcc, make, xorriso, …)
 make download       # fetch all LFS + package sources into work/sources
 make lfs-base       # cross-toolchain + base system + kernel → work/rootfs
 make packages       # build .omni repo → work/repo/*.omni
-make iso            # live ISO with Calamares → iso/release/omnios-*.iso
+make iso            # live ISO (TUI installer) → iso/releases/omnios-*.iso
 make test-vm        # boot ISO in QEMU and sanity-check the live env
 ```
 

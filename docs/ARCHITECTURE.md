@@ -3,9 +3,9 @@
 ```
 upstream tarballs ──lfs/01,02,03──▶ base rootfs (systemd, kernel, dracut)
 upstream tarballs ──packages/──────▶ work/repo/*.omni  (own format)
-config/default-user + rootfs-overlay ─▶ planted by Calamares omnios job
+config/default-user + rootfs-overlay ─▶ planted by TUI installer
 work/rootfs + base.squashfs + repo ──iso/build-iso.sh──▶ omnios-*.iso
-live ISO ──Calamares or TUI──▶ GPT: 1M BIOS boot + 1G EFI + 1G /boot +
+live ISO ──TUI──▶ GPT: 1M BIOS boot + 1G EFI + 1G /boot +
                                 optional swap + Btrfs(@,@home,...)
                                 unpackfs base → omni install choices → user config
 ```
@@ -31,13 +31,15 @@ live ISO ──Calamares or TUI──▶ GPT: 1M BIOS boot + 1G EFI + 1G /boot +
 
 ## Installer
 
-Calamares is the graphical front-end (partitioning UI, user creation,
-terminal and kernel choices). Desktop is fixed to MagikOS Sway +
-Quickshell; experimental desktops are not offered. A text TUI installer (`/usr/bin/omnios-live-tui` in
-`iso/live-overlay/`) offers the same automatic GPT layout and package
-choices without Sway, selectable from the Limine boot menu. Both use the
-target's own `omni` binary for package installation. See
-`docs/CALAMARES.md`.
+The installer is the text TUI (`/usr/bin/omnios-live-tui` in
+`iso/live-overlay/`), selectable from the Limine boot menu: automatic
+GPT layout, desktop/kernel/terminal choices, user creation. Calamares
+was removed (TUI-only). Desktop is fixed to MagikOS Sway + Quickshell;
+experimental desktops are not offered. The TUI unpacks `base.squashfs`
+then runs the **target's own** `/usr/bin/omni` (seeded as a base
+package; see `lfs/build-base.sh` DB seeding and
+`tools/make-base-squashfs.sh` omni guard) for every package install.
+See `docs/CALAMARES.md` (historical).
 
 ## Default desktop
 

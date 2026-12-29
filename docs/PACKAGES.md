@@ -18,7 +18,7 @@ by OmniOS. `lfs/02-base.sh` copies OmniPM at the commit pinned by
 `/etc/omni/omnipm-commit`.
 
 Usage on OmniOS: `omni search <q>`, `omni install <pkg> [--root DIR]`,
-`omni remove <pkg>`. `--root` is what Calamares uses.
+`omni remove <pkg>`. `--root` is used by tooling that manages a non-live root.
 
 ## Updates from GitHub
 
@@ -81,7 +81,7 @@ installs the manifest's explicit `install` adds, and applies its explicit
 refused. `omni upgrade --rollback` restores files from the pre-upgrade
 Btrfs snapshot and then the DB/marker; without a snapshot it refuses
 rather than leaving a DB that disagrees with the files on disk.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.55.60 (`c01849c`). Both
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.57.0 (pinned in `lfs/versions.env` `OMNIPM_COMMIT`). Both
 installers record the shipped generation in `/etc/omni/generation.json`
 (so `omni upgrade --plan` works without `--adopt` on new installs). It has
 the upgrade and repo commands, verifies the signed repo index and

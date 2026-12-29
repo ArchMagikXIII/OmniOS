@@ -51,7 +51,7 @@ gperf			3.1	https://ftp.gnu.org/gnu/gperf/gperf-3.1.tar.gz
 # texinfo before bc: bc's make builds bc.info with makeinfo.
 texinfo			7.2	https://ftp.gnu.org/gnu/texinfo/texinfo-7.2.tar.xz
 bc			1.07.1	https://ftp.gnu.org/gnu/bc/bc-1.07.1.tar.gz
-meson			1.6.0	https://github.com/mesonbuild/meson/releases/download/1.6.0/meson-1.6.0.tar.gz
+meson			1.8.0	https://github.com/mesonbuild/meson/releases/download/1.8.0/meson-1.8.0.tar.gz
 ninja			1.12.1	https://github.com/ninja-build/ninja/archive/refs/tags/v1.12.1.tar.gz
 cmake			3.31.3	https://github.com/Kitware/CMake/releases/download/v3.31.3/cmake-3.31.3.tar.gz
 sqlite			3480000	https://www.sqlite.org/2025/sqlite-autoconf-3480000.tar.gz
@@ -67,7 +67,7 @@ util-linux		2.40.4	https://www.kernel.org/pub/linux/utils/util-linux/v2.40/util-
 # Timezone data (tzcode is fetched by download.sh and merged in 02-base.sh).
 tzdata			2026f	https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz
 kbd			2.7.1	https://cdn.kernel.org/pub/linux/utils/kbd/kbd-2.7.1.tar.xz
-glib			2.82.4	https://download.gnome.org/sources/glib/2.82/glib-2.82.4.tar.xz
+glib			2.84.4	https://download.gnome.org/sources/glib/2.84/glib-2.84.4.tar.xz
 kmod			34.1	https://www.kernel.org/pub/linux/utils/kernel/kmod/kmod-34.1.tar.xz
 e2fsprogs		1.47.1	https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v1.47.1/e2fsprogs-1.47.1.tar.gz
 btrfs-progs		6.12	https://cdn.kernel.org/pub/linux/kernel/people/kdave/btrfs-progs/btrfs-progs-v6.12.tar.xz

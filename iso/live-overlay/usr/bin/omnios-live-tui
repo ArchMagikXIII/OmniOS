@@ -399,6 +399,45 @@ EOF
   mount -t tmpfs tmpfs "$TARGET/run" >>"$LOG" 2>&1 || { err "mount /run failed"; unmount_target; exec 9>&-; return 1; }
   mount -t tmpfs -o mode=1777 tmpfs "$TARGET/tmp" >>"$LOG" 2>&1 || { err "mount /tmp failed"; unmount_target; exec 9>&-; return 1; }
 
+  # Bootstrap the target's own omni if the base image lacks it (older
+  # base.squashfs built before omnipm was marked base: make-base-squashfs
+  # stripped it as a non-base dogfood package). The live system always
+  # carries a working /usr/bin/omni, so copy it + the python package in;
+  # omni install below will then own/upgrade it like any package. Without
+  # this, first install dies: "/usr/bin/env /usr/bin/omni: no such file".
+  if [[ ! -x $TARGET/usr/bin/omni ]]; then
+    warn "Target base image has no /usr/bin/omni; bootstrapping it from the live system"
+    mkdir -p "$TARGET/usr/lib/python3.13/site-packages" "$TARGET/etc/omni"
+    if [[ -d /usr/lib/python3.13/site-packages/omni ]]; then
+      cp -a /usr/lib/python3.13/site-packages/omni "$TARGET/usr/lib/python3.13/site-packages/"
+    else
+      for d in /usr/lib/python*/site-packages/omni; do
+        [[ -d $d ]] && cp -a "$d" "$TARGET/usr/lib/python3.13/site-packages/"
+      done
+    fi
+    if [[ -f /usr/bin/omni ]]; then
+      cp -a /usr/bin/omni "$TARGET/usr/bin/omni"
+    elif [[ -f /etc/omni/omnipm-commit ]]; then
+      printf '#!/bin/sh\nexec /usr/bin/python3 -m omni "$@"\n' >"$TARGET/usr/bin/omni"
+      chmod 755 "$TARGET/usr/bin/omni"
+    fi
+    [[ -f /etc/omni/omnipm-commit ]] && cp -a /etc/omni/omnipm-commit "$TARGET/etc/omni/omnipm-commit" 2>/dev/null || true
+    # Register it in the target DB so omni treats it as installed base and
+    # does not refuse later installs over unowned files.
+    chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin /usr/bin/python3 - <<'PYEOF' >>"$LOG" 2>&1 || true
+import glob, json, os
+dbp = "/var/lib/omni/installed.json"
+try: db = json.load(open(dbp))
+except Exception: db = {}
+files = sorted(glob.glob("/usr/lib/python*/site-packages/omni/**/*.py", recursive=True))
+files = [f.lstrip("/") for f in files] + [f for f in ("usr/bin/omni","etc/omni/omnipm-commit") if os.path.exists("/"+f)]
+db["omnipm"] = {"version": "0.57.0", "files": sorted(set(files)), "file_hashes": {}, "repo": "base", "base": True}
+os.makedirs(os.path.dirname(dbp), exist_ok=True)
+json.dump(db, open(dbp, "w"), indent=2, sort_keys=True)
+PYEOF
+  fi
+  [[ -x $TARGET/usr/bin/omni ]] || { err "Target has no /usr/bin/omni and bootstrap failed; cannot install packages"; unmount_target; exec 9>&-; return 1; }
+
   # Refresh the target loader cache before running its python3/omni: a
   # stale shipped ld.so.cache (missing e.g. libpython) otherwise makes
   # every chroot binary fail to load on a fresh target.

@@ -110,6 +110,31 @@ for n in names:
             pass
     db[n] = {"version": ver, "files": owned, "file_hashes": hashes,
              "repo": "base", "base": True}
+# Seed OmniPM itself as a base package: 02-base.sh copies it into the
+# base rootfs BEFORE the base builds, and make-base-squashfs.sh strips
+# every non-base package's files. Without this the install target has
+# no /usr/bin/omni and the TUI installer dies with
+# "/usr/bin/env /usr/bin/omni: no such file or directory".
+if (root / "usr/bin/omni").is_file() and (root / "etc/omni/omnipm-commit").is_file():
+    import glob as _glob
+    _omni_files = []
+    for _p in sorted(_glob.glob(str(root / "usr/lib/python*/site-packages/omni/**/*.py"), recursive=True)):
+        _omni_files.append(str(_p.relative_to(root)))
+    for _extra in ("usr/lib/python3.13/site-packages/omni",):
+        pass
+    _omni_files += ["usr/bin/omni", "etc/omni/omnipm-commit"]
+    _omni_files = sorted({f for f in _omni_files if (root / f).is_file() or (root / f).is_symlink()})
+    _ver = "0.0.0"
+    _init = sorted(_glob.glob(str(root / "usr/lib/python*/site-packages/omni/__init__.py")))
+    if _init:
+        for _line in open(_init[0]):
+            if _line.startswith("__version__"):
+                _ver = _line.split("=", 1)[1].strip().strip("\"'")
+                break
+    _prev = db.get("omnipm", {}) if isinstance(db.get("omnipm"), dict) else {}
+    db["omnipm"] = {"version": _prev.get("version") or _ver, "files": _omni_files,
+                    "file_hashes": _prev.get("file_hashes", {}), "repo": "base", "base": True}
+    print(f"seeded omnipm as base ({len(_omni_files)} files, version {db['omnipm']['version']})")
 # Do not delete records for installed omni packages.
 db_path.parent.mkdir(parents=True, exist_ok=True)
 db_path.write_text(json.dumps(db, indent=2, sort_keys=True)+"\n")

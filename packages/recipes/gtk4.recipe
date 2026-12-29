@@ -3,10 +3,10 @@ PKGVER=4.22.5
 PKGDESC="GTK 4 (needed by Mission Center and other GTK4 apps)"
 SOURCE_URL="https://download.gnome.org/sources/gtk/4.22/gtk-$PKGVER.tar.xz"
 SHA256="7fd725deb2cb3f8dc218ad862c5056ff8548f49d3b0e4081796e444c22d19686"
-DEPENDS="pango cairo harfbuzz fribidi glib graphene libepoxy gdk-pixbuf libpng libtiff libjpeg-turbo wayland wayland-protocols libxkbcommon libx11 libxrandr vulkan-headers mesa"
+DEPENDS="pango cairo harfbuzz fribidi glib graphene libepoxy gdk-pixbuf libpng libtiff libjpeg-turbo wayland wayland-protocols libxkbcommon libx11 libxrandr libxi vulkan-headers mesa"
 build() {
   # PINNED to 4.22.x on purpose. GTK 4.24.2 requires GLib >=2.89.3,
-  # Pango >=1.58 and meson >=1.8; OmniOS ships GLib 2.84.4 + meson 1.6.0,
+  # Pango >=1.58 and meson >=1.8; OmniOS ships GLib 2.84.4 + meson 1.8.0,
   # so 4.24 cannot build here (and the foreign 4.24.2 binary on the test
   # unit crashes against Pango 1.56: missing
   # pango_cairo_layout_path_for_components). 4.22.5 needs GLib>=2.84,
