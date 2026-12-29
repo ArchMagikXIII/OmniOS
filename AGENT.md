@@ -453,3 +453,17 @@ pam_faillock, no pam_systemd_home) and remove swayidle's
 swaylock, or keep swaylock and disable the QS lock path.
 Left as-is for now since swaylock is fixed; do not run
 magikos-apply-lock verbatim on this system.
+
+Remove swaylock from lid path (user approved 2026-12-29): idle +
+before-sleep now run magikos-system-lock (Quickshell session
+lock) instead of 'swaylock -f', in ~/.local/bin/swayidle-start
+and rootfs-overlay/usr/local/bin/swayidle-start (identical).
+Installed /etc/pam.d/magikos-lock-password (adapted
+magikos-apply-lock stack without pam_systemd_home, which this
+system lacks; pam_faillock/pam_unix/pam_env/pam_permit present
+in /usr/lib64/security) + overlay copy. QS lock status now
+passwordPam:true. swayidle restarted live with new command
+(pid check: before-sleep magikos-system-lock). swaylock binary
+and /etc/pam.d/swaylock left on disk unused (harmless; deleting
+system binary not needed). unix_chkpwd 2755 fix retained -
+QS lock PAM also needs it.
