@@ -4,6 +4,9 @@ PKGDESC="LLVM compiler infrastructure (Mesa hardware drivers: radeonsi/iris shad
 SOURCE_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-$PKGVER/llvm-project-$PKGVER.src.tar.xz"
 SOURCE_FILE="llvm-project-$PKGVER.src.tar.xz"
 SHA256=82401fea7b79d0078043f7598b835284d6650a75b93e64b6f761ea7b63097501
+# PIN: keep in sync with mesa.recipe — Mesa 25.0.3 is proven against
+# 19.1.7 in the dogfood rootfs. Bump PKGVER+SHA256 only together with
+# a mesa rebuild + the ac_llvm_helper patch (auto-enabled for >=20).
 build() {
   cmake -S llvm -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
     -DLLVM_TARGETS_TO_BUILD="X86;AMDGPU" \

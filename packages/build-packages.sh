@@ -34,13 +34,17 @@ if os.path.exists(_base_list):
         if _line and not _line.startswith("#"):
             base_provides.add(_line.split()[0].lower())
 if not base_provides:
-    base_provides = set("""coreutils dbus elfutils expat kmod libffi libxcrypt
-libxml2 ncurses openssl polkit python sqlite systemd xz zlib zstd
-ninja cmake meson glib pcre2 pam shadow util-linux gettext attr acl
-libcap duktape icu curl git jq busybox procps-ng psmisc pciutils
-iproute2 dracut gmp mpfr mpc isl readline m4 bison gawk bash diffutils
-file findutils grep gzip make patch sed tar cpio perl autoconf automake
-libtool pkgconf bzip2 lz4""".split())
+    base_provides = set("""coreutils acl attr autoconf autoconf-archive automake bash bc
+binutils bison btrfs-progs busybox bzip2 cmake coreutils cpio curl
+dbus diffutils dosfstools dracut duktape e2fsprogs elfutils expat
+file findutils flex gawk gcc gettext git glib glibc gmp gperf
+gptfdisk grep gzip icu iproute2 isl iwd jinja2 jq kbd kmod
+libarchive libcap libffi libndp libtool libxcrypt libxml2
+linux-headers lz4 m4 make man-pages markupsafe meson mpc mpfr
+ncurses networkmanager ninja openssh openssl pam patch pciutils
+pcre2 perl pkgconf polkit procps-ng psmisc python readline rsync sed
+shadow sqlite sudo systemd tar texinfo tzdata util-linux wget
+wpa_supplicant xz zlib zstd""".split())
     # Dogfood fallback must cover every name in lfs/base-packages.list
     # deps now need (meson->ninja was the first miss); keep in sync there.
 deps, experimental, provides = {}, set(), {}

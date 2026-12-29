@@ -1,0 +1,17 @@
+PKGNAME=neovim
+PKGVER=0.11.3
+PKGDESC="Vim-fork focused on extensibility and usability"
+SOURCE_URL="https://github.com/neovim/neovim/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="nvim-$PKGVER.tar.gz"
+SHA256="7f1ce3cc9fe6c93337e22a4bc16bee71e041218cc9177078bd288c4a435dbef0"
+DEPENDS=""
+build() {
+  # Bundled deps (libuv/luv/luajit/tree-sitter/utf8proc/unibilium/...) are
+  # fetched and statically linked by Neovim's own cmake.deps build; that
+  # keeps this a single recipe instead of a dozen new lib recipes.
+  # Needs network during the deps phase.
+  make -C "$SRCDIR" CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX=/usr deps
+  make -C "$SRCDIR" CMAKE_BUILD_TYPE=Release CMAKE_INSTALL_PREFIX=/usr \
+    -j"$(nproc)"
+  DESTDIR="$DESTDIR" make -C "$SRCDIR" install
+}
