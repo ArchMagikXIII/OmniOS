@@ -624,7 +624,7 @@ EOF
   mkdir -p "$TARGET/etc/NetworkManager/conf.d"
   printf '[device]\nwifi.backend=iwd\n' >"$TARGET/etc/NetworkManager/conf.d/10-omnios.conf"
   local unit
-  for unit in NetworkManager.service iwd.service systemd-resolved.service dbus.socket; do
+  for unit in NetworkManager.service iwd.service systemd-resolved.service dbus.socket bluetooth.service systemd-timesyncd.service; do
     chroot "$TARGET" /usr/bin/systemctl enable "$unit" >>"$LOG" 2>&1 || { err "Could not enable $unit"; unmount_target; exec 9>&-; return 1; }
   done
   chroot "$TARGET" /usr/bin/systemd-machine-id-setup >>"$LOG" 2>&1 || {
@@ -635,7 +635,7 @@ EOF
   if [[ $desktop == magikos ]]; then
     mkdir -p "$TARGET/etc/systemd/user/default.target.wants"
     local aunit
-    for aunit in pipewire.service pipewire-pulse.service wireplumber.service; do
+    for aunit in pipewire.service pipewire-pulse.service wireplumber.service gamemoded.service; do
       ln -sfn "/usr/lib/systemd/user/$aunit" "$TARGET/etc/systemd/user/default.target.wants/$aunit"
     done
   fi

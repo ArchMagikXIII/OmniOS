@@ -1,0 +1,316 @@
+# Live-system fixes ported back — 2026-12-29 (read this before the next ISO)
+
+This document explains every fix made on the bare-metal test unit
+(Dec 28-29, 2026), what was wrong, what changed in this repo, and how
+to verify/rebuild it. It follows the pattern of AGENT.md: live-only
+fixes recorded here with their matching repo change, so the next ISO
+implements them correctly instead of rediscovering them.
+
+## TL;DR for the next ISO builder
+
+1. Build these recipes (in dependency order — build-packages.sh does it):
+   `meson fontconfig pango wayland cairo graphene libepoxy gtk4 inih gamemode mangohud`
+   (gtk4 is built with `-Dvulkan=disabled` until a `glslc`/shaderc recipe exists; host builds need
+   glslang extracted on PATH and the freshly built pango/cairo/graphene staged under a prefix
+   whose .pc files point at the staging dir — `make dogfood` in the chroot does this naturally.)
+   (`glslang` must be on PATH for mangohud; it is a recipe dep now.)
+2. `meta-magikos` already pulls in `gamemode mangohud`.
+3. Do NOT use Debian `apt`/Debian-converted gamemode/mangohud packages
+   on the ISO. Debian lands `gamemoderun` in `/usr/games` (Steam cannot
+   find it) and Debian MangoHud 0.7.2 needs `libspdlog.so.1.15` (broken).
+4. 32-bit Steam support (`lib32-gamemode`, `lib32-mangohud`) is still
+   EXPERIMENTAL — see "32-bit libraries" below. The live unit uses
+   staged Arch binaries until proper -m32 recipes + lib32 deps exist.
+5. Verify with the commands in "Verification".
+
+## 1. GameMode + MangoHud (Palworld wouldn't launch)
+
+### What was wrong on the live unit
+- GameMode was a Debian conversion: `gamemoderun` in `/usr/games`,
+  not `/usr/bin`. Steam launches via `/bin/sh` with a PATH that lacks
+  `/usr/games`, so `gamemoderun mangohud %command%` died with exit 127
+  ("command not found"). `prime-run` also doesn't exist here — hybrid
+  NVIDIA laptops need `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia`.
+- MangoHud was Debian 0.7.2: `ldd libMangoHud.so` -> `libspdlog.so.1.15 => not found`.
+- Even with full paths, Steam's 32-bit `reaper` died:
+  `libGL.so.1: cannot open shared object file`. Cause: gamemoderun +
+  mangohud poison `LD_PRELOAD` (`libgamemodeauto.so.0`,
+  `libMangoHud_opengl.so`) for the 32-bit reaper, but no 32-bit
+  `libgamemodeauto` / `libMangoHud_opengl` / `libGL.so.1` were installed.
+
+### Repo changes
+| File | Change |
+|---|---|
+| `packages/recipes/gamemode.recipe` | NEW. 1.8.2 from source, `-Dlibdir=lib64`, `with-sd-bus-provider=systemd`, examples off. Installs `/usr/bin/gamemoderun` (upstream `path_bindir`) — no `/usr/games` problem. |
+| `packages/recipes/mangohud.recipe` | NEW. 0.8.4 from source, `-Dlibdir=lib64`, `use_system_spdlog=disabled` (bundled static spdlog 1.14.1), `with_nvml=disabled`, `with_xnvctrl=disabled` (no NVCtrl.h in repo). `ldd` verified clean: no spdlog/fmt deps. Vulkan layer JSON correctly points at `/usr/lib64/mangohud/libMangoHud.so`. |
+| `packages/recipes/inih.recipe` | NEW. r54, needed by the gamemode daemon. |
+| `packages/recipes/meta-magikos.recipe` | DEPENDS += `gamemode mangohud`. |
+| `packages/recipes/mangohud.recipe` DEPENDS | includes `glslang` — meson errors `Program 'glslangValidator' not found` without it. Build glslang first and keep it on PATH. |
+
+### Steam launch options (correct form)
+```
+__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia gamemoderun mangohud %command%
+```
+After the source build, `/usr/bin/gamemoderun` is on PATH, so no
+`/usr/games` path is needed. (Defence in depth: the default fish
+config also adds `/usr/games` to PATH — see §4.)
+
+## 2. 32-bit libraries (lib32-*) — EXPERIMENTAL, live unit uses staged binaries
+
+Steam's `reaper`/games are 32-bit and inherit the `LD_PRELOAD` wrappers.
+Without 32-bit `libgamemodeauto.so.0` and `libMangoHud*.so`, every launch
+through gamemoderun/mangohud fails in reaper before the game starts.
+
+- `packages/recipes/lib32-gamemode.recipe` and `lib32-mangohud.recipe`
+  exist but are marked `EXPERIMENTAL=1`: they need a 32-bit toolchain
+  and 32-bit dbus/systemd/x11/xkbcommon/wayland/glew/vulkan-loader
+  recipes that do not exist yet. Do not add them to `meta-magikos`.
+- The live unit instead uses staged Arch multilib binaries converted
+  with `omni convert --target omnios` (in
+  `~/Projects/OmniOS-fixes-2026-12-29/staged-packages/`:
+  `lib32-gamemode-1.8.2-1`, `lib32-mangohud-0.8.4-1` + lib32 deps:
+  dbus, expat, gcc-libs, glew, glibc, libffi, libglvnd, libx11,
+  libxkbcommon, libxrandr, vulkan-icd-loader, wayland).
+  NOTE: `omni install --arch lib32-mangohud` fails ("Arch package not
+  found") even though the package is on the mirror — omni's arch lookup
+  misses multilib lib32-* names. Download from
+  `https://geo.mirror.pkgbuild.com/multilib/os/x86_64/` and
+  `omni convert` the `.pkg.tar.zst` directly. Install with `--force`;
+  several PKGINFO deps (lib32-systemd, lib32-mesa, ...) are not staged.
+- Install script: `~/Projects/OmniOS-fixes-2026-12-29/install-libs.sh`
+  (run with sudo; installs source-built gamemode/mangohud from
+  `work/repo/` first, then the staged lib32 *.omni files).
+- Long-term fix: write lib32-* recipes for the deps above, drop the
+  experimental flags, then remove the staged binaries.
+
+## 3. Mission Center / GTK 4.24 crash (Pango symbol)
+
+### What was wrong
+`missioncenter: symbol lookup error: /usr/lib/libgtk-4.so.1: undefined
+symbol: pango_cairo_layout_path_for_components`
+The live unit had a foreign GTK 4.24.2 (no recipe; in `/usr/lib` only)
+built against Pango >=1.58, but the system Pango was 1.56.3 (recipe)
+and the signed repo `/opt/omnios/repo` only had pango-1.54.0. Neither
+1.54 nor 1.56 exports that symbol; 1.58 does.
+
+### Why not just ship GTK 4.24.2 + Pango 1.58?
+GTK 4.24.2 requires GLib >=2.89.3, Pango >=1.58, meson >=1.8.
+OmniOS ships GLib 2.84.4 / meson 1.6.0, and upstream has no fontconfig
+2.17 release tarball on the release site (only gitlab archives).
+Upgrading the whole base to GLib 2.90 is a separate, risky change.
+Instead we pin a compatible GTK:
+
+### Repo changes
+| File | Change |
+|---|---|
+| `packages/recipes/gtk4.recipe` | NEW. **4.22.5 pinned** (needs GLib>=2.84, Pango>=1.56, wayland>=1.24, meson>=1.5 — all satisfiable). Comment in recipe explains the pin and what to upgrade before moving to 4.24. |
+| `packages/recipes/pango.recipe` | 1.56.3 -> **1.58.3** (`bab2411e...`). Exports `pango_cairo_layout_path_for_components`. Requires fontconfig>=2.17 (below). |
+| `packages/recipes/fontconfig.recipe` | 2.15.0 -> **2.17.1** from gitlab archive (`82e73b26...`), + `-Dlibdir` unchanged, DEPENDS += `meson`. |
+| `packages/recipes/meson.recipe` | NEW. 1.8.0 (`0a9b2331...`), pure-Python install to site-packages (no pip/setuptools in chroot). Upgrades base meson 1.6.0 — needed by fontconfig 2.17 (meson>=1.6.1) and GTK 4.24 later. |
+| `packages/recipes/graphene.recipe` | NEW. 1.10.8, GTK4 dep. |
+| `packages/recipes/libepoxy.recipe` | NEW. 1.5.10, GTK4 dep. |
+| `packages/recipes/wayland.recipe` | 1.23.1 -> **1.24.0** (`78008588...`); GTK4 requires >=1.24. |
+| `packages/recipes/cairo.recipe` | 1.18.0 -> **1.18.2** (`a62b9bb4...`); GTK4 requires >=1.18.2. |
+
+Mission Center itself has no recipe (foreign binary on the unit).
+With gtk4 4.22.5 + pango 1.58.3 built from these recipes, rebuild or
+reinstall Mission Center against them; do not mix the foreign 4.24.2
+GTK with older Pango again.
+
+## 4. Small live fixes also ported
+
+| Live change | Repo change |
+|---|---|
+| Fish prompt showed 24h time (`15:04:05`); user is on 12h | `config/default-user/fish/night-owl.omp.json`: `time_format` -> `3:04 PM` (JSON validated). Note: the right-side execution-time segment is a different segment, not the clock. |
+| `/usr/games` missing from fish PATH (Debian gamemoderun) | `config/default-user/fish/config.fish`: `fish_add_path --global /usr/sbin /sbin /usr/games` |
+| Timezone was UTC; user in America/New_York | Not a repo change (per-install): `sudo timedatectl set-timezone America/New_York`. Do not hardcode a zone in the ISO. |
+
+## 5. Hazards / rules that bite (from AGENT.md, still true)
+
+- Graphics recipes must pin `-Dlibdir=lib64`. Never duplicate a SONAME
+  across `/usr/lib` and `/usr/lib64` — the live unit had Pango 1.56.3
+  in BOTH (split hazard). ld.so.conf order: `/usr/lib64` before
+  `/usr/lib`, plus `/usr/lib32`.
+- `apt` is broken on the unit (`libapt-private` symbol error) — never
+  rely on apt; use `/usr/bin/omni` (not `~/.local/bin/omni`, which
+  refuses the sudo helper). Correct syntax: flags BEFORE package:
+  `sudo /usr/bin/omni install --arch --force -y <pkg>`.
+- `omni install --arch` cannot find `lib32-*` packages (lookup bug) —
+  download from the Arch multilib mirror and `omni convert` instead (§2).
+- Library splits: GLib 2.84.4 recipe vs base 2.82.4; Pango was split
+  lib/lib64 on the unit. Rebuild dependents after bumping glib/pango.
+- Signing key `work/keys/omnios-release.pem` is absent on the test
+  unit; `make publish-repo` needs it. Never recreate it casually.
+- Foreign packages on the unit (no recipes): Mission Center/GTK 4.24.2
+  (now superseded by gtk4.recipe), portal stack, Xwayland, pinentry-qt,
+  Steam runtime. See AGENT.md Audit 5.
+
+## 6. Verification (run after building/installing)
+
+```sh
+# dependency graph + shell syntax
+cd ~/Projects/OmniOS && make validate
+./packages/build-packages.sh --list   # must exit 0, list gamemode/mangohud/gtk4
+
+# built packages (host build proven 2026-12-29: gamemode, mangohud,
+# meson, fontconfig, pango, wayland, cairo, graphene, libepoxy, gtk4 all packed OK)
+ls work/repo/gamemode-1.8.2.omni work/repo/mangohud-0.8.4.omni
+tar tf work/repo/gamemode-1.8.2.omni | grep gamemoderun   # must be usr/bin/
+mkdir -p /tmp/m && tar xf work/repo/mangohud-0.8.4.omni -C /tmp/m
+ldd /tmp/m/usr/lib64/mangohud/libMangoHud.so | grep 'not found' && echo BAD || echo 'mango ldd clean'
+grep library_path /tmp/m/usr/share/vulkan/implicit_layer.d/MangoHud.x86_64.json  # /usr/lib64/mangohud/...
+
+# on the installed system (after sudo install-libs.sh)
+ls -l /usr/bin/gamemoderun /usr/lib32/libgamemodeauto.so.0 /usr/lib32/mangohud/libMangoHud.so
+/usr/bin/gamemoderun /bin/true && echo gamemoderun-OK
+mangohud --version   # expect v0.8.4-based build
+# then launch Palworld in Steam with the launch options in §1
+```
+
+Dogfood/ISO path (needs root, signing key for publish):
+`make dogfood PKGS="meson fontconfig pango wayland cairo graphene libepoxy gtk4 inih gamemode mangohud"`
+then `make publish-repo`, then rebuild the ISO.
+
+## 7. What is NOT done yet
+
+- lib32-* source recipes (experimental stubs only) — §2.
+- GTK 4.24.x — blocked on GLib 2.90 + base meson upgrade — §3.
+- Mission Center recipe — still a foreign binary; rebuild against
+  gtk4 4.22.5/pango 1.58.3.
+- `prime-run` helper — does not exist; use the env vars in §1.
+- apt repair — out of scope; omni is the package manager.
+
+## 8. NVIDIA device nodes — Palworld hang (found 2026-12-28)
+
+Symptom: Palworld (1623730) via Proton Experimental + gamemoderun/mangohud
+showed "running" in Steam but no window. Process check: shipping exe had
+1 thread, 0 CPU time, stuck in futex_wait_multiple. GLX also logged
+BadValue on X_GLXCreateContext, and nvidia-smi failed.
+
+Root cause: nvidia kernel modules loaded and bound to the GTX 1650
+(TU117M, /proc/driver/nvidia OK), but /dev/nvidia0 and /dev/nvidiactl
+were never created - only /dev/nvidia-uvm* existed. The shipped udev
+rule (60-nvidia.rules) only runs `nvidia-modprobe -c0 -u` (UVM), and
+nvidia-modprobe is not setuid on OmniOS, so as a normal user it
+silently creates nothing. Wine/VKD3D then hangs enumerating the GPU.
+
+Fix applied live (with pkexec):
+  mknod -m 666 /dev/nvidia0 c 195 0
+  mknod -m 666 /dev/nvidiactl c 195 255
+(nvidia-modeset 195,254 and nvidia-nvlink 234,0 also appeared.)
+Then nvidia-smi works (620.85.02), Palworld reaches 92 threads,
+~600 MiB GPU memory, and a fullscreen Sway/Xwayland window "Pal"
+(steam_app_1623730) on workspace 4.
+
+FIXED for next ISO: nvidia-utils.recipe now ships /usr/lib/udev/rules.d/61-nvidia-omnios.rules (same rule also installed live + udevadm control --reload-rules). Original TODO: ship a udev rule or systemd
+unit/service that creates ALL nvidia nodes at boot, e.g.:
+  ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia_drm", RUN+="/usr/bin/nvidia-modprobe -c 0 -m -l -s"
+run via systemd/udev (which runs as root, unlike the current
+non-setuid user call), OR make nvidia-modprobe setuid root in the
+nvidia-utils recipe, OR add tmpfiles.d entries. Verify with:
+  ls -l /dev/nvidia0 /dev/nvidiactl && nvidia-smi
+Note check recipes/nvidia*.recipe for where this belongs.
+
+Also still open (non-blocking): inside pressure-vessel, gamemodeauto
+logs "dlopen failed - libgamemode.so" and MangoHud logs NVML/NVCTRL
+unavailable because the container only preloads libgamemodeauto /
+libMangoHud_shim and the full libs are not in the runtime search path.
+Palworld launches fine despite this; revisit if GameMode/MangoHud
+overlay is expected inside Proton.
+
+## 9. Deep audit 2026-12-29 (live unit vs repo) — additional ports
+
+A full re-audit was run (configs, /etc, enabled services, installed
+binaries vs recipes/signed repo). Findings and what was ported:
+
+### 9a. Ported now (same commit)
+
+| Live-only gap | Repo fix |
+|---|---|
+| `/etc/ld.so.conf.d/lib32-glibc.conf` (`/usr/lib32`) existed only live | NEW `rootfs-overlay/etc/ld.so.conf.d/lib32-glibc.conf` (next to fuse3-compat.conf); run `ldconfig` on the ISO after install. |
+| `wl-copy`/`wl-paste` were hand-built in `/usr/local/bin` only; Sway bindings (`config/default-user/sway/bindings.conf`) shell out to them | NEW `packages/recipes/wl-clipboard.recipe` 2.2.1 (meson, SHA `6eb80812...`), added to meta-magikos + legacy build order. Host-built + packed OK. |
+| `inotifywait`/`inotifywatch` were hand-built in `/usr/local/bin` only (+ `libinotifytools` in `/usr/lib`); MagikOS `PluginRegistry.qml` shells out to `inotifywait` | NEW `packages/recipes/inotify-tools.recipe` 4.23.9.0 (SHA `1dfa33f8...`). Upstream git archive has no ./configure and chroot autotools cannot autoreconf (autom4te hard-coded to missing /tools/bin/perl) — recipe builds directly with g++ (C++17, -fno-exceptions; hand-written minimal config.h + strip @VAR@ from inotify.h.in/fanotify.h.in). Host-built + packed OK; staged `--help`/`--version` verified. Added to meta-magikos + build order. |
+| `bluetooth.service` enabled live but not in preset/installer (overlay wants existed, installer TUI did not enable it) | `rootfs-overlay/usr/lib/systemd/system-preset/99-omnios.preset` += bluetooth/upower/timesyncd; `iso/live-overlay/usr/bin/omnios-live-tui` now also enables `bluetooth.service systemd-timesyncd.service` + user `gamemoded.service` (with the pipewire trio, in `/etc/systemd/user/default.target.wants`). |
+| Fish `/usr/games` PATH addition was repo-only | Kept deliberately (defence-in-depth for any /usr/games tool; harmless) and noted here — live `~/.config/fish/config.fish` has not picked it up yet. |
+
+### 9b. Confirmed in sync (no change needed)
+Sway 8-file set, foot screensaver, alacritty/kitty/fastfetch/magikos
+user config, `60-ssd-scheduler.rules`, `99-omni-performance.conf`,
+`omnios-path.{sh,fish}`, `fuse3-compat.conf`, `modules-load.d/nvidia.conf`,
+custom units (cpu-performance, omni-power-save, omnios-gpu-detect,
+fstrim, dbus, sddm plymouth drop-in), portals.conf, preset file,
+home wrappers (`steam` renice, `notify-send`, `swayidle-start`,
+`freecode` — all byte-identical to rootfs-overlay). Cosmetic-only
+diffs ignored: bindings placement, autostart `~/.local/bin/swayidle-start`
+vs bare name (both resolve identically), trailing whitespace in
+windows.conf, conf.d comment wording. Backups (`*.bak*`),
+`fish_variables`, Steam-generated `.desktop` files, pipx shims were
+deliberately NOT ported.
+
+### 9c. Still foreign / no recipe (document, do not blind-copy)
+
+These exist on the live unit but have no recipe; decide per-item
+whether to write a recipe or drop from the ISO. Do NOT copy the live
+binaries into the repo as-is.
+
+| Item | Live evidence | Recommendation |
+|---|---|---|
+| Mission Center | `/usr/bin/missioncenter`, crashes vs foreign GTK 4.24.2 (missing `pango_cairo_layout_path_for_components`) | Write recipe against gtk4 4.22.5 + pango 1.58.3; then it works. Until then exclude from meta. |
+| Foreign GTK 4.24.2 in `/usr/lib` only | `pkg-config gtk4 = 4.24.2`; crashes `gtk4-launch` | Replace with recipe-built gtk4 4.22.5 (`/usr/lib64`); delete `/usr/lib/libgtk-4*` + stale `.pc`. |
+| Steam | `/usr/lib/steam/`, bootstraplinux tarball, `~/.local/bin/steam` wrapper (wrapper IS in overlay) | Decide distribution: recipe that fetches the Steam tarball, or document as first-boot `omni install` step. Keep overlay renice wrapper. |
+| pinentry-qt (+gnupg suite) | wrapper + `/opt/pinentry-qt-libs` | Recipe or conversion; note qt pinentry needs gnupg. |
+| luciole / xdg-desktop-portal (gtk/wlr/luciole .portal files) | portals.conf defaults wlr, FileChooser/Settings=gtk | Recipes for xdg-desktop-portal{,-wlr,-gtk}; verify backends exist (only .portal files found live). |
+| nvtop, zenity, nvim, xterm/uxterm, setpriv-in-/usr/local/bin | binaries in /usr/bin or /usr/local/bin | Recipes or drop; nvim is EDITOR in fish config so it must ship. |
+| 30 staged lib32 Arch conversions + bulk /usr/lib32 copy | `OmniOS-fixes.../staged-packages/*.omni` (32 files); live /usr/lib32 has ~337 .so* incl. 32-bit NVIDIA 580 libs, mesa 26.3.3 | Long-term: lib32-* recipes (toolchain + deps). Short-term ISO: keep staged-conversion install script; run `ldconfig` (lib32-glibc.conf now in overlay). 32-bit NVIDIA libs come from the nvidia driver's lib32 payload — verify nvidia-utils recipe ships them. |
+| Manual library copies (pango 1.56.3 both trees, glib 2.84.4 user-owned in /usr/lib64, stale .pc 1.54.0) | 68 SONAMEs duplicated /usr/lib vs /usr/lib64 | Install from recipes via omni only; never hand-copy libs. Delete `/usr/lib` duplicates (harfbuzz genuinely differs: lib=0.61020.0 vs lib64=0.60850.0 — recipe install resolves). |
+| 85 signed base packages with no recipe | acl...zstd list in audit (bash, glibc 2.40, gcc 14.2.0, systemd 257.2, etc.) | Either write base recipes or explicitly document signed repo as frozen base; do not delete the .omni files. |
+
+### 9d. Recipe vs signed-repo staleness (must rebuild + sign)
+
+Six packages: recipe ahead of `/opt/omnios/repo`, built in work/repo
+but unsigned: cairo 1.18.2 (signed 1.18.0), fontconfig 2.17.1 (2.15.0),
+glib 2.84.4 (2.82.4), meson 1.8.0 (1.6.0), pango 1.58.3 (1.54.0),
+wayland 1.24.0 (1.23.1). Plus never-built: nvidia, nvidia-utils,
+nvidia-rc, gamemode, mangohud, xwayland, bluez (check), wl-clipboard,
+inotify-tools (new). Next ISO build must build ALL of these and
+`make publish-repo` (needs `work/keys/omnios-release.pem`, absent on
+test unit — supply from secure storage, never recreate casually).
+Note: `nvidia-utils.recipe` (with 61-nvidia-omnios.rules) was correct
+but never built — hand-installed live file does not survive a rebuild.
+
+## 10. Next-ISO implementation checklist (complete-system recipe)
+
+In order. Each step verified on the test unit before being written here.
+
+1. **Base**: build/sign the 85 frozen base packages as-is (documented
+   in 9c) — no recipe changes needed unless reproducing from source.
+2. **Desktop stack**: build in dependency order via
+   `./packages/build-packages.sh` (legacy order updated): ... wayland
+   1.24, pango 1.58.3, cairo 1.18.2, fontconfig 2.17.1, meson 1.8.0,
+   graphene, libepoxy, gtk4 4.22.5 (-Dvulkan=disabled), inotify-tools,
+   wl-clipboard, gamemode 1.8.2, mangohud 0.8.4 (glslang on PATH),
+   nvidia/nvidia-utils/nvidia-rc 620.85.02.
+   `meta-magikos` pulls gamemode+mangohud+wl-clipboard+inotify-tools.
+3. **Sign/publish**: `make publish-repo` with the real release key;
+   confirm all 9d packages appear in the signed repo.
+4. **Overlay**: rootfs-overlay already carries ld.so.conf.d
+   (fuse3-compat + lib32-glibc), udev rules, preset (bluetooth/
+   upower/timesyncd added), custom units, portals.conf, /usr/local/bin
+   wrappers (steam renice, notify-send, swayidle-start, freecode).
+5. **Install**: omnios-live-tui enables NetworkManager/iwd/resolved/
+   dbus.socket/bluetooth/timesyncd + user pipewire/wireplumber/
+   gamemoded; SDDM graphical target. Run `ldconfig` post-install.
+6. **32-bit Steam stack**: until lib32 recipes exist, install staged
+   Arch conversions (`OmniOS-fixes-2026-12-29/staged-packages/`,
+   `install-libs.sh`) with `--force`; verify `ldd /usr/lib32/libGL.so.1`
+   clean and `gamemoderun mangohud /bin/true` exits 0. See §2.
+7. **Verify first boot**:
+   ```sh
+   ls -l /dev/nvidia0 /dev/nvidiactl && nvidia-smi        # §8 nodes
+   which wl-copy inotifywait gamemoderun mangohud         # §9a tools
+   systemctl is-enabled bluetooth gamemoded --user        # §9a presets
+   mangohud --version && gamemoderun /bin/true && echo OK
+   ```
+8. **Per-user (not in ISO)**: timezone (timedatectl), Steam launch
+   options `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
+   gamemoderun mangohud %command%`, Palworld smoke test (§1).

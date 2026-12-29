@@ -1,0 +1,8 @@
+PKGNAME=libepoxy
+PKGVER=1.5.10
+PKGDESC="OpenGL extension function loader (needed by GTK 4)"
+SOURCE_URL="https://github.com/anholt/libepoxy/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="$PKGVER.tar.gz"
+SHA256="a7ced37f4102b745ac86d6a70a9da399cc139ff168ba6b8002b4d8d43c900c15"
+DEPENDS="libglvnd"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dtests=false -Dglx=yes -Degl=yes && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

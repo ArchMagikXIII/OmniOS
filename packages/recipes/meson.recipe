@@ -1,0 +1,15 @@
+PKGNAME=meson
+PKGVER=1.8.0
+PKGDESC="Meson build system (upgraded from base 1.6.0; pure Python, no ABI break)"
+SOURCE_URL="https://github.com/mesonbuild/meson/releases/download/$PKGVER/meson-$PKGVER.tar.gz"
+SOURCE_FILE="meson-$PKGVER.tar.gz"
+SHA256="0a9b23311271519bd03dca12d7d8b0eab582c3a2c5da433d465b6e519dc88e2f"
+DEPENDS="python ninja"
+build() {
+  # meson is pure Python: install meson.py + mesonbuild/ to /usr/lib and
+  # expose /usr/bin/meson. No pip/setuptools needed inside the chroot.
+  install -Dm755 meson.py "$DESTDIR/usr/bin/meson"
+  SP=$(python3 -c "import sysconfig; print(sysconfig.get_path('purelib'))")
+  install -dm755 "$DESTDIR$SP"
+  cp -a mesonbuild "$DESTDIR$SP/mesonbuild"
+}

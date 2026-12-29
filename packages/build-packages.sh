@@ -18,7 +18,7 @@ legacy = """wayland-protocols wayland pixman libpciaccess libdrm
 xkeyboard-config libxkbcommon libevdev mtdev seatd hwdata libglvnd mesa libinput vulkan-headers nvidia-utils nvidia
 freetype harfbuzz fontconfig libpng cairo pcre2 glib pango libjpeg-turbo
 libtiff json-c scdoc fish oh-my-posh zig nodejs opencode libdisplay-info
-wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot
+wlroots sway hyprland aquamarine limine oxwm foot kitty alacritty flameshot inotify-tools wl-clipboard
 plymouth sddm quickshell util-macros xtrans libx11 libxext libxfixes libxcomposite libxdamage libxrender libxrandr cups at-spi2-core brave-origin omnios-magikos-config meta-magikos
 meta-kde meta-gnome meta-xfce kernel-cachyos kernel-cachyos-rc""".split()
 priority = {name: i for i, name in enumerate(legacy)}

@@ -1,0 +1,18 @@
+PKGNAME=mangohud
+PKGVER=0.8.4
+PKGDESC="Vulkan/OpenGL overlay (FPS, temps, CPU/GPU load) + Vulkan implicit layer"
+SOURCE_URL="https://github.com/flightlessmango/MangoHud/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="v$PKGVER.tar.gz"
+SHA256="0f79671dbc825f33d7014088cb7750c166934ade26bbd6007a171aa2d960cd2f"
+DEPENDS="dbus libx11 libxkbcommon wayland vulkan-headers libglvnd glslang"
+build() {
+  # Use the BUNDLED static spdlog (use_system_spdlog=disabled, the upstream
+  # default). Do NOT switch to a system spdlog/fmt: Debian mangohud 0.7.2
+  # needs libspdlog.so.1.15 which broke on the live unit. 0.8.4 ldd is clean.
+  # -Dlibdir=lib64 keeps libMangoHud.so under /usr/lib64/mangohud (AGENT.md
+  # lib64 rule); the Vulkan layer JSON must then point at that path.
+  meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 \
+    -Duse_system_spdlog=disabled -Dmangoapp=false -Dmangohudctl=false \
+    -Dwith_nvml=disabled -Dwith_xnvctrl=disabled -Dtests=disabled
+  ninja -C build && DESTDIR="$DESTDIR" ninja -C build install
+}

@@ -1,0 +1,8 @@
+PKGNAME=graphene
+PKGVER=1.10.8
+PKGDESC="Thin maths library for graphics (needed by GTK 4)"
+SOURCE_URL="https://github.com/ebassi/graphene/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="$PKGVER.tar.gz"
+SHA256="922dc109d2dc5dc56617a29bd716c79dd84db31721a8493a13a5f79109a4a4ed"
+DEPENDS="glib"
+build() { meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 -Dtests=false && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }

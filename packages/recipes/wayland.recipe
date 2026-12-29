@@ -1,9 +1,9 @@
 PKGNAME=wayland
-PKGVER=1.23.1
+PKGVER=1.24.0
 PKGDESC="Wayland compositor/display protocol library (libwayland)"
 SOURCE_URL="https://gitlab.freedesktop.org/wayland/wayland/-/archive/$PKGVER/wayland-$PKGVER.tar.gz"
 SOURCE_FILE="wayland-$PKGVER.tar.gz"
-SHA256="158ec49af498f2558c7fbf7e8b070d010d4e270cc6076003a18a6c813f87e244"
+SHA256="7800858844751fc7113d7df3678dc6b58b26a056176a65c49a059763045bffd5"
 # wayland-protocols is a build-time-only dep (tests/docs, disabled here);
 # it is built after wayland so wayland-scanner exists for it.
 DEPENDS="libffi expat"

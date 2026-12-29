@@ -4,3 +4,6 @@
 enable NetworkManager.service
 enable iwd.service
 enable systemd-resolved.service
+enable bluetooth.service
+enable upower.service
+enable systemd-timesyncd.service

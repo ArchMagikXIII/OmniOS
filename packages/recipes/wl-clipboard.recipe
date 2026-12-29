@@ -1,0 +1,14 @@
+PKGNAME=wl-clipboard
+PKGVER=2.2.1
+PKGDESC="Wayland clipboard utilities (wl-copy/wl-paste), needed by Sway screenshot/clipboard bindings"
+SOURCE_URL="https://github.com/bugaevc/wl-clipboard/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="v$PKGVER.tar.gz"
+SHA256="6eb8081207fb5581d1d82c4bcd9587205a31a3d47bea3ebeb7f41aa1143783eb"
+DEPENDS="wayland"
+build() {
+  # Live audit (2026-12-29): wl-copy/wl-paste only existed as hand-built
+  # binaries in /usr/local/bin, but sway bindings.conf shells out to them.
+  # Build from source so the ISO ships them properly.
+  meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64
+  ninja -C build && DESTDIR="$DESTDIR" ninja -C build install
+}

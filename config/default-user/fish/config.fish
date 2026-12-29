@@ -6,7 +6,7 @@ if test -d /usr/share/magikos/bin
     fish_add_path --global --move /usr/share/magikos/bin
 end
 # System admin tools (ip, swapon, sysctl, ...) live in /usr/sbin on OmniOS
-fish_add_path --global /usr/sbin /sbin
+fish_add_path --global /usr/sbin /sbin /usr/games
 set -gx EDITOR nvim
 set -gx VISUAL nvim
 

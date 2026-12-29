@@ -1,0 +1,15 @@
+PKGNAME=lib32-mangohud
+PKGVER=0.8.4
+PKGDESC="32-bit MangoHud overlay libs for 32-bit Steam games"
+SOURCE_URL="https://github.com/flightlessmango/MangoHud/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="v$PKGVER.tar.gz"
+SHA256="0f79671dbc825f33d7014088cb7750c166934ade26bbd6007a171aa2d960cd2f"
+EXPERIMENTAL=1
+DEPENDS="lib32-dbus lib32-libx11 lib32-libxkbcommon lib32-wayland lib32-glew lib32-vulkan-icd-loader"
+build() {
+  # EXPERIMENTAL (see docs/LIVE-FIXES-2026-12-29.md): needs 32-bit
+  # dbus/x11/xkbcommon/wayland/glew/vulkan-loader deps that do not exist
+  # as recipes yet. Bundled static spdlog, same as mangohud.recipe.
+  CFLAGS=-m32 CXXFLAGS=-m32 LDFLAGS=-m32 meson setup build32 --prefix=/usr --buildtype=plain -Dlibdir=lib32 -Duse_system_spdlog=disabled -Dmangoapp=false -Dmangohudctl=false -Dwith_nvml=disabled -Dtests=disabled
+  ninja -C build32 && DESTDIR="$DESTDIR" ninja -C build32 install
+}

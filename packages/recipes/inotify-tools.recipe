@@ -1,0 +1,44 @@
+PKGNAME=inotify-tools
+PKGVER=4.23.9.0
+PKGDESC="inotifywait/inotifywatch (needed by MagikOS shell PluginRegistry)"
+SOURCE_URL="https://github.com/inotify-tools/inotify-tools/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="$PKGVER.tar.gz"
+SHA256="1dfa33f80b6797ce2f6c01f454fd486d30be4dca1b0c5c2ea9ba3c30a5c39855"
+DEPENDS=""
+build() {
+  # Upstream is autotools but ships no pre-generated ./configure in the
+  # git archive, and the chroot autotools chain (/usr/bin/autom4te is
+  # hard-coded to a missing /tools/bin/perl on the test unit) cannot
+  # autoreconf. Build directly with g++ instead (see Makefile.am
+  # SOURCES: libinotifytools = inotifytools+redblack+stats .cpp;
+  # tools = {inotifywait,inotifywatch}.cpp + common.cpp, C++17,
+  # -fno-exceptions). Install prefix /usr (matches live SONAMEs).
+  # Minimal config.h (./configure would generate this; unavailable here).
+  # Only symbols the sources actually reference: PACKAGE_VERSION /
+  # PACKAGE_STRING (for --version) and HAVE_MCHECK_H (glibc has mcheck.h).
+  cat > config.h <<'CFG'
+#define PACKAGE_NAME "inotify-tools"
+#define PACKAGE_TARNAME "inotify-tools"
+#define PACKAGE_VERSION "4.23.9.0"
+#define PACKAGE_STRING "inotify-tools 4.23.9.0"
+#define HAVE_MCHECK_H 1
+CFG
+  # inotify.h / fanotify.h are @VAR@-substituted by configure; the only
+  # substitutions are feature-test fallbacks already satisfied by glibc,
+  # so strip the markers instead of running configure.
+  sed -i 's/@[A-Za-z_]*@//g' libinotifytools/src/inotifytools/inotify.h.in libinotifytools/src/inotifytools/fanotify.h.in
+  cp libinotifytools/src/inotifytools/inotify.h.in libinotifytools/src/inotifytools/inotify.h
+  cp libinotifytools/src/inotifytools/fanotify.h.in libinotifytools/src/inotifytools/fanotify.h
+  g++ -O2 -std=c++17 -fno-exceptions -fPIC -shared -Ilibinotifytools/src -I. \
+    -o libinotifytools.so.0.4.1 \
+    libinotifytools/src/inotifytools.cpp libinotifytools/src/redblack.cpp libinotifytools/src/stats.cpp \
+    -Wl,-soname,libinotifytools.so.0
+  g++ -O2 -std=c++17 -fno-exceptions -Ilibinotifytools/src -I. -Isrc \
+    -o inotifywait src/inotifywait.cpp src/common.cpp ./libinotifytools.so.0.4.1 -Wl,-rpath,/usr/lib
+  g++ -O2 -std=c++17 -fno-exceptions -Ilibinotifytools/src -I. -Isrc \
+    -o inotifywatch src/inotifywatch.cpp src/common.cpp ./libinotifytools.so.0.4.1 -Wl,-rpath,/usr/lib
+  install -Dm755 libinotifytools.so.0.4.1 "$DESTDIR/usr/lib/libinotifytools.so.0.4.1"
+  ln -sf libinotifytools.so.0.4.1 "$DESTDIR/usr/lib/libinotifytools.so.0"
+  install -Dm755 inotifywait "$DESTDIR/usr/bin/inotifywait"
+  install -Dm755 inotifywatch "$DESTDIR/usr/bin/inotifywatch"
+}

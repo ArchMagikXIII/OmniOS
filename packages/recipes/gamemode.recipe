@@ -1,0 +1,15 @@
+PKGNAME=gamemode
+PKGVER=1.8.2
+PKGDESC="GameMode daemon + libgamemodeauto + gamemoderun (CPU/GPU optimisation on demand)"
+SOURCE_URL="https://github.com/FeralInteractive/gamemode/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="$PKGVER.tar.gz"
+SHA256="2b4a20894822caf04767af6a1601130d6b718fc30b8a77895607341b1674740f"
+DEPENDS="inih dbus systemd"
+build() {
+  # gamemoderun is installed by upstream to $bindir (=/usr/bin) when the
+  # shared libgamemodeauto is built. Do NOT use a Debian conversion here:
+  # that lands gamemoderun in /usr/games, which Steam's /bin/sh PATH lacks.
+  meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 \
+    -Dwith-sd-bus-provider=systemd -Dwith-pam-renicing=false -Dwith-examples=false
+  ninja -C build && DESTDIR="$DESTDIR" ninja -C build install
+}
