@@ -415,3 +415,14 @@ Restore (new key, old key unrecoverable):
 - If a future kernel/Limine update replaces signed binaries,
   re-sign with work/keys/omnios-sb.key + sbsigntools and re-enroll
   the limine.conf hash, or Secure Boot boot will fail closed.
+
+Correction (2026-12-29 01:40): first reboot with Secure Boot still
+OFF booted normally and discarded MokList pending enrollment -
+MokManager only runs when shim loads under Secure Boot ON.
+Correct order: enable Secure Boot in BIOS FIRST, reboot (shim
+presents MokManager pending enrollment), Enroll MOK with password
+OmniOS-Boot-Key-2026, Continue/Yes, then normal Limine boot.
+Enrollment re-queued and verified in --list-new after that boot.
+ESP signed files verified intact post-reboot (grubx64 enrolled,
+kernels signed). BootCurrent was Boot0009 (USB reader) that boot;
+BootOrder 0009,0008 with Boot0000 OmniOS Limine Shim still present.
