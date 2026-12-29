@@ -142,21 +142,41 @@ pick_kver() {
   printf '%s\n' "${match[0]:-}"
 }
 
+# Embedded kernel release string of an image ("" if it cannot be read).
+kernel_release_of() {
+  python3 - "$1" <<'PY' 2>/dev/null || printf ''
+import re, sys
+try:
+    d = open(sys.argv[1], "rb").read()
+except Exception:
+    raise SystemExit
+m = re.search(rb"(\d+\.\d+\.\d+\S*) \([^)]*\) #1 SMP", d)
+print(m.group(1).decode() if m else "", end="")
+PY
+}
+
 pick_kernel_image() {
   local kernel=$1 kver=$2
+  # Exact stock filename first (vmlinuz-<kver>).
+  if [[ -n $kver && -f $TARGET/boot/vmlinuz-$kver ]]; then
+    printf 'vmlinuz-%s\n' "$kver"; return 0
+  fi
+  # CachyOS images keep a versionless name (vmlinuz-linux-cachyos{-rc});
+  # the embedded release string is the only version truth. Return the
+  # candidate whose embedded release IS $kver - never a merely named one.
   local -a cands=()
   mapfile -t cands < <(find "$TARGET/boot" -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\n' 2>/dev/null | sort)
-  local -a pref=()
-  local n
+  local n rel
   case $kernel in
-    cachyos-rc) for n in "${cands[@]}"; do [[ $n == *cachyos* && $n == *rc* ]] && pref+=("$n"); done ;;
-    cachyos)    for n in "${cands[@]}"; do [[ $n == *cachyos* && $n != *rc* ]] && pref+=("$n"); done ;;
-    *)          for n in "${cands[@]}"; do [[ $n != *cachyos* ]] && pref+=("$n"); done
-                if [[ -f $TARGET/boot/vmlinuz-$kver ]]; then pref=("vmlinuz-$kver" "${pref[@]}"); fi ;;
+    cachyos-rc) for n in "${cands[@]}"; do [[ $n == *cachyos* && $n == *rc* ]] || continue
+                  rel=$(kernel_release_of "$TARGET/boot/$n"); [[ $rel == "$kver" ]] && { printf '%s\n' "$n"; return 0; }; done ;;
+    cachyos)    for n in "${cands[@]}"; do [[ $n == *cachyos* && $n != *rc* ]] || continue
+                  rel=$(kernel_release_of "$TARGET/boot/$n"); [[ $rel == "$kver" ]] && { printf '%s\n' "$n"; return 0; }; done ;;
+    *)          for n in "${cands[@]}"; do [[ $n != *cachyos* ]] || continue
+                  rel=$(kernel_release_of "$TARGET/boot/$n"); [[ $rel == "$kver" ]] && { printf '%s\n' "$n"; return 0; }; done ;;
   esac
-  # No any-vmlinuz fallback (see pick_kver).
-  (( ${#pref[@]} )) || { printf '\n'; return 0; }
-  printf '%s\n' "${pref[0]:-}"
+  # No unverified fallback (see pick_kver): a wrong pairing is unbootable.
+  printf '\n'; return 0
 }
 
 copy_verified() {
@@ -698,6 +718,16 @@ EOF
   local kver kimg initrd limine_src
   kver=$(pick_kver "$kernel")
   [[ -n $kver ]] || { err "No kernel modules found in target"; unmount_target; exec 9>&-; return 1; }
+  # Resolve + verify the kernel image for $kver before building anything:
+  # dracut would otherwise fail obscurely when image and modules disagree.
+  kimg="$TARGET/boot/$(pick_kernel_image "$kernel" "$kver")"
+  [[ -n $kimg && -f $kimg ]] || { err "No kernel image in target /boot matches modules $kver for kernel=$kernel; refusing to continue"; ls -l "$TARGET/boot" >>"$LOG" 2>&1; unmount_target; exec 9>&-; return 1; }
+  if [[ -x /usr/share/omnios/verify-boot-hashes.py ]]; then
+    python3 /usr/share/omnios/verify-boot-hashes.py --kernel-image "$kimg" --expect-kernel-version "$kver" >>"$LOG" 2>&1 || { err "Kernel image $kimg does not match modules $kver; refusing to install an unbootable system"; unmount_target; exec 9>&-; return 1; }
+  else
+    _rel=$(kernel_release_of "$kimg")
+    [[ $_rel == "$kver" ]] || { err "Kernel image $kimg is release ${_rel:-unknown}, modules are $kver; refusing to continue"; unmount_target; exec 9>&-; return 1; }
+  fi
   local v
   local depmod_found=0
   for v in /usr/sbin/depmod /usr/bin/depmod; do
@@ -761,12 +791,6 @@ WRAP
   initrd="$TARGET/boot/initramfs-$kver.img"
   local fallback_initrd="$TARGET/boot/initramfs-$kver-fallback.img"
   [[ -f $fallback_initrd ]] || { err "Fallback initramfs not found: $fallback_initrd"; unmount_target; exec 9>&-; return 1; }
-  kimg="$TARGET/boot/$(pick_kernel_image "$kernel" "$kver")"
-  # Kernel image must actually BE $kver (embedded release string), not just
-  # a same-named file, or the installed system will not boot / find modules.
-  if [[ -x /usr/share/omnios/verify-boot-hashes.py ]]; then
-    python3 /usr/share/omnios/verify-boot-hashes.py --kernel-image "$kimg" --expect-kernel-version "$kver" >>"$LOG" 2>&1 || { err "Kernel image $kimg does not match modules $kver; refusing to install an unbootable system"; unmount_target; exec 9>&-; return 1; }
-  fi
   [[ -f $kimg ]] || { err "Kernel image not found for $kernel"; unmount_target; exec 9>&-; return 1; }
   [[ -f $initrd ]] || { err "Initramfs not found: $initrd"; unmount_target; exec 9>&-; return 1; }
 

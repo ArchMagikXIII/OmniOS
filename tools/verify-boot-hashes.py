@@ -33,7 +33,8 @@ def b2(path):
     return h.hexdigest()
 
 def kernel_release(data: bytes):
-    m = re.search(rb"(\d+\.\d+\.\d+(?:-rc\d+)?(?:-[0-9]+)?(?:-[a-z0-9]+)?) \([^)]*\) #1 SMP", data)
+    # e.g. "7.4.0-rc5-2-cachyos-rc (linux-cachyos-rc@cachyos) #1 SMP ..."
+    m = re.search(rb"(\d+\.\d+\.\d+\S*) \([^)]*\) #1 SMP", data)
     return m.group(1).decode() if m else None
 
 def check_kernel_image(path: Path, expect_version):
@@ -47,7 +48,7 @@ def check_kernel_image(path: Path, expect_version):
     if m and not rel.startswith(m.group(1)):
         fail(f"{path}: filename version {m.group(1)!r} != embedded kernel release {rel!r} "
              f"(stale or mismatched kernel image)")
-    if expect_version and path.name.startswith("vmlinuz-") and expect_version not in path.name:
+    if expect_version and m and expect_version not in path.name:
         fail(f"{path}: kernel filename does not contain expected version {expect_version!r}")
     if expect_version and not rel.startswith(expect_version):
         fail(f"{path}: embedded kernel release {rel!r} != expected {expect_version!r}")
