@@ -55,13 +55,13 @@ done
 # Deterministic kernel choice: the stock LFS kernel wins over optional
 # CachyOS kernels (alphabetical head -1 could pick the wrong one).
 STOCK_VER=$(sed -n 's/^LINUX_VER=//p' "$ROOT/lfs/versions.env" | head -1)
-if [[ -n $STOCK_VER && -f $ROOTFS/boot/vmlinuz-$STOCK_VER ]]; then
-  KERNEL_SELECTED=vmlinuz-$STOCK_VER
-else
-  mapfile -t _cands < <(find "$ROOTFS/boot" -maxdepth 1 -type f -name 'vmlinuz-*' -printf '%f\n' | sort)
-  KERNEL_SELECTED=${_cands[0]:-}
-fi
-[[ -n $KERNEL_SELECTED ]] || { echo "no kernel image in $ROOTFS/boot; run make lfs-base first" >&2; exit 1; }
+# Hard pin: shipped kernel MUST be the LINUX_VER kernel. The old any-vmlinuz
+# fallback could silently ship the wrong image under a mismatched name
+# (the Blake2b hash mismatch failure). Fail here, before staging.
+[[ -n $STOCK_VER ]] || { echo "ERROR: LINUX_VER not set in lfs/versions.env; refusing to guess a kernel" >&2; exit 1; }
+[[ -f $ROOTFS/boot/vmlinuz-$STOCK_VER ]] || { echo "ERROR: pinned kernel boot/vmlinuz-$STOCK_VER missing from ROOTFS; run make lfs-base (03-boot.sh) first" >&2; exit 1; }
+KERNEL_SELECTED=vmlinuz-$STOCK_VER
+python3 "$ROOT/tools/verify-boot-hashes.py" --kernel-image "$ROOTFS/boot/$KERNEL_SELECTED" --expect-kernel-version "$STOCK_VER" || { echo "ERROR: $KERNEL_SELECTED failed kernel image verification; refusing to build a misnamed/mismatched ISO" >&2; exit 1; }
 if [[ $BASE_SQFS -ot $ROOTFS/boot/$KERNEL_SELECTED ]]; then
   echo "base.squashfs is older than $KERNEL_SELECTED; run make base-squashfs" >&2
   exit 1
@@ -85,6 +85,8 @@ cp -a "$REPO"/. "$STAGE/rootfs-copy/opt/omnios/repo/"
 cp -a "$BASE_SQFS" "$STAGE/rootfs-copy/opt/omnios/base.squashfs"
 # Live-only boot files: TUI installer only.
 cp -a "$HERE/live-overlay/." "$STAGE/rootfs-copy/"
+mkdir -p "$STAGE/rootfs-copy/usr/share/omnios"
+cp "$ROOT/tools/verify-boot-hashes.py" "$STAGE/rootfs-copy/usr/share/omnios/verify-boot-hashes.py"
 # Fresh machine-id on each live boot; installed systems get one from the installer.
 chmod 644 "$STAGE/rootfs-copy/etc/machine-id" 2>/dev/null || true
 : > "$STAGE/rootfs-copy/etc/machine-id"
@@ -278,6 +280,11 @@ else
   echo "==> UEFI Secure Boot disabled (unsigned Limine)"
 fi
 
+echo "==> Verifying Limine boot hashes (staging tree)"
+_vargs=(--conf "$STAGE/iso/boot/limine/limine.conf" --root "$STAGE/iso" --expect-kernel-version "$STOCK_VER")
+if [[ $SB_ENABLED == 1 ]]; then _vargs+=(--require-hashes --require-enrolled --efi "$STAGE/grubx64.efi"); fi
+python3 "$ROOT/tools/verify-boot-hashes.py" "${_vargs[@]}" || { echo "ERROR: Limine boot hash verification FAILED on the staging tree; refusing to build the ISO" >&2; exit 1; }
+
 xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_LIVE \
   -b boot/limine/limine-bios-cd.bin -no-emul-boot \
   -boot-load-size 4 -boot-info-table \
@@ -287,3 +294,15 @@ xorriso -as mkisofs -iso-level 3 -full-iso9660-filenames -R -r -J -volid OMNIOS_
 "$STAGE/limine" bios-install "$ISO"
 echo "==> built $ISO"
 ls -lh "$ISO"
+echo "==> Verifying Limine boot hashes (finished ISO)"
+_verify_dir=$(mktemp -d "${OMNI_ISO_TMP:-$ROOT/work}/iso-verify.XXXXXX")
+xorriso -osirrox on -indev "$ISO" -extract /boot/limine/limine.conf "$_verify_dir/limine.conf" -extract "/$KERNEL" "$_verify_dir/$KERNEL" -extract /initramfs.img "$_verify_dir/initramfs.img" >/dev/null 2>&1 || { echo "ERROR: cannot extract boot files from finished ISO for verification" >&2; rm -rf "$_verify_dir"; rm -f "$ISO"; exit 1; }
+_vargs=(--conf "$_verify_dir/limine.conf" --root "$_verify_dir" --expect-kernel-version "$STOCK_VER")
+if [[ $SB_ENABLED == 1 ]]; then
+  xorriso -osirrox on -indev "$ISO" -extract /boot/limine/efi.img "$_verify_dir/efi.img" >/dev/null 2>&1 || { echo "ERROR: finished ISO has no EFI boot image" >&2; rm -rf "$_verify_dir"; rm -f "$ISO"; exit 1; }
+  mcopy -i "$_verify_dir/efi.img" ::/EFI/BOOT/grubx64.efi "$_verify_dir/grubx64.efi" >/dev/null 2>&1 || { echo "ERROR: finished ISO EFI image has no grubx64.efi" >&2; rm -rf "$_verify_dir"; rm -f "$ISO"; exit 1; }
+  _vargs+=(--require-hashes --require-enrolled --efi "$_verify_dir/grubx64.efi")
+fi
+if ! python3 "$ROOT/tools/verify-boot-hashes.py" "${_vargs[@]}"; then echo "ERROR: finished ISO failed Limine boot hash verification; deleting it instead of shipping a broken ISO" >&2; rm -rf "$_verify_dir"; rm -f "$ISO"; exit 1; fi
+rm -rf "$_verify_dir"
+echo "==> Limine boot hashes verified on the finished ISO"

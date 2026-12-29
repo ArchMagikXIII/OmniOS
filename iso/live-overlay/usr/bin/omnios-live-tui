@@ -163,6 +163,11 @@ copy_verified() {
   local src=$1 dst=$2
   cp "$src" "$dst" || return 1
   [[ -f $dst && $(stat -c%s "$src") == "$(stat -c%s "$dst")" ]] || return 1
+  # Size alone lets a truncated/swapped kernel through; compare content.
+  local _s _d
+  _s=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$src" 2>/dev/null) || return 1
+  _d=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$dst" 2>/dev/null) || return 1
+  [[ -n $_s && $_s == "$_d" ]] || return 1
 }
 
 install_boot_tree() {
@@ -757,6 +762,11 @@ WRAP
   local fallback_initrd="$TARGET/boot/initramfs-$kver-fallback.img"
   [[ -f $fallback_initrd ]] || { err "Fallback initramfs not found: $fallback_initrd"; unmount_target; exec 9>&-; return 1; }
   kimg="$TARGET/boot/$(pick_kernel_image "$kernel" "$kver")"
+  # Kernel image must actually BE $kver (embedded release string), not just
+  # a same-named file, or the installed system will not boot / find modules.
+  if [[ -x /usr/share/omnios/verify-boot-hashes.py ]]; then
+    python3 /usr/share/omnios/verify-boot-hashes.py --kernel-image "$kimg" --expect-kernel-version "$kver" >>"$LOG" 2>&1 || { err "Kernel image $kimg does not match modules $kver; refusing to install an unbootable system"; unmount_target; exec 9>&-; return 1; }
+  fi
   [[ -f $kimg ]] || { err "Kernel image not found for $kernel"; unmount_target; exec 9>&-; return 1; }
   [[ -f $initrd ]] || { err "Initramfs not found: $initrd"; unmount_target; exec 9>&-; return 1; }
 
@@ -795,6 +805,11 @@ default_entry: 1
   install_boot_tree "$TARGET/boot/efi" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd" || {
     err "Failed to copy Limine boot files to /boot/efi"; unmount_target; exec 9>&-; return 1
   }
+  # Verify installed boot trees against the conf just written.
+  if [[ -x /usr/share/omnios/verify-boot-hashes.py ]]; then
+    python3 /usr/share/omnios/verify-boot-hashes.py --conf "$TARGET/boot/limine/limine.conf" --root "$TARGET/boot" --expect-kernel-version "$kver" >>"$LOG" 2>&1 || { err "Installed Limine boot files do not verify; refusing to finish an unbootable install"; unmount_target; exec 9>&-; return 1; }
+    python3 /usr/share/omnios/verify-boot-hashes.py --conf "$TARGET/boot/efi/limine/limine.conf" --root "$TARGET/boot/efi" --expect-kernel-version "$kver" >>"$LOG" 2>&1 || { err "Installed ESP Limine boot files do not verify"; unmount_target; exec 9>&-; return 1; }
+  fi
   # TUI layout is fixed: p1 is the 1 MiB BIOS boot partition. Pass its
   # index explicitly (autodetect can miss KPMcore-written GUIDs), with
   # a --force retry, matching the Calamares job.
