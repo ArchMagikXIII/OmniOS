@@ -371,3 +371,47 @@ Fixes:
 - Base metadata stale: work/repo/base-packages.tsv + rootfs var/lib/omni/installed.json still say glibc 2.40 / glib 2.82.4 while lfs/versions.env + base-packages.list say glibc 2.44 and rootfs libs are 2.44. Regenerate base .omni packs/tsv from current rootfs before signing release manifest, or omni update may plan downgrade. Base pkgs glibc/glibc-common/filesystem stay blocked without --allow-base (OmniPM).
 - Drivers ARE marked/shipped: meta-magikos DEPENDS mesa+nvidia+nvidia-utils+nvidia-rc (+bluez), Mesa RADV (see Drivers section above); rebuild must land mesa/nvidia .omni in work/repo before ISO.
 - Rolling updates ARE marked: see Rolling release section above (omni upgrade default rolling via /etc/omni/rolling.json; --manifest legacy).
+
+
+## Audit 6 / Secure Boot EFI restore (2026-12-29)
+
+Windows boot overwrote the OmniOS EFI chain; Secure Boot had to be
+disabled to get back in. State found: SecureBoot OFF, ESP holds a
+Microsoft-signed shim + Rocky mmx64 + Limine signed by a lost
+"OmniOS Local Module Signing" key (not in firmware db, no
+work/keys/ on disk), all 3 kernels unsigned, limine.conf hash NOT
+enrolled in the surviving Limine, Boot0000 "OmniOS Limine Shim"
+-> \EFI\BOOT\BOOTX64.EFI intact, OEM db/KEK (HP + Microsoft
+2023 CAs) intact. Windows disk /dev/sda has no ESP of its own
+(sda1=MSR 16M, sda2 BitLocker, sda3 recovery NTFS); Windows
+bootloader files were on this shared ESP as "System Volume
+Information" remnants only - untouched.
+
+Restore (new key, old key unrecoverable):
+- Full ESP backup: ~/xwayland-fix/esp-backup-1798525161/ (222M).
+- sbsigntools 0.9.5-5 from archive.archlinux.org (sha256
+  3df0a8ab...) extracted to /tmp/opencode/sbsigntools/.
+- New key: work/keys/omnios-sb.key (600, NEVER commit) +
+  omnios-sb.crt + omnios-mok.cer, CN="OmniOS Local Module
+  Signing", SHA1 40:EB:F0:41:51:1F:4C:FA:40:D2:EB:27:00:9A:F3:65:
+  EF:0F:24:68, valid 2026-2036. Same paths iso/build-iso.sh uses.
+- Staged signed copies in /tmp/opencode/esp-stage/, deployed live:
+  Limine enrolled-config with BLAKE2b of the canonical
+  limine.conf (default_entry: 3 = stable 7.3.9, per audit4) and
+  signed -> EFI/BOOT/grubx64.efi + EFI/limine/limine_x64.efi;
+  all 3 kernels (vmlinuz=RC 7.4, vmlinuz-stable=7.3.9,
+  vmlinuz-6.12.8) signed in place. All verified with sbverify
+  live on the ESP before enrollment. All limine.conf copies
+  synced (sha256 0eba4212...). NOTE Limine 12 enroll-config takes
+  the 128-char hex WITHOUT a leading # (the ISO script's # prefix
+  is for Limine's own config-file reference syntax, not this CLI).
+- MOK enrollment queued: mokutil --import omnios-mok.cer done
+  (one-time password OmniOS-Boot-Key-2026 set via --import-hash);
+  cert shows in --list-new. User must reboot, confirm in
+  MokManager (Enroll MOK > Continue > Yes > enter that password),
+  then re-enable Secure Boot in BIOS. Shim -> signed Limine ->
+  signed kernels then validates; Windows bootmgfw also validates
+  against the intact OEM db, so dual-boot works with SB on.
+- If a future kernel/Limine update replaces signed binaries,
+  re-sign with work/keys/omnios-sb.key + sbsigntools and re-enroll
+  the limine.conf hash, or Secure Boot boot will fail closed.
