@@ -4,14 +4,14 @@ PKGDESC="SPIR-V tools (assembler/disassembler/validator, needed by Mesa RADV)"
 SOURCE_FILE=spirv-tools.tar.gz
 SOURCE_URL="https://github.com/KhronosGroup/SPIRV-Tools/archive/refs/tags/v2025.1.tar.gz"
 SHA256="6a9313fa68e061d463f616357cd24cdf1c3a27d906ea791d7ba67dd1b6666a40"
-DEPENDS=""
+DEPENDS="spirv-headers"
 build() {
   # SPIRV-Headers are fetched separately by the builder into external/spirv-headers below;
   # the tarball from GitHub does not bundle them.
   if [ ! -d external/spirv-headers ]; then
     mkdir -p external/spirv-headers
     curl -fL -o /tmp/spirv-headers.tar.gz https://github.com/KhronosGroup/SPIRV-Headers/archive/refs/tags/vulkan-sdk-1.4.309.0.tar.gz
-    tar xzf /tmp/spirv-headers.tar.gz -C external/spirv-headers --strip-components=1
+    tar xzf /tmp/spirv-headers.tar.gz -C external/spirv-headers --strip-components=1 --no-same-owner
   fi
   cmake -B build -S . -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DSPIRV_WERROR=OFF
   cmake --build build -j"$(nproc)"

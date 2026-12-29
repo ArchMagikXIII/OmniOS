@@ -364,3 +364,10 @@ Fixes:
 - Live-only packages with no source recipe yet remain unchanged: portal
   stack, fuse3/json-glib/gtk3, grim/slurp/libinih, pinentry-qt, Xwayland
   and xkbcomp binaries, and upower.
+
+## Open notes from 2026-12-28 audit (not yet fixed)
+- Neovim/fastfetch: NO recipes exist (no neovim.recipe/fastfetch.recipe, only nano.recipe) and neither is in meta-magikos DEPENDS. Helpers/config reference them optionally (magikos-default-editor magikos-pkg-add neovim will fail until a recipe+.omni exist; fish/fastfetch config guarded by existence). TODO: add recipes or drop references; do not claim shipped until built.
+- LLVM version mismatch: mesa.recipe carries glibc-2.44 + LLVM 23 patches (ac_llvm_helper getMCSubtargetInfo) and AGENT line notes LLVM23 fixes, but llvm.recipe is still PKGVER=19.1.7 and docs/PROOF.md records Mesa built with LLVM 19.1.7. TODO: decide - bump llvm.recipe to 23.x and rebuild mesa+spirv, or retarget patches to 19.1.7. Unresolved; lib23 request ambiguous (no .so.23 list recorded).
+- Base metadata stale: work/repo/base-packages.tsv + rootfs var/lib/omni/installed.json still say glibc 2.40 / glib 2.82.4 while lfs/versions.env + base-packages.list say glibc 2.44 and rootfs libs are 2.44. Regenerate base .omni packs/tsv from current rootfs before signing release manifest, or omni update may plan downgrade. Base pkgs glibc/glibc-common/filesystem stay blocked without --allow-base (OmniPM).
+- Drivers ARE marked/shipped: meta-magikos DEPENDS mesa+nvidia+nvidia-utils+nvidia-rc (+bluez), Mesa RADV (see Drivers section above); rebuild must land mesa/nvidia .omni in work/repo before ISO.
+- Rolling updates ARE marked: see Rolling release section above (omni upgrade default rolling via /etc/omni/rolling.json; --manifest legacy).

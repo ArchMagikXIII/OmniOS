@@ -10,13 +10,15 @@ build() {
   #   clashing with Mesa's own; guard with __once_flag_defined (upstream 179e744f).
   # - src/amd/llvm/ac_llvm_helper.cpp: LLVM 23 getMCSubtargetInfo()
   #   returns a reference; setTargetTriple() takes a Triple object.
+  if [ "$(llvm-config --version 2>/dev/null | cut -d. -f1)" -ge 20 ] 2>/dev/null; then
   python3 -c "import pathlib; p=pathlib.Path('src/amd/llvm/ac_llvm_helper.cpp'); s=p.read_text(); s=s.replace('TM->getMCSubtargetInfo()->isCPUStringValid(processor)','TM->getMCSubtargetInfo().isCPUStringValid(processor)'); s=s.replace('unwrap(module)->setTargetTriple(TM->getTargetTriple().getTriple());','unwrap(module)->setTargetTriple(TM->getTargetTriple());'); p.write_text(s)"
+  fi
   python3 -c "import pathlib; p=pathlib.Path('src/c11/threads.h'); s=p.read_text(); s=s.replace('typedef pthread_once_t  once_flag;\n#  define ONCE_FLAG_INIT PTHREAD_ONCE_INIT','\\n#ifndef __once_flag_defined\ntypedef pthread_once_t  once_flag;\n#  define ONCE_FLAG_INIT PTHREAD_ONCE_INIT\n#endif'); p.write_text(s)"; python3 -c "import pathlib; p=pathlib.Path('src/c11/impl/threads_posix.c'); s=p.read_text(); old='void\ncall_once(once_flag *flag, void (*func)(void))\n{\n    pthread_once(flag, func);\n}'; new='#ifndef __once_flag_defined\nvoid\ncall_once(once_flag *flag, void (*func)(void))\n{\n    pthread_once(flag, func);\n}\n#endif'; s=s.replace(old,new); p.write_text(s)"
   M4=/usr/bin/m4 meson setup build --prefix=/usr --buildtype=plain -Dlibdir=lib64 \
     -Dplatforms=wayland,x11 -Dgallium-drivers=softpipe,virgl,llvmpipe,radeonsi,crocus,nouveau \
     -Dvulkan-drivers=amd -Degl=enabled -Dgbm=enabled -Dglx=dri \
     -Dgles1=disabled -Dgles2=enabled -Dopengl=true \
-    -Dllvm=enabled -Dlibunwind=disabled \
+    -Dllvm=enabled -Dlibunwind=disabled -Dcpp_rtti=false \
     -Dgallium-nine=false -Dgallium-opencl=disabled -Dgallium-rusticl=false -Dshader-cache=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install

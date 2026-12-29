@@ -129,6 +129,7 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
       CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt \
       MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
+      OMNIPM_DIR="${OMNIPM_DIR:-}" GIT_CEILING_DIRECTORIES="${GIT_CEILING_DIRECTORIES:-}" \
       bash /tmp/omnios-packages/build-packages.sh "$n" || { echo "BUILD FAILED (chroot): $n" >&2; exit 1; }
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes --force "$n" \
       || { echo "INSTALL FAILED (chroot): $n" >&2; exit 1; }

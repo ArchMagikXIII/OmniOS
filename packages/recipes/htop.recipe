@@ -1,7 +1,7 @@
 PKGNAME=htop
 PKGVER=3.4.1
 PKGDESC="Interactive process viewer"
-SOURCE_URL="https://github.com/htop-dev/htop/releases/download/3.4.1/htop-3.4.1.tar.gz"
-SHA256="af9ec878f831b7c27d33e775c668ec79d569aa781861c995a0fbadc1bdb666cf"
+SOURCE_URL="https://github.com/htop-dev/htop/releases/download/3.4.1/htop-3.4.1.tar.xz"
+SHA256="904f7d4580fc11cffc7e0f06895a4789e0c1c054435752c151e812fead9f6220"
 DEPENDS=""
 build() { export M4=/usr/bin/m4; ACLOCAL="aclocal -I /usr/share/aclocal" M4=/usr/bin/m4 sh autogen.sh >/dev/null ; M4=/usr/bin/m4 ./configure --prefix=/usr --disable-unicode && make && make install DESTDIR="$DESTDIR"; }

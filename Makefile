@@ -55,4 +55,4 @@ validate:
 # casually; a new key breaks trust for every installed system).
 clean:
 	@if [ -d work ]; then find work -mindepth 1 -maxdepth 1 ! -name keys -exec rm -rf {} +; fi
-	rm -rf iso/release
+	rm -rf iso/release iso/releases

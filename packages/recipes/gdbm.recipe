@@ -1,0 +1,7 @@
+PKGNAME=gdbm
+PKGVER=1.24
+PKGDESC="GNU database manager (dbm library used by man-db)"
+SOURCE_URL="https://ftp.gnu.org/gnu/gdbm/gdbm-1.24.tar.gz"
+SHA256="695e9827fdf763513f133910bc7e6cfdb9187943a4fec943e57449723d2b8dbf"
+DEPENDS=""
+build() { ./configure --prefix=/usr --disable-static && make && make install DESTDIR="$DESTDIR"; }

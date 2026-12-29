@@ -2,7 +2,7 @@
   "version": 1,
   "idle": {
     "screensaver": 150,
-    "lock": 300
+    "lock": 0
   },
   "bar": {
     "position": "top",
@@ -22,7 +22,7 @@
           "id": "magikos.clock",
           "format": "dddd HH:mm",
           "formatAlt": "d MMMM 'W'ww yyyy",
-          "verticalFormat": "HH\n\u2014\nmm"
+          "verticalFormat": "HH\n—\nmm"
         },
         {
           "id": "magikos.keyboard-layout"
@@ -37,6 +37,9 @@
       "right": [
         {
           "id": "magikos.tray"
+        },
+        {
+          "id": "magikos.agents"
         },
         {
           "id": "magikos.bluetooth"

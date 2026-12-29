@@ -3,5 +3,5 @@ PKGVER=2.13.0
 PKGDESC="Manual page system (man command)"
 SOURCE_URL="https://download.savannah.gnu.org/releases/man-db/man-db-2.13.0.tar.xz"
 SHA256="82f0739f4f61aab5eb937d234de3b014e777b5538a28cbd31433c45ae09aefb9"
-DEPENDS="groff"
+DEPENDS="groff gdbm libpipeline"
 build() { ./configure --prefix=/usr --disable-setuid && make && make install DESTDIR="$DESTDIR"; }
