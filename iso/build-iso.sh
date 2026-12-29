@@ -52,6 +52,14 @@ for need in limine meta-magikos sway foot fish sddm libwacom libgudev pam \
     echo "repo closure missing $need; run make dogfood first" >&2; exit 1
   }
 done
+# Repo-closure gate: every package reachable from meta-magikos must be
+# in the signed repo manifest (via a real package or a PROVIDES alias).
+# Catches meta deps that were never built (e.g. brightnessctl) before
+# they can fail a fresh install.
+python3 "$ROOT/tools/verify-boot-hashes.py" --repo-closure "$REPO" meta-magikos || {
+  echo "ERROR: repo dependency closure incomplete; refusing to build an ISO whose install will fail" >&2
+  exit 1
+}
 # Deterministic kernel choice: the stock LFS kernel wins over optional
 # CachyOS kernels (alphabetical head -1 could pick the wrong one).
 STOCK_VER=$(sed -n 's/^LINUX_VER=//p' "$ROOT/lfs/versions.env" | head -1)
