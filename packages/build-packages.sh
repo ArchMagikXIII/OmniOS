@@ -43,7 +43,7 @@ file findutils grep gzip make patch sed tar cpio perl autoconf automake
 libtool pkgconf bzip2 lz4""".split())
     # Dogfood fallback must cover every name in lfs/base-packages.list
     # deps now need (meson->ninja was the first miss); keep in sync there.
-deps, experimental = {}, set()
+deps, experimental, provides = {}, set(), {}
 for entry in os.listdir(recipes):
     if not entry.endswith(".recipe"):
         continue
@@ -51,13 +51,35 @@ for entry in os.listdir(recipes):
     match = re.search(r'^DEPENDS="([^"]*)"', text, re.M)
     name = entry[:-7]
     deps[name] = match.group(1).split() if match else []
+    pmatch = re.search(r'^PROVIDES="([^"]*)"', text, re.M)
+    if pmatch:
+        for _prov in pmatch.group(1).split():
+            # First provider wins for ordering; name lookup happens first in visit().
+            provides.setdefault(_prov.split("=")[0], name)
     if re.search(r'^EXPERIMENTAL=1', text, re.M):
         experimental.add(name)
+# Compatibility provides emitted by base packages (see lfs/base-pkg.sh
+# base_pack): systemd provides udev, gcc provides libstdc++/libgcc_s.
+# Converted packages depend on those bare names from other distros.
+for _alias in ("udev", "libstdc++", "libgcc_s"):
+    base_provides.add(_alias)
 order, state = [], {}
 def key(name):
     return (priority.get(name, len(legacy)), name)
 def visit(name, stack):
     if state.get(name) == 1:
+        # Real Arch cycles exist among converted packages (krb5 <->
+        # keyutils, glycin <-> librsvg via gdk-pixbuf2). The .omni files
+        # are already built, so ordering is cosmetic here: break the
+        # cycle rather than failing --list/clean-repo. Non-experimental
+        # recipes still fail closed below via the unknown-package check;
+        # a cycle among them is reported by leaving the node unvisited
+        # only when *every* member is experimental.
+        _cyc = stack[stack.index(name):] if name in stack else stack
+        if all(n in experimental for n in _cyc + [name]):
+            print("recipe dependency cycle (experimental, broken): " +
+                  " -> ".join(stack + [name]), file=sys.stderr)
+            return
         raise SystemExit("recipe dependency cycle: " + " -> ".join(stack + [name]))
     if state.get(name) == 2:
         return
@@ -65,6 +87,8 @@ def visit(name, stack):
     for dep in sorted(deps[name], key=key):
         if dep in deps:
             visit(dep, stack + [name])
+        elif dep in provides:
+            visit(provides[dep], stack + [name])
         elif dep not in base_provides:
             raise SystemExit(f"recipe {name} depends on unknown package {dep} "
                              "(not a recipe, not in lfs/base-packages.list)")

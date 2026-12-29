@@ -101,6 +101,7 @@ def read_pkginfo(pkg: Path) -> dict[str, str]:
     """Read name/version from .PKGINFO inside a .omni (tar+zstd) archive."""
     for cmd in (
         ["tar", "--zstd", "-xOf", str(pkg), "./.PKGINFO"],
+        ["tar", "--zstd", "-xOf", str(pkg), ".PKGINFO"],
         ["bash", "-c", 'zstd -dc "$1" | tar -xOf - ./.PKGINFO', "_", str(pkg)],
     ):
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)

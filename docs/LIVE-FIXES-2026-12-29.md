@@ -18,9 +18,8 @@ implements them correctly instead of rediscovering them.
 3. Do NOT use Debian `apt`/Debian-converted gamemode/mangohud packages
    on the ISO. Debian lands `gamemoderun` in `/usr/games` (Steam cannot
    find it) and Debian MangoHud 0.7.2 needs `libspdlog.so.1.15` (broken).
-4. 32-bit Steam support (`lib32-gamemode`, `lib32-mangohud`) is still
-   EXPERIMENTAL — see "32-bit libraries" below. The live unit uses
-   staged Arch binaries until proper -m32 recipes + lib32 deps exist.
+4. 32-bit Steam support SHIPS: converted Arch multilib lib32 stack + steam in signed repo (sec.2).
+   See sec.2 for details.
 5. Verify with the commands in "Verification".
 
 ## 1. GameMode + MangoHud (Palworld wouldn't launch)
@@ -55,33 +54,24 @@ After the source build, `/usr/bin/gamemoderun` is on PATH, so no
 `/usr/games` path is needed. (Defence in depth: the default fish
 config also adds `/usr/games` to PATH — see §4.)
 
-## 2. 32-bit libraries (lib32-*) — EXPERIMENTAL, live unit uses staged binaries
+## 2. 32-bit libraries (lib32-*) — SHIPPED via Arch conversions
+
+**Status (2026-12-28):** complete lib32 stack + steam converted from Arch with omni convert, verified in dogfood rootfs (ldd libGL/libgamemodeauto/libMangoHud clean; bootstraplinux tarball present). Kept by EXPERIMENTAL+NO_FETCH stub recipes; meta-magikos pulls steam + lib32 drivers. Provides: systemd->udev, gcc->libstdc++/libgcc_s (lfs/base-pkg.sh), gdk-pixbuf->gdk-pixbuf2, vulkan-icd-loader->vulkan-driver. omni install --force breaks Arch cycles (krb5/keyutils, glycin/librsvg).
+
 
 Steam's `reaper`/games are 32-bit and inherit the `LD_PRELOAD` wrappers.
 Without 32-bit `libgamemodeauto.so.0` and `libMangoHud*.so`, every launch
 through gamemoderun/mangohud fails in reaper before the game starts.
 
 - `packages/recipes/lib32-gamemode.recipe` and `lib32-mangohud.recipe`
-  exist but are marked `EXPERIMENTAL=1`: they need a 32-bit toolchain
-  and 32-bit dbus/systemd/x11/xkbcommon/wayland/glew/vulkan-loader
-  recipes that do not exist yet. Do not add them to `meta-magikos`.
-- The live unit instead uses staged Arch multilib binaries converted
-  with `omni convert --target omnios` (in
-  `~/Projects/OmniOS-fixes-2026-12-29/staged-packages/`:
-  `lib32-gamemode-1.8.2-1`, `lib32-mangohud-0.8.4-1` + lib32 deps:
-  dbus, expat, gcc-libs, glew, glibc, libffi, libglvnd, libx11,
-  libxkbcommon, libxrandr, vulkan-icd-loader, wayland).
-  NOTE: `omni install --arch lib32-mangohud` fails ("Arch package not
-  found") even though the package is on the mirror — omni's arch lookup
-  misses multilib lib32-* names. Download from
-  `https://geo.mirror.pkgbuild.com/multilib/os/x86_64/` and
-  `omni convert` the `.pkg.tar.zst` directly. Install with `--force`;
-  several PKGINFO deps (lib32-systemd, lib32-mesa, ...) are not staged.
-- Install script: `~/Projects/OmniOS-fixes-2026-12-29/install-libs.sh`
-  (run with sudo; installs source-built gamemode/mangohud from
-  `work/repo/` first, then the staged lib32 *.omni files).
-- Long-term fix: write lib32-* recipes for the deps above, drop the
-  experimental flags, then remove the staged binaries.
+  are stub recipes over the converted packages (EXPERIMENTAL+NO_FETCH);
+  `meta-magikos` pulls them like the rest of the stack.
+- The full lib32 stack plus `steam` was converted from Arch
+  multilib/core/extra with `omni convert --target omnios` and is in
+  the signed repo (manifest generation 19). `clean-repo.sh` keeps
+  NO_FETCH stub packages; never version-prune them (Arch epoch
+  versions spell differently in filenames).
+- Long-term fix: replace the conversions with -m32 source recipes.
 
 ## 3. Mission Center / GTK 4.24 crash (Pango symbol)
 
@@ -257,7 +247,7 @@ binaries into the repo as-is.
 |---|---|---|
 | Mission Center | `/usr/bin/missioncenter`, crashes vs foreign GTK 4.24.2 (missing `pango_cairo_layout_path_for_components`) | Write recipe against gtk4 4.22.5 + pango 1.58.3; then it works. Until then exclude from meta. |
 | Foreign GTK 4.24.2 in `/usr/lib` only | `pkg-config gtk4 = 4.24.2`; crashes `gtk4-launch` | Replace with recipe-built gtk4 4.22.5 (`/usr/lib64`); delete `/usr/lib/libgtk-4*` + stale `.pc`. |
-| Steam | `/usr/lib/steam/`, bootstraplinux tarball, `~/.local/bin/steam` wrapper (wrapper IS in overlay) | Decide distribution: recipe that fetches the Steam tarball, or document as first-boot `omni install` step. Keep overlay renice wrapper. |
+| Steam | `/usr/lib/steam/`, bootstraplinux tarball, `~/.local/bin/steam` wrapper (wrapper IS in overlay) | **Done:** converted Arch steam in signed repo + stub recipe; meta-magikos pulls it. First launch bootstraps over network. |
 | pinentry-qt (+gnupg suite) | wrapper + `/opt/pinentry-qt-libs` | Recipe or conversion; note qt pinentry needs gnupg. |
 | luciole / xdg-desktop-portal (gtk/wlr/luciole .portal files) | portals.conf defaults wlr, FileChooser/Settings=gtk | Recipes for xdg-desktop-portal{,-wlr,-gtk}; verify backends exist (only .portal files found live). |
 | nvtop, zenity, nvim, xterm/uxterm, setpriv-in-/usr/local/bin | binaries in /usr/bin or /usr/local/bin | Recipes or drop; nvim is EDITOR in fish config so it must ship. |
@@ -300,7 +290,7 @@ In order. Each step verified on the test unit before being written here.
 5. **Install**: omnios-live-tui enables NetworkManager/iwd/resolved/
    dbus.socket/bluetooth/timesyncd + user pipewire/wireplumber/
    gamemoded; SDDM graphical target. Run `ldconfig` post-install.
-6. **32-bit Steam stack**: until lib32 recipes exist, install staged
+6. **32-bit Steam stack**: ships in signed repo (converted Arch multilib + steam, stub recipes; sec.2). Verify ldd clean.
    Arch conversions (`OmniOS-fixes-2026-12-29/staged-packages/`,
    `install-libs.sh`) with `--force`; verify `ldd /usr/lib32/libGL.so.1`
    clean and `gamemoderun mangohud /bin/true` exits 0. See §2.

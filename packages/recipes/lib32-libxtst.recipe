@@ -1,0 +1,10 @@
+PKGNAME=lib32-libxtst
+PKGVER=1.2.6-1
+PKGDESC="X11 Testing -- Resource extension library (32-bit)"
+DEPENDS="lib32-libxext lib32-libxi lib32-libxfixes"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

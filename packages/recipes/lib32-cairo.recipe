@@ -1,0 +1,10 @@
+PKGNAME=lib32-cairo
+PKGVER=1.18.6-1
+PKGDESC="2D graphics library with support for multiple output devices (32-bit)"
+DEPENDS="lib32-fontconfig lib32-freetype2 lib32-glib2 lib32-glibc lib32-libpng lib32-libx11 lib32-libxcb lib32-libxext lib32-libxrender lib32-pixman lib32-zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

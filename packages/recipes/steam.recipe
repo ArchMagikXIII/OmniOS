@@ -1,0 +1,10 @@
+PKGNAME=steam
+PKGVER=1.0.0.87-3
+PKGDESC="Valve's digital software delivery system"
+DEPENDS="bash coreutils curl dbus desktop-file-utils diffutils freetype gdk-pixbuf2 glibc hicolor-icon-theme gcc libxcrypt libxcrypt-compat libxkbcommon-x11 lsb-release lsof nss python ttf-font usbutils vulkan-driver vulkan-icd-loader xdg-user-dirs xorg-xrandr xz zenity steam-devices lib32-alsa-plugins lib32-fontconfig lib32-gcc-libs lib32-glibc lib32-libgl lib32-libgpg-error lib32-libnm lib32-libva lib32-libx11 lib32-libxcrypt lib32-libxcrypt-compat lib32-libxinerama lib32-libxss lib32-nss lib32-pipewire lib32-systemd lib32-vulkan-driver lib32-vulkan-icd-loader"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

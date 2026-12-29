@@ -43,6 +43,15 @@ base_pack() { # base_pack <name> <version> <filelist>
     echo "pkgver=$ver"
     echo "arch=x86_64"
     echo "description=OmniOS base package $name"
+    # Compatibility provides: packages converted from other distros name
+    # these split packages (udev is part of systemd; libstdc++/libgcc_s
+    # ship with gcc), so the base packages must provide them or dep
+    # resolution fails (e.g. steam-devices needs udev, libjxl needs
+    # libstdc++).
+    case $name in
+      systemd) echo "provides=udev" ;;
+      gcc) echo "provides=libstdc++"; echo "provides=libgcc_s" ;;
+    esac
   } > "$BASE_ROOT/$info"
   { cat "$list"; echo "$info"; } > "$tar_list"
   # tar members are packed as root:root. The D-Bus launch helper must stay

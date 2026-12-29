@@ -1,0 +1,10 @@
+PKGNAME=librsvg
+PKGVER=2:2.63.5-1
+PKGDESC="SVG rendering library"
+DEPENDS="cairo dav1d fontconfig freetype gdk-pixbuf2 glib glibc harfbuzz gcc libxml2 pango"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

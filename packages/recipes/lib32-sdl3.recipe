@@ -1,0 +1,10 @@
+PKGNAME=lib32-sdl3
+PKGVER=3.4.22-1
+PKGDESC="A library for portable low-level access to a video framebuffer, audio output, mouse, and keyboard (Version 3) - 32-bit"
+DEPENDS="lib32-glibc lib32-libxext lib32-libxrender lib32-libx11 lib32-libgl lib32-libxcursor lib32-libusb lib32-libxi"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

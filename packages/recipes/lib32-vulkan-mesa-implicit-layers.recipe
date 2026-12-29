@@ -1,0 +1,10 @@
+PKGNAME=lib32-vulkan-mesa-implicit-layers
+PKGVER=1:26.3.3-1
+PKGDESC="Mesa's implicit Vulkan layers - 32-bit"
+DEPENDS="lib32-glibc lib32-libdrm lib32-libxcb lib32-wayland"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

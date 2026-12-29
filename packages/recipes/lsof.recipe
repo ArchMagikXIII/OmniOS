@@ -1,0 +1,10 @@
+PKGNAME=lsof
+PKGVER=4.99.7-1
+PKGDESC="Lists open files for running Unix processes"
+DEPENDS="glibc libtirpc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

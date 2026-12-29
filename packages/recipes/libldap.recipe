@@ -1,0 +1,10 @@
+PKGNAME=libldap
+PKGVER=2.7.2-3
+PKGDESC="Lightweight Directory Access Protocol (LDAP) client libraries"
+DEPENDS="glibc libsasl openssl"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

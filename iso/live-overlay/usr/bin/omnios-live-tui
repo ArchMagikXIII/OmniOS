@@ -459,11 +459,14 @@ PYEOF
     minimal) ;;
   esac
 
+  # Fresh-install omni installs must use --force: the base image can
+  # carry untracked leftovers (e.g. an older libwayland-client.so.0
+  # symlink) that omni would otherwise refuse as unowned files.
   local pkg
   for pkg in "${wanted[@]}"; do
     say "Installing package: $pkg"
     chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
-      /usr/bin/omni install --yes "$pkg" >>"$LOG" 2>&1 || {
+      /usr/bin/omni install --yes --force "$pkg" >>"$LOG" 2>&1 || {
         err "omni install $pkg failed; last log lines:"
         tail -20 "$LOG"
         unmount_target; exec 9>&-; return 1

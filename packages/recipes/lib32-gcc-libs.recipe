@@ -1,0 +1,10 @@
+PKGNAME=lib32-gcc-libs
+PKGVER=16.2.1+r23+gd564253eb6c8-1
+PKGDESC="32-bit runtime libraries shipped by GCC"
+DEPENDS="lib32-glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

@@ -1,15 +1,11 @@
 PKGNAME=lib32-gamemode
 PKGVER=1.8.2
 PKGDESC="32-bit libgamemode/libgamemodeauto for Steam's 32-bit reaper/games"
-SOURCE_URL="https://github.com/FeralInteractive/gamemode/archive/refs/tags/$PKGVER.tar.gz"
-SOURCE_FILE="$PKGVER.tar.gz"
-SHA256="2b4a20894822caf04767af6a1601130d6b718fc30b8a77895607341b1674740f"
-EXPERIMENTAL=1
 DEPENDS="lib32-dbus lib32-systemd"
-build() {
-  # EXPERIMENTAL (see docs/LIVE-FIXES-2026-12-29.md): needs a 32-bit
-  # toolchain + 32-bit dbus/systemd deps, which the ISO does not ship yet.
-  # Build ONLY libgamemodeauto (no daemon, no gamemoderun) with -m32.
-  CFLAGS=-m32 CXXFLAGS=-m32 LDFLAGS=-m32 meson setup build32 --prefix=/usr --buildtype=plain -Dlibdir=lib32 -Dwith-sd-bus-provider=no-daemon -Dwith-pam-renicing=false -Dwith-examples=false -Dwith-util=false -Dwith-systemd-user-unit=false
-  ninja -C build32 && DESTDIR="$DESTDIR" ninja -C build32 install
-}
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch multilib with omni convert; shipped .omni is the
+# artifact (see docs/LIVE-FIXES-2026-12-29.md sec.2). A proper -m32
+# source build is still TODO; this stub keeps clean-repo.sh from
+# pruning the converted package.
+build() { :; }

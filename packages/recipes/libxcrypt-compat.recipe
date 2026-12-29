@@ -1,0 +1,10 @@
+PKGNAME=libxcrypt-compat
+PKGVER=4.5.2-1
+PKGDESC="Modern library for one-way hashing of passwords - legacy API functions"
+DEPENDS="libxcrypt"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

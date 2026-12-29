@@ -1,0 +1,10 @@
+PKGNAME=lib32-sndio
+PKGVER=1.11.0-1
+PKGDESC="A small audio and MIDI framework (32-bit)"
+DEPENDS="lib32-alsa-lib lib32-glibc lib32-libbsd"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

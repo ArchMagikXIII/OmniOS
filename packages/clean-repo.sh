@@ -5,7 +5,18 @@
 set -euo pipefail
 HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib.sh"
+# --list only walks non-experimental roots; converted packages kept by
+# EXPERIMENTAL+NO_FETCH stub recipes (see docs/LIVE-FIXES-2026-12-29.md
+# sec.2) must also count as kept, or this prunes the shipped lib32/steam
+# .omni files. Include every stub recipe name plus its PROVIDES aliases.
 mapfile -t KEEP < <("$HERE/build-packages.sh" --list)
+for r in "$HERE"/recipes/*.recipe; do
+  if grep -q '^NO_FETCH=1' "$r" && grep -q '^EXPERIMENTAL=1' "$r"; then
+    KEEP+=("$(basename "$r" .recipe)")
+    while IFS= read -r ali; do [[ -n $ali ]] && KEEP+=("$ali"); done < <(sed -n 's/^PROVIDES="\([^"]*\)".*//p' "$r" | tr ' ' '
+')
+  fi
+done
 declare -A want=()
 for n in "${KEEP[@]}"; do want["$n"]=1; done
 # Base packages are .omni packages too (lfs/base-pkg.sh writes this index).
@@ -59,6 +70,10 @@ for f in "$REPO"/*.omni; do
     # A single version per package must be indexed; older .omni files from
     # earlier recipe versions would shadow or confuse omni's resolver.
     want_ver=$(sed -n 's/^PKGVER=//p' "$HERE/recipes/$match.recipe" | head -1)
+    # Converted packages (NO_FETCH stubs) keep their Arch-derived filename
+    # version; the stub PKGVER uses Arch spelling (1:26.3.3-1 -> file
+    # 1_26.3.3-1). Never version-prune them.
+    if grep -q '^NO_FETCH=1' "$HERE/recipes/$match.recipe" 2>/dev/null; then want_ver=""; fi
     if [[ -n $want_ver && $base != "$match-$want_ver" && $base != "$match" ]]; then
       echo "==> pruning stale version: $(basename "$f")"
       rm -f "$f"

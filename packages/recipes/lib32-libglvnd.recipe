@@ -1,0 +1,11 @@
+PKGNAME=lib32-libglvnd
+PKGVER=1.7.1-1
+PKGDESC="The GL Vendor-Neutral Dispatch library"
+DEPENDS="lib32-libxext lib32-mesa lib32-opengl-driver"
+PROVIDES="lib32-libgl lib32-libegl lib32-libgles"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

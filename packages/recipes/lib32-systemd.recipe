@@ -1,0 +1,10 @@
+PKGNAME=lib32-systemd
+PKGVER=263-1
+PKGDESC="system and service manager (32-bit)"
+DEPENDS="lib32-gcc-libs lib32-libgcrypt lib32-libxcrypt lib32-xz lib32-zstd"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }

@@ -1,0 +1,11 @@
+PKGNAME=lib32-mesa
+PKGVER=1:26.3.3-1
+PKGDESC="Open-source OpenGL drivers - 32-bit"
+DEPENDS="lib32-expat lib32-gcc-libs lib32-glibc lib32-libdrm lib32-libelf lib32-libglvnd lib32-libx11 lib32-libxcb lib32-libxext lib32-libxshmfence lib32-libxxf86vm lib32-llvm-libs lib32-lm_sensors lib32-spirv-tools lib32-wayland lib32-zlib lib32-zstd"
+PROVIDES="lib32-libva-mesa-driver lib32-mesa-libgl lib32-libva-driver lib32-opengl-driver"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
+# The .omni in work/repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure.
+build() { :; }
