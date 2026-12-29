@@ -426,3 +426,30 @@ Enrollment re-queued and verified in --list-new after that boot.
 ESP signed files verified intact post-reboot (grubx64 enrolled,
 kernels signed). BootCurrent was Boot0009 (USB reader) that boot;
 BootOrder 0009,0008 with Boot0000 OmniOS Limine Shim still present.
+
+
+## Audit 7 / lid-close lock screen fix (2026-12-29)
+
+Lid close -> logind suspend (HandleLidSwitch default) -> swayidle
+'before-sleep swaylock -f' (pid from ~/.local/bin/swayidle-start).
+The pale/white 'verifying -> wrong' screen is swaylock's default
+indicator (inside-ver / inside-wrong colors), NOT MokManager and
+NOT Quickshell. Password rejected every time because PAM's
+unix_chkpwd helper had lost its setgid bit in the pam.recipe
+install (755 root:root); non-root swaylock cannot read
+/etc/shadow (root:root 0640) without it, so pam_unix fails closed
+while root-run SDDM login works. Fixed live: chmod 2755
+/usr/sbin/unix_chkpwd (now -rwxr-sr-x root root); pam.recipe
+build() now chmods 2755 in DESTDIR so reinstalls keep it.
+Separate latent conflict (not triggered this boot: Quickshell
+lock status passwordPam:false, lastEvent init; sleep monitor not
+running): Quickshell lock plugin needs /etc/pam.d/
+magikos-lock-password (installer magikos-apply-lock not run;
+its stack also needs pam_systemd_home which this system lacks)
+and magikos-system-lid-close/sleep-monitor also want to lock on
+lid/suspend. Two lockers cannot both hold the session lock.
+Longer-term either install that PAM stack (adapted: pam_unix +
+pam_faillock, no pam_systemd_home) and remove swayidle's
+swaylock, or keep swaylock and disable the QS lock path.
+Left as-is for now since swaylock is fixed; do not run
+magikos-apply-lock verbatim on this system.
