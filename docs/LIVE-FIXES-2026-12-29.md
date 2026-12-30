@@ -340,3 +340,18 @@ complete"); client needs a graphical session (DISPLAY/WAYLAND_DISPLAY).
 lib32 set installed: 65+ packages from the signed repo (glibc, mesa, xcb/x11,
 vulkan-icd-loader, sdl3, curl, openssl, alsa-lib...). `lib32-openal`,
 `lib32-libwebp`, `lib32-libtiff`, `lib32-sqlite3` do not exist in the repo.
+
+## 7. Canonical converted-package repo (2026-12-30)
+
+This machine is the source of truth. All converted .omni artifacts are
+staged in work/canonical-repo/ (432 packages, ~2.1G). Publish to the
+existing rolling GitHub release repo on ArchMagikXIII/OmniOS (no new repo):
+
+    ./tools/publish-canonical.sh --stage   # restage from Downloads + /opt
+    ./tools/publish-canonical.sh           # sign + upload (needs key + gh)
+
+Prereqs not in git: work/keys/omnios-release.pem and gh auth login.
+Once published, fresh installs get converted packages via omni install
+from /etc/omni/repos.conf. Still not staged (9): base stamps gmp isl
+mpfr mpc linux-headers, and 4 soname-compat shims (rebuildable).
+
