@@ -155,6 +155,30 @@ print(m.group(1).decode() if m else "", end="")
 PY
 }
 
+# Hardware-conditional packages (2026-12-30 audit follow-up).
+# meta-magikos no longer pulls NVIDIA drivers / Steam unconditionally:
+# those only make sense on machines with the hardware (and Steam is a
+# large opt-in). Detection mirrors omnios-gpu-detect's PCI scan
+# (vendor 0x10de = NVIDIA) so installer and runtime agree.
+# Prints package names, one per line. OMNIOS_GAMING=1 additionally
+# selects the gaming extras. Undetectable hardware adds nothing.
+hardware_packages() {
+  local gaming="${OMNIOS_GAMING:-0}"
+  local dev cls vendor
+  for dev in /sys/bus/pci/devices/*; do
+    [ -r "$dev/class" ] || continue
+    cls=$(cat "$dev/class" 2>/dev/null || true)
+    case "$cls" in 0x0300*|0x0302*|0x0380*) ;; *) continue ;; esac
+    vendor=$(cat "$dev/vendor" 2>/dev/null || true)
+    if [ "$vendor" = "0x10de" ]; then
+      printf '%s\n' nvidia nvidia-utils nvidia-rc lib32-nvidia-utils
+    fi
+  done
+  if [ "$gaming" = "1" ]; then
+    printf '%s\n' gamemode mangohud steam lib32-gamemode lib32-mangohud
+  fi
+}
+
 pick_kernel_image() {
   local kernel=$1 kver=$2
   # Exact stock filename first (vmlinuz-<kver>).
@@ -212,11 +236,23 @@ install_boot_tree() {
   printf '%s\n' "$conf" >"$dest/limine.conf" || return 1
   if [[ $efi == 1 ]]; then
     mkdir -p "$dest/EFI/BOOT" || return 1
-    local n
-    for n in BOOTX64.EFI BOOTIA32.EFI; do
-      [[ -f $limine_src/$n ]] || return 1
-      copy_verified "$limine_src/$n" "$dest/EFI/BOOT/$n" || return 1
-    done
+    if [[ -n ${SB_SHIM:-} && -n ${SB_MM:-} && -n ${LIMINE_SIGNED_EFI:-} && -f ${LIMINE_SIGNED_EFI:-} ]]; then
+      # Secure Boot chain (mirrors the ISO): MS-signed shim is the
+      # firmware entry point (BOOTX64.EFI); our signed Limine sits
+      # beside it as grubx64.efi with MokManager for MOK enrollment.
+      copy_verified "$SB_SHIM" "$dest/EFI/BOOT/BOOTX64.EFI" || return 1
+      copy_verified "$SB_MM" "$dest/EFI/BOOT/mmx64.efi" || return 1
+      copy_verified "$LIMINE_SIGNED_EFI" "$dest/EFI/BOOT/grubx64.efi" || return 1
+      if [[ -n ${SB_DER:-} && -f $SB_DER ]]; then
+        copy_verified "$SB_DER" "$dest/EFI/omnios-mok.cer" || return 1
+      fi
+    else
+      local n
+      for n in BOOTX64.EFI BOOTIA32.EFI; do
+        [[ -f $limine_src/$n ]] || return 1
+        copy_verified "$limine_src/$n" "$dest/EFI/BOOT/$n" || return 1
+      done
+    fi
     printf '%s\n' "$conf" >"$dest/EFI/BOOT/limine.conf" || return 1
   fi
   return 0
@@ -483,19 +519,36 @@ PYEOF
     magikos) wanted+=(meta-magikos "$wm") ;;
     minimal) ;;
   esac
+  # Hardware-conditional packages (NVIDIA drivers only on NVIDIA
+  # hardware; gaming extras only when OMNIOS_GAMING=1). meta-magikos
+  # DEPENDS no longer forces these onto every install.
+  if [[ $desktop == magikos ]]; then
+    local _hw
+    while IFS= read -r _hw; do
+      [[ -n $_hw ]] && wanted+=("$_hw")
+    done < <(hardware_packages)
+  fi
 
-  # Fresh-install omni installs must use --force: the base image can
+  # Fresh installs try a clean omni install first. The base image can
   # carry untracked leftovers (e.g. an older libwayland-client.so.0
-  # symlink) that omni would otherwise refuse as unowned files.
+  # symlink) that omni refuses as unowned files; only on that refusal
+  # do we retry with --force, and say so loudly (blanket --force on
+  # every package hid real ownership bugs in past audits).
   local pkg
   for pkg in "${wanted[@]}"; do
     say "Installing package: $pkg"
-    chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
-      /usr/bin/omni install --yes --force "$pkg" >>"$LOG" 2>&1 || {
-        err "omni install $pkg failed; last log lines:"
-        tail -20 "$LOG"
-        unmount_target; exec 9>&-; return 1
-      }
+    if chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+      /usr/bin/omni install --yes "$pkg" >>"$LOG" 2>&1; then
+      :
+    else
+      warn "omni install $pkg refused clean install (likely untracked base-image leftovers); retrying with --force"
+      chroot "$TARGET" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 \
+        /usr/bin/omni install --yes --force "$pkg" >>"$LOG" 2>&1 || {
+          err "omni install $pkg failed (also with --force); last log lines:"
+          tail -20 "$LOG"
+          unmount_target; exec 9>&-; return 1
+        }
+    fi
   done
 
   # Installed systems update packages from the GitHub release repo. Add it
@@ -627,44 +680,14 @@ EOF
     # Smart Sway wrapper: hardware EGL by default, automatic pixman fallback
     # on GPUs where EGL init fails (e.g. nouveau nvc0 -19, non-3D VMs).
     mkdir -p "$TARGET/usr/bin"
-    cat >"$TARGET/usr/bin/omnios-sway" <<'EOF'
-#!/bin/sh
-USER_WLR_RENDERER="${WLR_RENDERER:-}"
-if [ -r /etc/omnios/gpu.env ]; then
-  set -a
-  . /etc/omnios/gpu.env
-  set +a
-fi
-if [ -r /etc/omnios/gpu.env.local ]; then
-  set -a
-  . /etc/omnios/gpu.env.local
-  set +a
-fi
-if [ -n "$USER_WLR_RENDERER" ]; then
-  export WLR_RENDERER="$USER_WLR_RENDERER"
-fi
-if [ -n "${WLR_RENDERER:-}" ]; then
-  exec /usr/bin/sway "$@"
-fi
-LOG="${XDG_RUNTIME_DIR:-/tmp}/omnios-sway.log"
-start_ts=$(date +%s)
-/usr/bin/sway "$@" 2>"$LOG"
-rc=$?
-end_ts=$(date +%s)
-if [ "$rc" -eq 0 ] || [ $((end_ts - start_ts)) -gt 10 ]; then
-  exit "$rc"
-fi
-if grep -qE 'EGL_NOT_INITIALIZED|Base screen init failed|Failed to initialize renderer|failed to create dri2 screen|Failed to create renderer|Could not initialize EGL' "$LOG" 2>/dev/null; then
-  export WLR_RENDERER=pixman
-  export WLR_NO_HARDWARE_CURSORS=1
-  export QT_QUICK_BACKEND=software
-  export LIBGL_ALWAYS_SOFTWARE=1
-  exec /usr/bin/sway "$@"
-fi
-cat "$LOG" >&2 2>/dev/null || true
-exit "$rc"
-EOF
-    chmod 755 "$TARGET/usr/bin/omnios-sway"
+    # omnios-sway wrapper: the base overlay copy
+    # (rootfs-overlay/usr/bin/omnios-sway, shipped in the base image) is
+    # the single source of truth. The installer previously wrote its own
+    # divergent copy here; assert the base-image one is present instead.
+    if [[ ! -x $TARGET/usr/bin/omnios-sway ]]; then
+      err "omnios-sway wrapper missing from target base image (expected $TARGET/usr/bin/omnios-sway)"
+      unmount_target; exec 9>&-; return 1
+    fi
     # Enable GPU auto-detection before display manager starts on first boot
     if [[ -f "$TARGET/etc/systemd/system/omnios-gpu-detect.service" ]]; then
       mkdir -p "$TARGET/etc/systemd/system/multi-user.target.wants"
@@ -690,9 +713,24 @@ EOF
   fi
   mkdir -p "$TARGET/etc/NetworkManager/conf.d"
   printf '[device]\nwifi.backend=iwd\n' >"$TARGET/etc/NetworkManager/conf.d/10-omnios.conf"
-  local unit
-  for unit in NetworkManager.service iwd.service systemd-resolved.service dbus.socket bluetooth.service systemd-timesyncd.service; do
-    chroot "$TARGET" /usr/bin/systemctl enable "$unit" >>"$LOG" 2>&1 || { err "Could not enable $unit"; unmount_target; exec 9>&-; return 1; }
+  # Unit enablement: single source of truth is the overlay .wants
+  # symlinks (rootfs-overlay/etc/systemd/system/*.wants/). Re-enabling
+  # here only masks a missing overlay symlink, so: skip units already
+  # enabled by the overlay, loudly enable (and log) any that are not.
+  # Choice-dependent units (sddm/graphical vs getty/multi-user) stay in
+  # the desktop branches above and are not part of this loop.
+  local _unit _enabled _w
+  for _unit in NetworkManager.service iwd.service systemd-resolved.service dbus.socket bluetooth.service systemd-timesyncd.service; do
+    _enabled=0
+    for _w in "$TARGET"/etc/systemd/system/*.wants "$TARGET"/etc/systemd/system/*.target.wants; do
+      if [[ -e $_w/$_unit || -L $_w/$_unit ]]; then _enabled=1; break; fi
+    done
+    if [[ $_enabled == 1 ]]; then
+      say "Unit $_unit already enabled via overlay .wants (skipping duplicate enable)"
+    else
+      warn "Unit $_unit has no overlay .wants symlink; enabling explicitly (add it to rootfs-overlay!)"
+      chroot "$TARGET" /usr/bin/systemctl enable "$_unit" >>"$LOG" 2>&1 || { err "Could not enable $_unit"; unmount_target; exec 9>&-; return 1; }
+    fi
   done
   chroot "$TARGET" /usr/bin/systemd-machine-id-setup >>"$LOG" 2>&1 || {
     tr -d '-' </proc/sys/kernel/random/uuid >"$TARGET/etc/machine-id" 2>/dev/null || true
@@ -798,6 +836,48 @@ WRAP
   [[ -f $limine_src/BOOTX64.EFI ]] || limine_src=/usr/share/limine
   [[ -f $limine_src/BOOTX64.EFI ]] || { err "Limine payload not found"; unmount_target; exec 9>&-; return 1; }
 
+  # Secure Boot (installed system): sign the kernel like the ISO path
+  # (iso/build-iso.sh) when sbsign/sbverify/shim and the omnios-sb.*
+  # keys are present in the live environment. Gated on
+  # OMNI_SECURE_BOOT (auto/1/0): with =1 missing pieces are fatal,
+  # otherwise the install proceeds unsigned but says so loudly.
+  # Signing the exact $kimg file before install_boot_tree means both
+  # /boot and the ESP receive the signed artifact.
+  local sb_signed="" sb_key="" sb_cert="" sb_der="" SB_SHIM="" SB_MM="" SB_DER=""
+  if command -v sbsign >/dev/null 2>&1 && command -v sbverify >/dev/null 2>&1; then
+    local _k
+    for _k in /etc/omni/keys/omnios-sb.key /usr/share/omnios/keys/omnios-sb.key; do
+      [[ -f $_k ]] && { sb_key=$_k; break; }
+    done
+    for _k in /etc/omni/keys/omnios-sb.crt /usr/share/omnios/keys/omnios-sb.crt; do
+      [[ -f $_k ]] && { sb_cert=$_k; break; }
+    done
+    for _k in /etc/omni/keys/omnios-mok.cer /usr/share/omnios/keys/omnios-mok.cer; do
+      [[ -f $_k ]] && { sb_der=$_k; break; }
+    done
+  fi
+  if [[ -n $sb_key && -n $sb_cert ]]; then
+    local _s
+    for _s in /usr/share/shim-signed/shimx64.efi; do [[ -f $_s ]] && SB_SHIM=$_s; done
+    for _s in /usr/share/shim-signed/mmx64.efi; do [[ -f $_s ]] && SB_MM=$_s; done
+    if [[ -n $SB_SHIM && -n $SB_MM ]]; then
+      say "Secure Boot: signing kernel for the installed system"
+      local _signed_kimg="$TARGET/boot/vmlinuz-signed"
+      sbsign --key "$sb_key" --cert "$sb_cert" --output "$_signed_kimg" "$kimg" >>"$LOG" 2>&1 || { err "sbsign kernel failed (see $LOG)"; unmount_target; exec 9>&-; return 1; }
+      sbverify --cert "$sb_cert" "$_signed_kimg" >>"$LOG" 2>&1 || { err "sbverify kernel failed"; unmount_target; exec 9>&-; return 1; }
+      kimg=$_signed_kimg
+      sb_signed=1
+      SB_DER="$sb_der"
+    else
+      warn "Secure Boot keys present but shim/MokManager not found on live system; installing unsigned"
+    fi
+  elif [[ ${OMNI_SECURE_BOOT:-auto} == 1 ]]; then
+    err "OMNI_SECURE_BOOT=1 but sbsign/sbverify or omnios-sb.* keys are unavailable on the live system"
+    unmount_target; exec 9>&-; return 1
+  else
+    warn "Secure Boot signing unavailable (no sbsign/shim or omnios-sb.* keys); installing unsigned boot chain"
+  fi
+
   local conf
   conf="timeout: 3
 default_entry: 1
@@ -821,6 +901,29 @@ default_entry: 1
     kernel_path: boot():/limine/vmlinuz
     cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning nomodeset
     module_path: boot():/limine/initramfs.img"
+
+  # Enroll the limine.conf BLAKE2b hash into Limine and sign it
+  # (Secure Boot installs only; mirrors iso/build-iso.sh). The signed
+  # EFI is handed to install_boot_tree via LIMINE_SIGNED_EFI.
+  local LIMINE_SIGNED_EFI=""
+  if [[ -n $sb_signed ]]; then
+    say "Secure Boot: enrolling limine.conf hash and signing Limine"
+    local _conf_tmp="$TARGET/boot/limine.conf.enroll"
+    printf '%s\n' "$conf" >"$_conf_tmp"
+    local _b2
+    _b2=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$_conf_tmp") || { err "BLAKE2b of limine.conf failed"; unmount_target; exec 9>&-; return 1; }
+    local _limine_unsigned="$TARGET/boot/limine-unsigned.efi"
+    LIMINE_SIGNED_EFI="$TARGET/boot/grubx64.efi"
+    cp "$limine_src/BOOTX64.EFI" "$_limine_unsigned" || { err "Could not stage Limine EFI for enrollment"; unmount_target; exec 9>&-; return 1; }
+    if [[ -x $TARGET/usr/bin/limine ]]; then
+      "$TARGET/usr/bin/limine" enroll-config "$_limine_unsigned" "$_b2" >>"$LOG" 2>&1 || { err "limine enroll-config failed (target binary)"; unmount_target; exec 9>&-; return 1; }
+    else
+      /usr/bin/limine enroll-config "$_limine_unsigned" "$_b2" >>"$LOG" 2>&1 || { err "limine enroll-config failed"; unmount_target; exec 9>&-; return 1; }
+    fi
+    sbsign --key "$sb_key" --cert "$sb_cert" --output "$LIMINE_SIGNED_EFI" "$_limine_unsigned" >>"$LOG" 2>&1 || { err "sbsign Limine failed"; unmount_target; exec 9>&-; return 1; }
+    sbverify --cert "$sb_cert" "$LIMINE_SIGNED_EFI" >>"$LOG" 2>&1 || { err "sbverify Limine failed"; unmount_target; exec 9>&-; return 1; }
+    rm -f "$_limine_unsigned" "$_conf_tmp"
+  fi
 
   say "Installing Limine boot files"
   install_boot_tree "$TARGET/boot" "$limine_src" "$kimg" "$initrd" "$conf" 1 "$fallback_initrd" || {

@@ -1,0 +1,184 @@
+#!/bin/sh
+# omnios-kernel-activate -- refresh Limine boot trees after a kernel
+# package install/upgrade.
+#
+# OmniPM runs package .INSTALL scriptlets (post_install/post_upgrade)
+# chrooted into the target root. kernel-cachyos{,-rc} packages ship
+# this scriptlet, so `omni install kernel-cachyos` and generation
+# upgrades activate the new kernel instead of leaving Limine pointing
+# at the old image. Conservative by design: it refuses (nonzero, loud)
+# rather than guessing when the running root is not an installed
+# OmniOS system, and keeps the previous kernel as a Limine fallback
+# entry so a bad new kernel is recoverable.
+#
+# Expects the standard installed layout written by the live TUI:
+#   /boot/limine/{vmlinuz,initramfs.img,initramfs-fallback.img,limine.conf}
+#   /boot/efi/limine/{...}            (ESP, same files)
+#   /boot/vmlinuz-<release>           (kernel package payload)
+#   /boot/initramfs-<release>.img     (generated here if missing/stale)
+# OMNIOS_BOOT_DIR overrides /boot (tests).
+set -u
+
+BOOT="${OMNIOS_BOOT_DIR:-/boot}"
+LIMINE_DIR="$BOOT/limine"
+ESP_DIR="$BOOT/efi/limine"
+LOG_PREFIX="omni: kernel-activate:"
+
+fail() { echo "$LOG_PREFIX $*" >&2; exit 1; }
+warn() { echo "$LOG_PREFIX $*" >&2; }
+
+[ -d "$BOOT" ] || fail "boot directory $BOOT not found (not an installed OmniOS system?)"
+[ -d "$LIMINE_DIR" ] || fail "no Limine boot tree at $LIMINE_DIR; refusing to guess"
+
+kernel_release_of() {
+  python3 - "$1" <<'PY' 2>/dev/null || printf ''
+import re, sys
+try:
+    d = open(sys.argv[1], "rb").read()
+except Exception:
+    raise SystemExit
+m = re.search(rb"(\d+\.\d+\.\d+\S*) \([^)]*\) #1 SMP", d)
+print(m.group(1).decode() if m else "", end="")
+PY
+}
+
+# Newest vmlinuz-* in /boot wins (kernel packages land there; when both
+# stable and rc exist, the just-installed package has the newest mtime).
+kimg=""
+knewest=0
+for cand in "$BOOT"/vmlinuz-*; do
+  [ -f "$cand" ] || continue
+  m=$(stat -c %Y "$cand" 2>/dev/null || echo 0)
+  if [ "$m" -ge "$knewest" ]; then knewest=$m; kimg=$cand; fi
+done
+[ -n "$kimg" ] || fail "no /boot/vmlinuz-* in $BOOT; is a kernel package installed?"
+krel=$(kernel_release_of "$kimg")
+[ -n "$krel" ] || fail "cannot read embedded release of $kimg"
+echo "$LOG_PREFIX activating $kimg (release $krel)"
+
+# Preserve the previous kernel as a fallback entry before overwriting.
+prev_img=""
+prev_rel=""
+prev_init=""
+if [ -f "$LIMINE_DIR/vmlinuz" ]; then
+  _pr=$(kernel_release_of "$LIMINE_DIR/vmlinuz" || true)
+  if [ -n "$_pr" ] && [ "$_pr" != "$krel" ]; then
+    prev_rel=$_pr
+    prev_img="$LIMINE_DIR/vmlinuz-prev-$prev_rel"
+    cp -f "$LIMINE_DIR/vmlinuz" "$prev_img" || fail "could not preserve previous kernel"
+    for old in "$LIMINE_DIR"/vmlinuz-prev-*; do
+      [ "$old" = "$prev_img" ] || rm -f "$old" || true
+    done
+    if [ -f "$LIMINE_DIR/initramfs.img" ]; then
+      prev_init="initramfs-prev-$prev_rel.img"
+      cp -f "$LIMINE_DIR/initramfs.img" "$LIMINE_DIR/$prev_init" || true
+    fi
+  fi
+fi
+
+# Initramfs for the new release (regenerate when missing or stale).
+initrd="$BOOT/initramfs-$krel.img"
+fallback="$BOOT/initramfs-$krel-fallback.img"
+need_gen=0
+[ -f "$initrd" ] || need_gen=1
+if [ -f "$initrd" ] && [ "$kimg" -nt "$initrd" ]; then need_gen=1; fi
+if [ "$need_gen" = 1 ]; then
+  command -v dracut >/dev/null 2>&1 || fail "dracut not found; cannot build initramfs for $krel"
+  echo "$LOG_PREFIX generating initramfs for $krel"
+  dracut --hostonly --force --kver "$krel" "$initrd" || fail "dracut (hostonly) failed for $krel"
+  dracut --no-hostonly --force --kver "$krel" "$fallback" || fail "dracut (fallback) failed for $krel"
+fi
+[ -f "$initrd" ] || fail "initramfs missing after generation: $initrd"
+[ -f "$fallback" ] || fallback="$initrd"
+
+root_src=$(findmnt -no SOURCE / 2>/dev/null | tail -1 || true)
+root_uuid=$(blkid -s UUID -o value "$root_src" 2>/dev/null || true)
+[ -n "$root_uuid" ] || root_uuid=$(findmnt -no UUID / 2>/dev/null || true)
+[ -n "$root_uuid" ] || fail "cannot determine root filesystem UUID; leaving bootloader untouched"
+
+cmdline="root=UUID=$root_uuid rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning"
+conf=$(cat <<CONF
+timeout: 3
+default_entry: 1
+
+/OmniOS
+    protocol: linux
+    kernel_path: boot():/limine/vmlinuz
+    cmdline: $cmdline
+    module_path: boot():/limine/initramfs.img
+
+/OmniOS (fallback initramfs)
+    protocol: linux
+    kernel_path: boot():/limine/vmlinuz
+    cmdline: $cmdline
+    module_path: boot():/limine/initramfs-fallback.img
+
+/OmniOS (nomodeset)
+    protocol: linux
+    kernel_path: boot():/limine/vmlinuz
+    cmdline: $cmdline nomodeset
+    module_path: boot():/limine/initramfs.img
+CONF
+)
+if [ -n "$prev_img" ]; then
+  conf="$conf
+
+/OmniOS (previous kernel $prev_rel)
+    protocol: linux
+    kernel_path: boot():/limine/$(basename "$prev_img")
+    cmdline: $cmdline
+    module_path: boot():/limine/${prev_init:-initramfs.img}"
+fi
+
+# Secure Boot: if this installed system carries the signing keys
+# (installed alongside a Secure-Boot-enabled install), sign the kernel
+# that Limine will load; an unsigned kernel under a signed Limine/shim
+# chain simply will not boot. Without keys/tools this is a no-op and
+# the SB layout is left as-is (documented limitation: SB installs must
+# keep the keys on-system at /etc/omni/keys/omnios-sb.* if kernels are
+# upgraded in place).
+if [ -f /etc/omni/keys/omnios-sb.key ] && [ -f /etc/omni/keys/omnios-sb.crt ] && command -v sbsign >/dev/null 2>&1; then
+  _signed="$BOOT/vmlinuz-signed"
+  if sbsign --key /etc/omni/keys/omnios-sb.key --cert /etc/omni/keys/omnios-sb.crt --output "$_signed" "$kimg" 2>&1; then
+    if command -v sbverify >/dev/null 2>&1; then
+      sbverify --cert /etc/omni/keys/omnios-sb.crt "$_signed" >/dev/null 2>&1 || fail "sbverify failed for signed kernel"
+    fi
+    kimg=$_signed
+    echo "$LOG_PREFIX signed kernel with on-system Secure Boot keys"
+  else
+    fail "sbsign failed; refusing to activate an unsigned kernel on a Secure Boot system"
+  fi
+fi
+
+copy_tree() {
+  dst_dir=$1
+  mkdir -p "$dst_dir" || fail "cannot create $dst_dir"
+  cp -f "$kimg" "$dst_dir/vmlinuz" || fail "copy kernel -> $dst_dir/vmlinuz failed"
+  cp -f "$initrd" "$dst_dir/initramfs.img" || fail "copy initramfs -> $dst_dir failed"
+  cp -f "$fallback" "$dst_dir/initramfs-fallback.img" || fail "copy fallback initramfs -> $dst_dir failed"
+  if [ -n "$prev_img" ]; then
+    cp -f "$prev_img" "$dst_dir/$(basename "$prev_img")" || true
+    if [ -n "$prev_init" ] && [ -f "$LIMINE_DIR/$prev_init" ]; then
+      cp -f "$LIMINE_DIR/$prev_init" "$dst_dir/$prev_init" || true
+    fi
+  fi
+  printf '%s\n' "$conf" > "$dst_dir/limine.conf" || fail "write $dst_dir/limine.conf failed"
+  printf '%s\n' "$conf" > "${dst_dir%/limine}/limine.conf" 2>/dev/null || true
+}
+
+copy_tree "$LIMINE_DIR"
+if [ -d "$BOOT/efi" ]; then
+  copy_tree "$ESP_DIR"
+fi
+
+if [ -x /usr/share/omnios/verify-boot-hashes.py ] && command -v python3 >/dev/null 2>&1; then
+  python3 /usr/share/omnios/verify-boot-hashes.py --conf "$LIMINE_DIR/limine.conf" --root "$BOOT" --expect-kernel-version "$krel" \
+    || fail "boot hash verification failed for $BOOT"
+  if [ -d "$BOOT/efi" ]; then
+    python3 /usr/share/omnios/verify-boot-hashes.py --conf "$ESP_DIR/limine.conf" --root "$BOOT/efi" --expect-kernel-version "$krel" \
+      || fail "boot hash verification failed for ESP ($BOOT/efi)"
+  fi
+fi
+
+echo "$LOG_PREFIX done: Limine now boots $krel (previous kernel preserved: ${prev_rel:-none})"
+exit 0

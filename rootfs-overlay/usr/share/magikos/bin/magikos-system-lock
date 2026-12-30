@@ -5,7 +5,15 @@
 # magikos:name=lock
 # magikos:examples=magikos system lock
 
-magikos-shell lock lock >/dev/null
+# Prefer the Quickshell lock UI; if QS is down (crashed, still starting,
+# or closed), fall back to swaylock so the screen is never left
+# unlocked by a failed lock attempt. swaylock uses PAM service
+# magikos-lock-password when present, else swaylock's default pam config.
+if ! magikos-shell lock lock >/dev/null 2>&1; then
+  if command -v swaylock >/dev/null 2>&1; then
+    swaylock -f >/dev/null 2>&1 || swaylock >/dev/null 2>&1 || true
+  fi
+fi
 
 # Set keyboard layout to default (first layout)
 swaymsg input '*' xkb_switch_layout 0 >/dev/null 2>&1

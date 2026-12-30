@@ -837,3 +837,33 @@ recorded in docs/PROOF.md (MS-7C91, i915 + dual AMD, kernel
 still unproven: --manifest --plan refuses 24->12 downgrade, which is
 the safety working). MOK rotation still outstanding (user action);
 history scrub remains the owner's call.
+
+## 26. Outstanding issues round (2026-12-30 evening)
+- OmniPM upgrade acceptance gaps closed (de7388e, 507 tests OK):
+  manifest kernel block must name a catalog package with matching
+  sha256, duplicate catalog filenames refused, malformed
+  min_omnipm_version refused. New pin OMNIPM_COMMIT=de7388e in
+  lfs/versions.env; live site-packages synced and verified.
+- Lock: magikos-system-lock falls back to swaylock when Quickshell is
+  unreachable; new /etc/pam.d/swaylock + logind lid drop-in
+  (99-omnios-lid.conf); dbus env export in sway autostart is now
+  exec_always. Synced live via pkexec.
+- Graphics: mesa recipe adds iris gallium + ANV intel Vulkan drivers
+  (canonical .omni rebuild pending a full dogfood rootfs - current
+  work/rootfs is a 60M stub). meta-magikos drops unconditional
+  nvidia/steam/gamemode DEPENDS; the live TUI installs them only on
+  detected NVIDIA hardware (OMNIOS_GAMING=1 for gaming extras).
+- Kernel activation: new /usr/bin/omnios-kernel-activate (overlay)
+  refreshes Limine boot trees + initramfs after a kernel package
+  install/upgrade, preserves the previous kernel as a fallback entry,
+  and signs with on-system SB keys when present; kernel-cachyos{,-rc}
+  recipes gained post_install/post_upgrade scriptlet hooks calling it.
+- Installer: Secure Boot installed-system signing path ported from
+  iso/build-iso.sh (sign kernel + enroll-config Limine + shim/
+  MokManager layout, OMNI_SECURE_BOOT gating, fatal on =1 without
+  tools/keys). omnios-sway heredoc duplication removed (overlay copy
+  is truth, installer asserts it). Unit enablement deduped against
+  overlay .wants. omni install --force narrowed to a warned fallback.
+- Still open (needs user/physical action, unchanged): MOK password
+  rotation, Secure Boot key generation + MOK enrollment at console,
+  mesa rebuild + recanonicalize, reboot verification.

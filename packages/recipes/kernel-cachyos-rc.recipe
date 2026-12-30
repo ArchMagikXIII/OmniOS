@@ -21,3 +21,15 @@ build() {
   mkdir -p "$DESTDIR/usr/share/doc/kernel-cachyos-rc"
   printf 'Upstream: CachyOS linux-cachyos-rc %s (mirror.cachyos.org)\nRelease-candidate kernel; repacked for OmniOS install-time kernel choice.\n' "$PKGVER" > "$DESTDIR/usr/share/doc/kernel-cachyos-rc/README.omnios"
 }
+
+# Boot activation: installing/upgrading this kernel refreshes the
+# Limine boot trees + initramfs (and keeps the previous kernel as a
+# fallback entry). The helper lives in the base overlay
+# (/usr/bin/omnios-kernel-activate); it refuses loudly when the root
+# is not an installed OmniOS system, so non-boot roots stay safe.
+post_install() {
+  if [ -x /usr/bin/omnios-kernel-activate ]; then
+    /usr/bin/omnios-kernel-activate || echo "omni: kernel-activate failed; boot tree NOT refreshed (see above)" >&2
+  fi
+}
+post_upgrade() { post_install "$@"; }
