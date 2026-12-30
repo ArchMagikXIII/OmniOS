@@ -6,6 +6,26 @@
 
 source magikos-pkg-backend
 
+# On OmniOS, there is no AUR/yay. Use omni's AUR integration when available,
+# otherwise fall back to a normal omni install (the package may exist in repos).
+if backend_is_omni; then
+  for pkg in "$@"; do
+    if pkg_installed "$pkg"; then
+      continue
+    fi
+    if omni install --aur -y "$pkg"; then
+      :
+    else
+      omni install -y "$pkg" || exit 1
+    fi
+    if ! pkg_installed "$pkg"; then
+      echo -e "\033[31mError: Package '$pkg' did not install\033[0m" >&2
+      exit 1
+    fi
+  done
+  exit 0
+fi
+
 if magikos-pkg-missing "$@"; then
   yay -S --noconfirm --needed "$@" || exit 1
 fi

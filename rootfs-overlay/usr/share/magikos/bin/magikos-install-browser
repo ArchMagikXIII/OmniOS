@@ -42,6 +42,8 @@ setup_firefox_wayland() {
   echo "MOZ_ENABLE_WAYLAND=1" > ~/.config/environment.d/magikos-firefox-wayland.conf
 }
 
+source magikos-pkg-backend
+
 case $1 in
 chromium)
   echo "Installing Chromium..."
@@ -54,7 +56,11 @@ chromium)
   ;;
 chrome)
   echo "Installing Chrome..."
-  magikos-pkg-aur-add google-chrome || exit 1
+  if backend_is_omni; then
+    magikos-pkg-add google-chrome || exit 1
+  else
+    magikos-pkg-aur-add google-chrome || exit 1
+  fi
 
   setup_policy_directory /etc/opt/chrome/policies/managed
   copy_chromium_flags ~/.config/chrome-flags.conf
@@ -63,7 +69,11 @@ chrome)
   ;;
 edge)
   echo "Installing Edge..."
-  magikos-pkg-aur-add microsoft-edge-stable-bin || exit 1
+  if backend_is_omni; then
+    magikos-pkg-add microsoft-edge-stable-bin || exit 1
+  else
+    magikos-pkg-aur-add microsoft-edge-stable-bin || exit 1
+  fi
 
   setup_policy_directory /etc/opt/edge/policies/managed
   copy_chromium_flags ~/.config/microsoft-edge-stable-flags.conf
@@ -72,7 +82,11 @@ edge)
   ;;
 brave)
   echo "Installing Brave..."
-  magikos-pkg-aur-add brave-bin || exit 1
+  if backend_is_omni; then
+    magikos-pkg-add brave-bin || exit 1
+  else
+    magikos-pkg-aur-add brave-bin || exit 1
+  fi
 
   setup_policy_directory /etc/brave/policies/managed
   copy_chromium_flags ~/.config/brave-flags.conf
@@ -81,7 +95,12 @@ brave)
   ;;
 brave-origin)
   echo "Installing Brave Origin..."
-  magikos-pkg-aur-add brave-origin-bin || exit 1
+  if backend_is_omni; then
+    # Native OmniOS package name (built from packages/recipes/brave-origin.recipe)
+    magikos-pkg-add brave-origin || exit 1
+  else
+    magikos-pkg-aur-add brave-origin-bin || exit 1
+  fi
 
   setup_policy_directory /etc/brave/policies/managed
   copy_chromium_flags ~/.config/brave-origin-flags.conf

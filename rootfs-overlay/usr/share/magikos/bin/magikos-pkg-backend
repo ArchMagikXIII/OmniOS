@@ -3,11 +3,11 @@
 # magikos:summary=Package backend detection shared by the magikos pkg commands. Source it; do not execute.
 
 # Magikos manages packages with pacman on Arch/CachyOS, with apt on Debian,
-# and -- on NixOS -- through Nix itself. A dnf/Fedora backend used to live here
-# but was forked into Magikos-Fedora. MAGIKOS_PKG_BACKEND may be preset by
-# tests/callers to avoid probing the system; otherwise it is resolved from
-# whichever manager is installed, preferring pacman so an Arch host that also
-# carries apt is treated as Arch.
+# with omni on OmniOS, and -- on NixOS -- through Nix itself. A dnf/Fedora
+# backend used to live here but was forked into Magikos-Fedora.
+# MAGIKOS_PKG_BACKEND may be preset by tests/callers to avoid probing the
+# system; otherwise it is resolved from whichever manager is installed,
+# preferring pacman so an Arch host that also carries apt is treated as Arch.
 #
 # Nix sits last in the probe on purpose. A NixOS box can carry apt-get or
 # pacman inside a container or a foreign distro layer without being managed by
@@ -18,10 +18,12 @@ if [[ -z ${MAGIKOS_PKG_BACKEND:-} ]]; then
     MAGIKOS_PKG_BACKEND=pacman
   elif command -v apt-get >/dev/null 2>&1; then
     MAGIKOS_PKG_BACKEND=apt
+  elif command -v omni >/dev/null 2>&1; then
+    MAGIKOS_PKG_BACKEND=omni
   elif command -v nix >/dev/null 2>&1; then
     MAGIKOS_PKG_BACKEND=nix
   else
-    echo "Error: neither pacman nor apt-get nor nix found; Magikos requires an Arch/CachyOS, Debian, or NixOS system" >&2
+    echo "Error: no supported package manager found (pacman/apt-get/omni/nix); Magikos requires Arch/CachyOS, Debian, OmniOS, or NixOS" >&2
     return 1 2>/dev/null || exit 1
   fi
 fi
@@ -29,9 +31,10 @@ fi
 case "$MAGIKOS_PKG_BACKEND" in
   pacman) ;;
   apt) ;;
+  omni) ;;
   nix) ;;
   *)
-    echo "Error: unknown MAGIKOS_PKG_BACKEND '$MAGIKOS_PKG_BACKEND' (expected pacman, apt, or nix)" >&2
+    echo "Error: unknown MAGIKOS_PKG_BACKEND '$MAGIKOS_PKG_BACKEND' (expected pacman, apt, omni, or nix)" >&2
     return 1 2>/dev/null || exit 1
     ;;
 esac
@@ -46,6 +49,10 @@ backend_is_apt() {
 
 backend_is_nix() {
   [[ $MAGIKOS_PKG_BACKEND == "nix" ]]
+}
+
+backend_is_omni() {
+  [[ $MAGIKOS_PKG_BACKEND == "omni" ]]
 }
 
 # Whether a transaction needs to run as root. Both a package database and a
@@ -255,6 +262,60 @@ nix_pkg_installed() {
   done
 }
 
+# OmniOS installed DB lives at /var/lib/omni/installed.json (JSON object keyed
+# by package name; written 0600 root:root). Never use `omni info` to test local
+# installed state -- that queries Repology and exits 0 even when not installed.
+# Read directly when readable, otherwise via non-interactive sudo (`sudo -n`,
+# which works once sudo credentials are cached from a recent transaction).
+_omni_installed_names() {
+  command -v python3 >/dev/null 2>&1 || return 1
+  if [[ -r /var/lib/omni/installed.json ]]; then
+    python3 - <<'PY'
+import json
+try:
+    db = json.load(open('/var/lib/omni/installed.json'))
+except Exception:
+    raise SystemExit(0)
+pkgs = db.get('packages', db) if isinstance(db, dict) else db
+if isinstance(pkgs, dict):
+    names = pkgs.keys()
+elif isinstance(pkgs, list):
+    names = [p.get('name', '') for p in pkgs if isinstance(p, dict)]
+else:
+    names = []
+for n in sorted(set(n for n in names if n)):
+    print(n)
+PY
+  elif sudo -n test -r /var/lib/omni/installed.json 2>/dev/null; then
+    sudo -n cat /var/lib/omni/installed.json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    db = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(0)
+pkgs = db.get("packages", db) if isinstance(db, dict) else db
+if isinstance(pkgs, dict):
+    names = pkgs.keys()
+elif isinstance(pkgs, list):
+    names = [p.get("name", "") for p in pkgs if isinstance(p, dict)]
+else:
+    names = []
+for n in sorted(set(n for n in names if n)):
+    print(n)
+'
+  fi
+}
+
+omni_pkg_installed() {
+  (( $# )) || return 0
+  local installed name
+  installed=$(_omni_installed_names)
+  [[ -n $installed ]] || return 1
+  for name in "$@"; do
+    grep -Fxq -- "$name" <<<"$installed" || return 1
+  done
+}
+
 # True when every named package is installed.
 pkg_installed() {
   if backend_is_apt; then
@@ -263,6 +324,10 @@ pkg_installed() {
       resolved+=("$(pkg_resolve_name "$pkg")")
     done
     apt_pkg_installed "${resolved[@]}"
+    return
+  fi
+  if backend_is_omni; then
+    omni_pkg_installed "$@"
     return
   fi
   if backend_is_nix; then
@@ -279,6 +344,32 @@ pkg_installed() {
 pkg_list_available() {
   if backend_is_apt; then
     apt-cache pkgnames | sort -u
+    return
+  fi
+  if backend_is_omni; then
+    # Best-effort: list package names from configured repo indexes.
+    if command -v python3 >/dev/null 2>&1; then
+      python3 - <<'PY'
+import os, glob
+names=set()
+for path in ['/etc/omni/repos.conf']:
+    if not os.path.exists(path):
+        continue
+    # repo indexes may be cached under /var/lib/omni; fall back to scanning common locations
+for p in glob.glob('/var/lib/omni/*index*') + glob.glob('/var/lib/omni/repos/*/index*'):
+    try:
+        for line in open(p, errors='ignore'):
+            line=line.strip()
+            if not line: continue
+            # tolerate "name\tversion" or "name version" or plain names
+            names.add(line.split()[0].split('\t')[0])
+    except Exception:
+        pass
+for n in sorted(n for n in names if n and not n.startswith('#')):
+    print(n)
+PY
+      return
+    fi
     return
   fi
   if backend_is_nix; then
@@ -311,6 +402,10 @@ pkg_list_installed() {
       awk -F'\t' '$2 == "installed" { print $1 }'
     return
   fi
+  if backend_is_omni; then
+    _omni_installed_names
+    return
+  fi
   if backend_is_nix; then
     nix profile list 2>/dev/null |
       awk '{ for (i = 1; i < NF; i++) if ($i == "-") print $(i + 1) }'
@@ -323,6 +418,11 @@ pkg_list_installed() {
 pkg_list_explicit() {
   if backend_is_apt; then
     apt-mark showmanual
+    return
+  fi
+  if backend_is_omni; then
+    # OmniOS DB doesn't currently expose an explicit-vs-dep marker; show all installed.
+    pkg_list_installed
     return
   fi
   if backend_is_nix; then
@@ -339,6 +439,10 @@ pkg_info_new() {
     apt-cache show "$1"
     return
   fi
+  if backend_is_omni; then
+    omni search "$1" 2>/dev/null || omni info "$1" 2>/dev/null || true
+    return
+  fi
   if backend_is_nix; then
     nix eval --raw "nixpkgs#$1.name" 2>/dev/null || echo "$1"
     return
@@ -350,6 +454,10 @@ pkg_info_new() {
 pkg_info_installed() {
   if backend_is_apt; then
     dpkg-query -s "$1"
+    return
+  fi
+  if backend_is_omni; then
+    omni info "$1" 2>/dev/null || true
     return
   fi
   if backend_is_nix; then
@@ -384,6 +492,14 @@ if backend_is_apt; then
   PKG_AUTOREMOVE_CMD=(env DEBIAN_FRONTEND=noninteractive apt-get autoremove -y)
   PKG_UPGRADE_CMD=(env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y)
   PKG_SYNC_CMD=(env DEBIAN_FRONTEND=noninteractive apt-get update)
+fi
+
+if backend_is_omni; then
+  PKG_INSTALL_CMD=(omni install -y)
+  PKG_REMOVE_CMD=(omni remove -y)
+  PKG_AUTOREMOVE_CMD=()
+  PKG_UPGRADE_CMD=(omni upgrade)
+  PKG_SYNC_CMD=(omni update)
 fi
 
 # Nix has no equivalent of "install into the running system". Installing into a

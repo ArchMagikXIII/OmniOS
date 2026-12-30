@@ -46,10 +46,14 @@ brave)
 brave-origin)
   echo "Removing Brave Origin..."
   set_fallback_default_browser brave-origin.desktop
-  magikos-pkg-drop brave-origin-bin
+  if magikos-pkg-present brave-origin; then
+    magikos-pkg-drop brave-origin
+  else
+    magikos-pkg-drop brave-origin-bin
+  fi
   rm -f ~/.config/brave-origin-flags.conf
 
-  if magikos-pkg-missing brave-bin; then
+  if magikos-pkg-missing brave-bin && magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
     sudo rm -rf /etc/brave
   fi
   ;;
