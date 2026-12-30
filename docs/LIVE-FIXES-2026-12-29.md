@@ -619,3 +619,30 @@ NOTE: repo SHA256 mismatch warnings seen during install were for
 unrelated core packages (libblkid1/libcap2/...) -- investigate
 before next publish; canonical index/manifest must be regenerated
 (gen9) for the new libadwaita .omni hash.
+
+## 20. Full deep audit + cleanup (2026-12-30)
+
+Audit findings and fixes:
+- Disk was 58% used (274G/475G) but real bulk is Steam games under
+  ~/.freecode/native/data/Steam (242G: AION2 100G, Throne and Liberty
+  96G, Palworld 40G) -- user content, left alone.
+- 4 btrfs omni-update snapshots (~15G each) + pre-audit-followup:
+  deleted the 3 oldest omni-update snapshots, freed ~3.4G immediately
+  (more after transaction commit). OmniPM retention tightened
+  10->3 (batch 2) in 0.57.3 (0176ba1), pruner now also scans
+  /snapshots. Remaining: newest omni-update + pre-audit-followup.
+- /boot backup initramfs .bak116 (116M) removed; lean 45M + fallback kept.
+- Coredumps: 203M cleared (portal-gtk crashes earlier today, now
+  stable; policy already capped at 200M/64M in overlay).
+- Broken symlink /usr/bin/kitten -> ../lib/kitty/kitten fixed live
+  to ../lib/kitty/bin/kitten; canonical kitty-0.39.1.omni repacked
+  with both kitty+kitten bin/ links (fresh installs were broken).
+- Invalid .desktop files fixed in overlay: org.quickshell.desktop
+  and qemu.desktop now have Exec= (validate clean).
+- /tmp/vm-inspect, /tmp/omni-conv-deps, test artifacts removed.
+- Old kernel modules 6.12.8: left in place (versions.env still pins
+  LINUX_VER=6.12.8 for the LFS base build; running kernel is
+  7.4.0-rc5, /usr/lib/modules/6.12.8 is only 544K of stale build link).
+Verified: no failed units, firewall/zram/oomd active, zenity/
+missioncenter/gearlever/kitty/kitten/discord all launch, clipboard
+image/png, AUDIT PASS, gen9 canonical (kitty repack re-signed below).

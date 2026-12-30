@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=QEMU
+Exec=qemu-system-x86_64
+Categories=System;Emulator;
+Icon=qemu
+Type=Application
+Terminal=false
+Keywords=Emulators;Virtualization;KVM;
+NoDisplay=true
