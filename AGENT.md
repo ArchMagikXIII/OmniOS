@@ -509,3 +509,62 @@ broken out of box, ugly, may not want it back):
   magikos-menu-keybindings} synced from overlay via pkexec.
 Gate: make validate / repo-closure still needs swaylock
 recipe? No - removed from DEPENDS, closure recomputes.
+
+## Audit 9 / desktop max-performance pass (2026-12-30)
+
+Desktop unit: Ryzen 7 3700X (16 threads), 39 GiB RAM, NVMe btrfs root,
+RX 6700 (card2, HDMI-A-2) + idle RX 580 (card1), no battery/AC supply.
+
+Live fixes + repo ports:
+- `omni-cpu-performance`: no AC adapter now counts as desktop/AC ->
+  `performance` governor + amd-pstate EPP `performance`; battery uses
+  schedutil (or powersave on amd-pstate-epp) + EPP `power`. Previously a
+  desktop with no `/sys/class/power_supply/*/online` wrote the unavailable
+  `schedutil` and stayed on `powersave` / `balance_performance`. Verified
+  all 16 CPUs `performance` + EPP `performance` live.
+- New `omni-io-scheduler.service` + `/usr/local/sbin/omni-io-scheduler`:
+  the 60-ssd-scheduler udev rule did not stick across boot (NVMe came up
+  `mq-deadline` again on this boot). Service sets `none` for every
+  non-rotational disk; symlink enabled in overlay and enabled/started live.
+  Verified `nvme0n1`, `sda`, `sdb`, `sdc` all `[none]`.
+- `99-omni-performance.conf`: added `vm.max_map_count=2147483642`,
+  `fs.inotify.max_user_watches=524288`, `fs.inotify.max_user_instances=1024`,
+  `net.core.default_qdisc=fq`, `net.ipv4.tcp_congestion_control=bbr`; new
+  `modules-load.d/tcp_bbr.conf`. Verified live (`bbr`, `fq`, values applied,
+  `sysctl --system` no errors).
+- `coredump.conf.d/99-omnios.conf`: invalid keys `ProcessSize`,
+  `ExternalSize`, `KeepFree=20%` were ignored by systemd 257; replaced with
+  `ProcessSizeMax=64M`, `ExternalSizeMax=64M`, `MaxUse=200M`, `KeepFree=2G`.
+  Pruned old cores (kept newest 5; /var/lib/systemd/coredump was 186M).
+- NVIDIA: removed unconditional `modules-load.d/nvidia.conf`; new
+  `omnios-nvidia-load.service` + `/usr/local/sbin/omni-nvidia-load` load
+  `nvidia nvidia_modeset nvidia_drm nvidia_uvm` only when a PCI device with
+  vendor `0x10de` exists. Service enabled live/overlay. On this AMD-only
+  desktop unloaded the nvidia* modules (no `/dev/nvidia*`; modules were
+  loaded with no GPU).
+- Installed missing local-repo packages live with `omni install -y`:
+  `wl-clipboard`, `inotify-tools`, `lm_sensors`, `gamemode` (+`inih`),
+  `mangohud`. Enabled user `gamemoded.service` live (now active).
+  `meta-magikos` DEPENDS now includes `lm_sensors`. Quickshell warnings for
+  missing `inotifywait`/`wl-paste` fixed; `sensors` runs (prints harmless
+  unreadable fan1/power1 subfeature errors on this board).
+- Live `/usr/local/bin/swayidle-start` was still the old `swaylock -f`
+  script; synced the overlay copy and restarted `swayidle` (now uses
+  `magikos-system-lock` / QS lock).
+- Added minimal `/usr/local/bin/setpriv` fallback (OmniOS base util-linux
+  has no setpriv binary): supports `--pdeathsig SIGNAL` via prctl then execs
+  the command. Verified `setpriv --pdeathsig TERM /bin/echo` works. Needed by
+  Quickshell clipboard plugin and `magikos-voxtype-status`.
+
+Remaining / not fixed:
+- Sway session started before the new `/etc/omnios/gpu.env`; log out and back
+  in to load `WLR_DRM_DEVICES=/dev/dri/card2:/dev/dri/card1` and the Mesa
+  EGL/RADV env (Sway already uses card2 by default on this boot).
+- Quickshell 0.3.2 segfaults in `QQuickWindowPrivate::~QQuickWindowPrivate()`
+  (`/usr/lib/libQt6Quick.so.6.8.3` offset 0x2c9d12) every few minutes; not
+  fixed by this audit (separate investigation in progress).
+- Missing packages with no recipe/repo package on this unit:
+  `gsettings-desktop-schemas` (`at-spi-dbus-bus.service` aborts with
+  "Cannot get the default GSettingsSchemaSource") and `upower` (Quickshell
+  and browser log org.freedesktop.UPower ServiceUnknown; preset lists
+  upower.service but no unit/binary is shipped). Need recipes + signed build.

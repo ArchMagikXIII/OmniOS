@@ -1,0 +1,12 @@
+#!/bin/sh
+# Load NVIDIA modules only when an NVIDIA PCI device is present.
+have_nvidia=0
+for d in /sys/bus/pci/devices/*; do
+  [ "$(cat "$d/vendor" 2>/dev/null)" = "0x10de" ] || continue
+  have_nvidia=1
+  break
+done
+[ "$have_nvidia" = "1" ] || exit 0
+for m in nvidia nvidia_modeset nvidia_drm nvidia_uvm; do
+  modprobe "$m" 2>/dev/null || true
+done

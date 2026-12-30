@@ -1,0 +1,12 @@
+[Unit]
+Description=Load NVIDIA kernel modules when an NVIDIA GPU is present
+After=local-fs.target systemd-udevd.service
+Before=display-manager.service sddm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-nvidia-load
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

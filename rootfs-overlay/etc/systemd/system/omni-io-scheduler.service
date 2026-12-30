@@ -1,0 +1,12 @@
+[Unit]
+Description=Set no-op I/O scheduler for SSDs and NVMe drives
+After=local-fs.target systemd-udevd.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-io-scheduler
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

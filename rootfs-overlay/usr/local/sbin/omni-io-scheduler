@@ -1,0 +1,8 @@
+#!/bin/sh
+# Use the no-op scheduler for SSDs and NVMe drives that support it.
+for b in /sys/block/*; do
+  [ -r "$b/queue/scheduler" ] || continue
+  [ "$(cat "$b/queue/rotational" 2>/dev/null)" = "0" ] || continue
+  grep -qw none "$b/queue/scheduler" 2>/dev/null || continue
+  echo none > "$b/queue/scheduler" 2>/dev/null || true
+done
