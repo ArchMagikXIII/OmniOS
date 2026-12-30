@@ -1,7 +1,0 @@
-#!/bin/sh
-unset EGL_PLATFORM
-export __EGL_VENDOR_LIBRARY_DIRS=/usr/share/glvnd/egl_vendor.d
-export LD_LIBRARY_PATH=/opt/xwayland-libs:/usr/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
-for a in "$@"; do case "$a" in -glamor) has=1;; esac; done
-if [ -z "${has:-}" ]; then set -- "$@" -glamor es; fi
-exec /usr/bin/Xwayland.bin "$@"

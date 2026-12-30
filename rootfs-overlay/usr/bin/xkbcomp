@@ -1,2 +1,0 @@
-#!/bin/sh
-LD_LIBRARY_PATH=/opt/xwayland-libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} exec /usr/bin/xkbcomp.bin "$@"

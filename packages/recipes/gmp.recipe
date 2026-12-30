@@ -5,3 +5,7 @@ SOURCE_URL="https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
 SHA256="a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
 DEPENDS=""
 build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }
+# NOTE (sec.10 audit): live installed DB records gmp as version "base"
+# (LFS gcc-prerequisite stamp, empty file list); this source recipe
+# (6.3.0) is the native rebuild used for nftables. Both are correct in
+# their roles; the stamp .omni gmp-base.omni satisfies dependents.

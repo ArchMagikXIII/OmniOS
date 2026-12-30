@@ -1,0 +1,10 @@
+PKGNAME=libjpeg-soname8
+PKGVER=3.2.2-1
+PKGDESC="libjpeg-soname8 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted foreign package; .omni in canonical repo is the shipped
+# artifact. Stub recipe keeps clean-repo.sh from pruning it and
+# documents provenance. See docs/LIVE-FIXES-2026-12-29.md sec.10
+# (system-vs-repo audit 2026-12-30).
+build() { :; }

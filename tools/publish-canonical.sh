@@ -1,5 +1,6 @@
 #!/bin/bash
-# Publish canonical converted repo. See docs/LIVE-FIXES-2026-12-29.md sec.7
+# Publish canonical converted repo. See docs/LIVE-FIXES-2026-12-29.md sec.7/sec.10.
+# --stage: restage only. --check: audit live vs canonical/recipes.
 set -euo pipefail
 HERE=$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(dirname "$HERE")
@@ -25,7 +26,13 @@ done
 [ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
-[[ ${1:-} == --stage ]] && exit 0
+# Soname shims + base stamps rebuilt in an audit (sec.10); stage if present:
+for f in /tmp/opencode/sonashims/*soname*.omni /tmp/opencode/sonashims/*-base.omni; do
+  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null || true
+done
+( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
+[[ ${1:-} == --stage ]] && { echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"; exit 0; }
+[[ ${1:-} == --check ]] && { python3 "$ROOT/tools/audit-system-vs-repo.py"; exit $?; }
 [[ -s $KEY ]] || { echo "missing signing key: $KEY (restore from backup)" >&2; exit 1; }
 command -v gh >/dev/null || { echo "missing gh; run: gh auth login" >&2; exit 1; }
 REPO=$DEST python3 "$ROOT/tools/make-release-manifest.py" --repo "$DEST" --key "$KEY"

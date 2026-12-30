@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Audit live system vs local repo (/opt/omnios/repo manifest), canonical
+staging, and recipes. Exit 1 if any installed pkg is missing from
+canonical or has no recipe (base stamps/soname shims included)."""
+import json, os, glob, re, subprocess, sys
+
+def live_pkgs():
+    out = subprocess.run(["pkexec","omni","list"], capture_output=True, text=True, timeout=120).stdout
+    d={}
+    for l in out.splitlines():
+        p=l.split()
+        if len(p)>=2: d[p[0]]=p[1]
+    return d
+
+def main():
+    root=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    canon_dir=os.environ.get("DEST", os.path.join(root,"work/canonical-repo"))
+    manp=os.environ.get("LOCAL_MANIFEST","/opt/omnios/repo/manifest.json")
+    live=live_pkgs()
+    local={}
+    if os.path.exists(manp):
+        local={p["name"]:p["version"] for p in json.load(open(manp))["packages"]}
+    canon={os.path.basename(f) for f in glob.glob(canon_dir+"/*.omni")}
+    def canon_has(n,v):
+        return f"{n}-{v}.omni" in canon or f"{n}-{v.replace(':','_')}.omni" in canon
+    recipes={}
+    for f in glob.glob(os.path.join(root,"packages/recipes/*.recipe")):
+        n=os.path.basename(f)[:-7]
+        m=re.search(r"PKGVER=([^\n\"]+)", open(f).read())
+        recipes[n]=m.group(1) if m else "?"
+    # Base system is built from lfs/base-packages.list, not recipes/.
+    baselist=os.path.join(root,"lfs/base-packages.list")
+    if os.path.exists(baselist):
+        for line in open(baselist):
+            parts=line.split()
+            if len(parts)>=2 and not line.startswith("#"):
+                recipes.setdefault(parts[0], parts[1])
+    problems=[]
+    for n,v in sorted(live.items()):
+        if not canon_has(n,v): problems.append(f"NOT_IN_CANONICAL {n} {v}")
+        if n not in recipes: problems.append(f"NO_RECIPE {n} {v}")
+        elif recipes[n]!=v and n not in ("gmp","isl","mpfr","mpc","linux-headers"): problems.append(f"RECIPE_VER {n} live={v} recipe={recipes[n]}")
+    notlocal=[n for n in live if n not in local]
+    print(f"live={len(live)} canonical={len(canon)} local_manifest={len(local)} recipes={len(recipes)}")
+    print(f"installed-not-in-local-repo={len(notlocal)} (expected: converted pkgs ship via canonical)")
+    for p in problems: print(p)
+    print("AUDIT " + ("FAIL" if problems else "PASS"))
+    return 1 if problems else 0
+
+if __name__=="__main__": sys.exit(main())

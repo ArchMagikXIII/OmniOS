@@ -1,0 +1,11 @@
+PKGNAME=steam-launcher
+PKGVER=1:1.0.0.87-1
+PKGDESC="Steam launcher (converted Debian .deb)"
+DEPENDS="apt ca-certificates coreutils curl glibc libnss3 lsof python python3-apt xdg-user-dirs xterm xz zenity"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted foreign package; .omni in canonical repo is the shipped
+# artifact. Stub recipe keeps clean-repo.sh from pruning it and
+# documents provenance. See docs/LIVE-FIXES-2026-12-29.md sec.10
+# (system-vs-repo audit 2026-12-30).
+build() { :; }
