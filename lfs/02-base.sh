@@ -27,7 +27,10 @@ if [[ ${1:-} != --in-chroot ]]; then
   ln -sfn usr/sbin "$ROOTFS/sbin"
   ln -sfn ../run "$ROOTFS/var/run" 2>/dev/null || true
   # Dynamic linker search paths (ldconfig cache is built after glibc).
-  printf '/usr/lib\n/usr/lib64\n' > "$ROOTFS/etc/ld.so.conf"
+  # /usr/lib64 BEFORE /usr/lib: native OmniOS packages live in /usr/lib64,
+  # while Debian-converted duplicates flatten into /usr/lib. Letting
+  # /usr/lib win mixes versions (Discord vs pango 1.56/1.58 symbol error).
+  printf '/usr/lib64\n/usr/lib\n' > "$ROOTFS/etc/ld.so.conf"
   # Extract source dirs on the host: the in-chroot bootstrap tar may lack
   # xz/zstd support. Do not copy the tarballs themselves into the rootfs
   # (large, and not needed after extraction). Match real archive suffixes
