@@ -760,3 +760,25 @@ running, omni 0.57.3 (MAX=3/BATCH=2). Disk junk audit: caches
 are omnipkg repo caches (3.1G, useful) + Brave 479M; ~/vm-build
 3.9G and ~/Projects/OmniOS/work/packages 9.1G are build trees,
 left (not boot/runtime junk). Steam library 242G untouched.
+
+## 23. Fastfetch logo blank in kitty - fixed (2026-12-30)
+
+`kitty-direct` sends the logo file path to kitty tagged
+`a=T,f=100` (PNG). The logo file is JPEG, so kitty tried to
+decode JPEG bytes as PNG and silently dropped it - blank logo
+area, info column offset right, no error anywhere. The escape
+itself was correct (verified in a pty: payload decodes to the
+JPEG path), and `kitten icat` displays the same JPEG fine
+because icat re-encodes/transmits correctly.
+
+Fix: `"type": "kitty-icat"` (live ~/.config/fastfetch/config.jsonc
++ repo config/default-user/fastfetch/config.jsonc, in sync).
+kitty-icat goes through kitten icat's decode path, JPEG works,
+no conversion needed. Verified visually: fresh kitty + fish +
+fastfetch shows the OmniOS logo at detected terminal size
+(9pt font -> smaller cell box). Note: no PNG/JPEG gdk-pixbuf
+loaders ship on this system (libgdk-pixbuf-2.0-0 lacks the
+png/jpeg loader modules; only gif/tiff/bmp/etc. present), so
+GdkPixbuf conversion was not an option without extra packages -
+kitty-icat avoids that entirely. kitty-direct would work only
+with a true PNG source file.
