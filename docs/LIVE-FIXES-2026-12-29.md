@@ -503,3 +503,24 @@ the next canonical publish.
 Closure staged alongside canonical (nothing repacked except sway
 scriptlet guard): wlroots0.20, xcb-util-*, ttf-liberation,
 libdisplay-info 0.4.0-1.1, libliftoff-soname0. AUDIT PASS.
+
+## 14. Fastfetch kitty JPEG logo + screenshot clipboard types (2026-12-30)
+
+Fastfetch 2.46.0 on OmniOS is built without image loaders (no chafa,
+no libsixel, no libjpeg in --list-features/ldd), so logo type `kitty`
+and `chafa`/`sixel` silently fall back to the built-in text logo.
+The working mode in kitty is `kitty-direct`: fastfetch sends kitty a
+graphics escape carrying the file path (t=f) and kitty loads the JPEG
+itself. Verified inside a real kitty pty: emits `_Ga=T,f=100,t=f,c=40,r=20;...`
+with the OmniOS.jpeg path; `kitty`/`kitty-icat`/`chafa`/`sixel` emit
+nothing and fall back. Outside kitty (foot) kitty-direct cannot render;
+pre-rendered fallbacks shipped alongside: OmniOS.txt (plain blocks)
+and OmniOS-color.txt (true-color chafa render, regenerate with
+`chafa -f symbols --size 40x20 --font-ratio 1/2`).
+
+Screenshot clipboard: `wl-copy` without `-t` let stale text types
+(text/html, text/x-moz-url) linger in the clipboard, so pasting an
+image produced text. All screenshot binds now force
+`wl-copy -t image/png` (live ~/.config/sway/bindings.conf + repo
+config/default-user/sway/bindings.conf). Verified `wl-paste -l` ->
+image/png with wl-copy owner alive.
