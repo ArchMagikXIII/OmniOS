@@ -1,0 +1,11 @@
+[Unit]
+Description=OmniOS zram compressed swap
+After=local-fs.target systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/omni-zram-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

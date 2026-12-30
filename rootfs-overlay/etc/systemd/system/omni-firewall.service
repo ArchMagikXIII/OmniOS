@@ -1,0 +1,13 @@
+[Unit]
+Description=OmniOS nftables firewall (default-drop inbound)
+After=network-pre.target
+Before=network.target
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/nftables.d/omni-firewall.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

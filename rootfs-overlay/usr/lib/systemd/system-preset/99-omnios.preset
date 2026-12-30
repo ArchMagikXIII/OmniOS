@@ -7,3 +7,6 @@ enable systemd-resolved.service
 enable bluetooth.service
 enable upower.service
 enable systemd-timesyncd.service
+enable systemd-oomd.service
+enable omni-zram.service
+enable omni-firewall.service

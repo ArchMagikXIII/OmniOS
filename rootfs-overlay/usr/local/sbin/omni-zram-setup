@@ -1,0 +1,10 @@
+#!/bin/sh
+# zram swap: compressed RAM swap, higher priority than disk swapfile.
+modprobe zram num_devices=1 2>/dev/null || true
+label=$(cat /sys/class/zram-control/hot_add 2>/dev/null || true)
+case "$label" in ''|*[!0-9]*) exit 0;; esac
+if grep -qw zstd /sys/block/zram$label/comp_algorithm 2>/dev/null; then echo zstd > /sys/block/zram$label/comp_algorithm 2>/dev/null || true; elif grep -qw lz4 /sys/block/zram$label/comp_algorithm 2>/dev/null; then echo lz4 > /sys/block/zram$label/comp_algorithm 2>/dev/null || true; else echo lzo-rle > /sys/block/zram$label/comp_algorithm 2>/dev/null || true; fi
+total_kb=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+echo $((total_kb / 4 * 1024)) > /sys/block/zram$label/disksize 2>/dev/null || true
+mkswap /dev/zram$label >/dev/null 2>&1 || true
+swapon -p 100 /dev/zram$label 2>/dev/null || true

@@ -1,0 +1,8 @@
+PKGNAME=nftables
+PKGVER=1.1.1
+PKGDESC="netfilter packet filter (nft) - OmniOS default-drop firewall backend"
+SOURCE_URL="https://netfilter.org/projects/nftables/files/nftables-1.1.1.tar.xz"
+# SHA256 filled in by packages/build-packages.sh on first build if left empty.
+SHA256=""
+DEPENDS="libmnl libnftnl"
+build() { ./configure --prefix=/usr --disable-mm --with-json 2>/dev/null || ./configure --prefix=/usr; make && make install DESTDIR="$DESTDIR"; }

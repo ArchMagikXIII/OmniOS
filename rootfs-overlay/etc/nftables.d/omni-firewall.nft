@@ -1,0 +1,25 @@
+#!/usr/sbin/nft -f
+# OmniOS default-drop firewall (loaded by omni-firewall.service).
+# Desktop-first policy: loopback and established traffic pass,
+# everything inbound is dropped unless explicitly allowed below.
+flush ruleset
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+        ip protocol icmp accept
+        ipv6 nexthdr icmpv6 accept
+        tcp dport 22 ct state new,established accept
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}

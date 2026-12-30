@@ -1,6 +1,6 @@
 [Unit]
 Description=OmniOS power saving (AC-aware governor, idle unused NVIDIA GPU)
-After=systemd-udev-settle.service cpu-performance.service
+After=systemd-udevd.service cpu-performance.service
 Wants=cpu-performance.service
 
 [Service]
