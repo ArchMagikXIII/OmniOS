@@ -19,7 +19,7 @@ done
 if command -v pkexec >/dev/null && [ -d /root/.cache/omnipkg/arch-downloads ]; then
   pkexec sh -c "cp -f /root/.cache/omnipkg/arch-downloads/*.omni /root/.cache/omnipkg/omnios-deps/*.omni '$DEST'/ 2>/dev/null; chmod 644 '$DEST'/*.omni 2>/dev/null; true" || true
 fi
-for f in /tmp/opencode/gstreamer-fixed.omni /tmp/opencode/xwout/*.omni; do
+for f in /tmp/opencode/xwout/*.omni; do
   [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
 done
 # Guarded-setcap gstreamer repack must win over the raw Arch conversion:
