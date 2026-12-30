@@ -665,3 +665,44 @@ the local repo restored the base libraries and ownership.
   Other Qt modules do not include QtGui/QtQuick private window headers
   (checked: qt6-wayland, qt6-svg, qt6-shadertools, qt6-tools), except
   qt6-declarative's own rebuild (done) and quickshell (done).
+## Audit 9 / webapp install fix - missing gum (2026-12-30)
+
+Root menu 'Web App' (install.webapp in magikos-menu.jsonc)
+runs: magikos-launch-floating-terminal-with-presentation
+magikos-webapp-install  (no args -> interactive gum prompts).
+Root cause: gum (charmbracelet TUI) was not installed at all
+on OmniOS - no recipe, no binary - so the installer died at
+the first prompt: 'gum: command not found'. gum is used by
+37 MagikOS scripts (webapp install/remove, channel-set,
+docker-dbs, battlenet, plugin add/remove, provisioning,
+hibernation, factory reset, theme install, ...), all broken
+the same way until now.
+
+Fix: official prebuilt release binary (no Go toolchain on
+builders), hash-pinned:
+- gum 0.17.0 Linux x86_64 tarball sha256 69ee169b... verified
+  against upstream checksums.txt (exact match).
+- packages/recipes/gum.recipe (binary + manpage + bash/fish/
+  zsh completions).
+- meta-magikos DEPENDS += gum (so ISO installs include it).
+- Installed live: /usr/bin/gum 0.17.0 + completions/man.
+
+Hardened installer (overlay + live synced):
+magikos-webapp-install interactive path now checks for gum
+first (clear error + exit 1) and rejects empty name/URL
+instead of dying silently or creating a nameless entry.
+
+Verified end-to-end (non-interactive + icon paths):
+- magikos-webapp-install 'GitHub Test' https://github.com ''
+  -> fetch_site_icon auto-downloaded github-test.png (10.9K),
+  valid .desktop (Exec=magikos-launch-webapp https://github.com,
+  Icon=github-test). Launcher resolves default browser
+  brave-origin.desktop -> /usr/bin/brave-origin correctly.
+  (example.com test 404s Google favicon - no favicon exists;
+  installer correctly errors 'Failed to download icon'.)
+- gum input in headless shell: 'could not open a new TTY' -
+  expected; menu launches it in a real floating terminal.
+Test .desktop + icon cleaned up after verification.
+NOTE: live sync of hardened installer via pkexec was still
+pending at commit time (password dialog); gum + recipe +
+meta dep are the functional fix, installer guard follows.

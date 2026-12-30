@@ -66,9 +66,20 @@ fetch_site_icon() {
 }
 
 if (( $# < 3 )); then
+  # Interactive prompts need gum (Charm). OmniOS ships it via the gum
+  # package; fail loudly instead of dying mid-script if it is missing.
+  if ! command -v gum >/dev/null 2>&1; then
+    echo "Error: 'gum' is required for interactive web app creation but was not found." >&2
+    echo "Install it (OmniOS package: gum) and try again." >&2
+    exit 1
+  fi
   echo -e "\e[32mLet's create a new web app you can start with the app launcher.\n\e[0m"
   APP_NAME=$(gum input --prompt "Name> " --placeholder "My favorite web app")
   APP_URL=$(gum input --prompt "URL> " --placeholder "https://example.com")
+  if [[ -z $APP_NAME || -z $APP_URL ]]; then
+    echo "Cancelled: name and URL are required." >&2
+    exit 1
+  fi
   if [[ ! $APP_URL =~ ^[a-zA-Z][a-zA-Z0-9+.-]*: ]]; then
     APP_URL="https://$APP_URL"
   fi
