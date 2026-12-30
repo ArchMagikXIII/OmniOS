@@ -1,6 +1,13 @@
 [Unit]
 Description=OmniOS zram compressed swap
-After=local-fs.target systemd-modules-load.service
+# DefaultDependencies=no + Before=swap.target is the standard zram
+# pattern: with default deps this unit sits After=sysinit.target
+# while swap.target (pulled in by sysinit) is ordered after it ->
+# systemd broke the ordering cycle every boot ("Job swap.target/start
+# deleted...") and zram start could be dropped. See LIVE-FIXES sec.22.
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=swap.target
 
 [Service]
 Type=oneshot
@@ -9,3 +16,4 @@ RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target
+WantedBy=swap.target

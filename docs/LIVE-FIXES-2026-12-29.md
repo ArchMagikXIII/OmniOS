@@ -702,3 +702,61 @@ POST, SATA probe delays, amdgpu init ~4.4s into boot
 (4.16s->8.53s, firmware load from rootfs fallback is by design
 with firmware omitted from initrd; still faster than unpacking
 116M + decompressing). Userspace to graphical is 3.2s.
+
+## 22. Third deep audit (2026-12-30)
+
+Uptime 12:09, load 0.16/0.13/0.22, disk 58% (203G free), journal
+6.2M, mem 7.8Gi/39Gi used, no failed units, only broken link is
+the known /usr/lib/modules/6.12.8/build -> /sources/linux-6.12.8
+(LFS pin, left). Boot verified in sync: sha256 of initramfs
+(f09742d7...), fallback (1d044dca...), vmlinuz (ba6a8530...) and
+limine.conf identical across /boot, /boot/limine and
+/boot/efi/limine. Kernel fragment live==repo. All omni units
+active; zram 9.8G zstd prio 100 ahead of 2G swapfile.
+
+Findings:
+- **zram ordering cycle (real bug)**: `systemd-analyze verify`
+  and boot journal show "Found ordering cycle on swap.target /
+  Job swap.target/start deleted" for omni-zram.service. Cause:
+  default dependencies order the unit After=sysinit.target,
+  sysinit Requires swap.target, and swap.target is pulled in
+  after multi-user via the unit itself - cycle broken by
+  dropping jobs at boot. Fix (live + overlay):
+  DefaultDependencies=no, After=systemd-modules-load.service,
+  Before=swap.target, WantedBy=swap.target+multi-user.target
+  (standard zram pattern). zram was still active this boot, so
+  impact was log noise + a dropped-job race, not lost swap.
+- **Canonical restage hazard recurred**: publish-canonical.sh
+  --check recopied 778 pkgs reintroducing 5 duplicate pkgname
+  files (cairo 1.18.6, graphene 2.1, gtk4 4.24.2, harfbuzz 15.2,
+  pango 1.59) and overwrote the fixed kitty with the broken-link
+  copy (0165d055...). Deduped to live versions, re-copied rebuilt
+  kitty (b5b06a96...)/libadwaita (399cef63...) -> 773, will
+  re-sign as gen11 after commit. STOP restaging after this.
+- Live omni-zram-setup + omni-zram.service + dracut.conf had
+  drifted from overlay (functionally equivalent variants from
+  the original live build). Synced repo->live; overlay is truth.
+  Repo zram-setup picks zstd > lz4 > lzo-rle explicitly.
+- Coredumps: 18M from repeated `discord --version` probes
+  (Electron app doesn't exit on --version; timeout kills it
+  with SIGABRT each time - agent artifact, not a Discord bug;
+  Discord itself runs fine). Cleared. Stop probing Discord
+  with --version under timeout.
+- sshd: openssh 9.9p1 installed but no sshd unit/enable - by
+  design desktop; firewall allows tcp22 if enabled later.
+  No action.
+- sway prints "libpcre2-8.so.0: no version information" because
+  ld.so.conf prefers /usr/lib64 (native pcre2 10.44) while the
+  Arch sway binary wants the versioned symbols in Debian
+  libpcre2-8-0 10.46.1 in /usr/lib. Harmless warning, sway works;
+  left alone (reordering ld.so.conf would break Discord/
+  libadwaita fixes from sec.11/19).
+Verified: zenity 4.2.2, missioncenter, gearlever, kitty/kitten,
+sway 1.12, flameshot 15.0.0, discord 1.0.177, portals
+Screenshot/ScreenCast/FileChooser exposed, clipboard image/png,
+screenshot binds in bindings.conf live==repo (Print/$mod+Print/
+$mod+Shift+s save+wl-copy), fastfetch kitty-direct, Steam
+running, omni 0.57.3 (MAX=3/BATCH=2). Disk junk audit: caches
+are omnipkg repo caches (3.1G, useful) + Brave 479M; ~/vm-build
+3.9G and ~/Projects/OmniOS/work/packages 9.1G are build trees,
+left (not boot/runtime junk). Steam library 242G untouched.
