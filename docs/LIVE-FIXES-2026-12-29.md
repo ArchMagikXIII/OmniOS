@@ -782,3 +782,9 @@ png/jpeg loader modules; only gif/tiff/bmp/etc. present), so
 GdkPixbuf conversion was not an option without extra packages -
 kitty-icat avoids that entirely. kitty-direct would work only
 with a true PNG source file.
+
+Logo size bump (same day): config width 40x20 -> 80x26 cells
+(live + repo config synced). At the default 9pt kitty font
+that renders large and clear, filling the left column height
+matched to the 31-line module block. Verified in a fresh
+kitty screenshot.
