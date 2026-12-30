@@ -25,5 +25,5 @@ build() {
     -o "build/libvirtmod_qemu.so" $libs
   cp build/libvirtmod.so "$site/libvirtmod.cpython-313-x86_64-linux-gnu.so"
   cp build/libvirtmod_qemu.so "$site/libvirtmod_qemu.cpython-313-x86_64-linux-gnu.so"
-  cp libvirt.py libvirt_qemu.py libvirtaio.py "$site/"
+  cp build/libvirt.py build/libvirt_qemu.py libvirtaio.py "$site/"
 }

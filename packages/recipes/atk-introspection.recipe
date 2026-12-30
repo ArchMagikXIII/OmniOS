@@ -1,0 +1,21 @@
+PKGNAME=atk-introspection
+PKGVER=2.56.8
+PKGDESC="Atk-1.0 / Atspi-2.0 GObject Introspection typelibs (from at-spi2-core)"
+SOURCE_URL="https://download.gnome.org/sources/at-spi2-core/2.56/at-spi2-core-$PKGVER.tar.xz"
+SHA256="b0e0037c3386811f06730a3c5e3e86532ebe3ecb7a7a94eb5002ed4f573b2f69"
+DEPENDS="glib glibc gobject-introspection"
+build() {
+  meson setup build --prefix=/usr/local --libdir=lib64 --buildtype=release \
+    -Dintrospection=enabled -Ddocs=false -Dgtk2_atk_adaptor=false \
+    -Dx11=disabled -Ddefault_bus=dbus-daemon
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+  install -d "$DESTDIR/usr/lib64/girepository-1.0" "$DESTDIR/usr/share/gir-1.0"
+  for ns in Atk-1.0 Atspi-2.0 AtkBridge-2.0; do
+    [ -f "$DESTDIR/usr/local/lib64/girepository-1.0/$ns.typelib" ] && \
+      cp "$DESTDIR/usr/local/lib64/girepository-1.0/$ns.typelib" "$DESTDIR/usr/lib64/girepository-1.0/"
+    [ -f "$DESTDIR/usr/local/share/gir-1.0/$ns.gir" ] && \
+      cp "$DESTDIR/usr/local/share/gir-1.0/$ns.gir" "$DESTDIR/usr/share/gir-1.0/"
+  done
+  rm -rf "$DESTDIR/usr/local"
+}

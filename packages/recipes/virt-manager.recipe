@@ -5,6 +5,8 @@ SOURCE_URL="https://github.com/virt-manager/virt-manager/releases/download/v$PKG
 SHA256="ccfc44b6c1c0be8398beb687c675d9ea4ca1c721dfb67bd639209a7b0dec11b1"
 DEPENDS="python python3-gobject gtk3 libvirt-python libvirt-glib libosinfo osinfo-db gtk-vnc python3-requests python3-cairo"
 build() {
+  # Man pages need rst2man (docutils), which OmniOS does not ship yet.
+  sed -i "s/^subdir('man')/# subdir('man')/" meson.build
   meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
     -Dcompile-schemas=false -Dupdate-icon-cache=false -Dtests=disabled \
     -Ddefault-graphics=vnc
