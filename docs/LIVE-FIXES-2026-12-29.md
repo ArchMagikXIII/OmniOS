@@ -304,3 +304,39 @@ In order. Each step verified on the test unit before being written here.
 8. **Per-user (not in ISO)**: timezone (timedatectl), Steam launch
    options `__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia
    gamemoderun mangohud %command%`, Palworld smoke test (§1).
+
+## 6. Follow-ups: converted-cache staleness, CA bundle, GTK symbol skew, Steam (2026-12-30)
+
+### Stale converted cache (sgml-base broke Steam)
+A pre-fix `sgml-base` .omni in ~/Downloads (built before the mkdir-parent
+converter fix) failed with `ln: failed to create symbolic link
+'/etc/sgml/catalog': No such file or directory`. Root cause was reuse of a
+stale converted artifact, not the converter itself. OmniPM now stamps every
+conversion `convertedby=<version>` in .PKGINFO and `_cached_omnios_dependency`
+rejects missing/older stamps, forcing re-conversion (with a log line).
+
+### CA bundle never extracted
+`ca-certificates` installed no files; /etc/ssl/cert.pem pointed at a
+nonexistent extracted bundle, so HTTPS verification failed system-wide.
+Live fix: `update-ca-trust extract`. OmniPM converted ca-certificates
+INSTALL scripts now prefer `update-ca-trust extract` (Arch/p11-kit layout)
+and fix the cert.pem chain; OmniOS base seeds the host bundle (02-base.sh).
+Fresh installs must run the extractor (or a ca-certificates recipe/overlay
+must ship the bundle) -- verify `curl https://github.com` on first boot.
+
+### libadwaita/zenity vs gtk4 4.22.5 (symbol skew)
+Repo libadwaita 1:1.10.0-1 was built against GTK >=4.24 and calls
+`gtk_enum_list_item_get_value`, absent in pinned gtk4 4.22.5. zenity fails
+with a symbol lookup error; Steam does not need zenity to run. OmniPM now
+warns at install time (`symbol_skew_warnings` in sonamefix, hooked into
+_verify_installed_libraries) instead of failing silently at launch.
+To fix properly: upgrade glib->2.90, meson>=1.8 (already 1.8.0), then gtk4->4.24
++ rebuild libadwaita from source (see gtk4.recipe pin comment). Until then
+keep libadwaita/zenity EXPERIMENTAL and do not depend on them in meta.
+
+### Steam + lib32 on this unit
+Steam runtime updated and verified (console-linux.txt "Verification
+complete"); client needs a graphical session (DISPLAY/WAYLAND_DISPLAY).
+lib32 set installed: 65+ packages from the signed repo (glibc, mesa, xcb/x11,
+vulkan-icd-loader, sdl3, curl, openssl, alsa-lib...). `lib32-openal`,
+`lib32-libwebp`, `lib32-libtiff`, `lib32-sqlite3` do not exist in the repo.

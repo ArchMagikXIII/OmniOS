@@ -8,3 +8,4 @@ NO_FETCH=1
 # The .omni in work/repo is the shipped artifact; this stub keeps
 # clean-repo.sh from pruning it and documents the dep closure.
 build() { :; }
+# WARNING (2026-12-30): built against GTK>=4.24; calls gtk_enum_list_item_get_value absent in pinned gtk4 4.22.5. zenity crashes; do not depend on it until gtk4 upgrade (see gtk4.recipe).

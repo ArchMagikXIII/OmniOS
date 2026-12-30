@@ -123,6 +123,12 @@ if [[ ${1:-} != --in-chroot ]]; then
   mkdir -p "$ROOTFS/etc/ssl/certs"
   cp /etc/ssl/certs/ca-certificates.crt "$ROOTFS/etc/ssl/certs/ca-certificates.crt" 2>/dev/null || true
   ln -sfn certs/ca-certificates.crt "$ROOTFS/etc/ssl/cert.pem"
+  # Extract p11-kit Mozilla bundle when building on an Arch-like host;
+  # converted ca-certificates .INSTALL does the same at install time.
+  command -v update-ca-trust >/dev/null 2>&1 && update-ca-trust extract >/dev/null 2>&1 || true
+  cp -a /etc/ca-certificates/extracted "$ROOTFS/etc/ca-certificates/" 2>/dev/null || true
+  mkdir -p "$ROOTFS/etc/ca-certificates/extracted" 
+  cp -a /etc/ca-certificates/extracted/. "$ROOTFS/etc/ca-certificates/extracted/" 2>/dev/null || true
   # OmniPM is OmniOS's package manager: seed it into the base (stdlib-only
   # python package + thin wrapper) so Calamares and later .omni installs
   # run with the target's own `omni`. Require the pinned checkout instead of

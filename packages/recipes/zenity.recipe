@@ -8,3 +8,4 @@ NO_FETCH=1
 # The .omni in work/repo is the shipped artifact; this stub keeps
 # clean-repo.sh from pruning it and documents the dep closure.
 build() { :; }
+# WARNING (2026-12-30): depends on libadwaita above; crashes with symbol lookup error until gtk4>=4.24. Steam does not need zenity to run.
