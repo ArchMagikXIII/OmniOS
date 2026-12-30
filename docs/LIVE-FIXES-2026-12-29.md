@@ -524,3 +524,16 @@ image produced text. All screenshot binds now force
 `wl-copy -t image/png` (live ~/.config/sway/bindings.conf + repo
 config/default-user/sway/bindings.conf). Verified `wl-paste -l` ->
 image/png with wl-copy owner alive.
+
+## 15. Flameshot back on screenshot keys (2026-12-30)
+
+Flameshot 15.0.0 itself works on sway via the wlr portal (`gui` and
+`full` capture+save verified), but its `-c` clipboard flag never
+reaches the Wayland clipboard. The Print binds were repointed to
+grim in sec.13/14 for clipboard reliability; user wants flameshot
+back. Binds now: Print / $mod+Shift+Print / $mod+Shift+s ->
+`flameshot gui -p <Pictures file> && wl-copy -t image/png < file`;
+$mod+Print -> `flameshot full -p ... && wl-copy`. Live +
+default-user bindings.conf, swaymsg reload verified, clipboard
+verified image/png. Default flameshot.ini shipped in
+config/default-user/flameshot/.
