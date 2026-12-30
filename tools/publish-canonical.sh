@@ -12,23 +12,25 @@ for d in "$HOME/Downloads" "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/ar
   [[ -d $d ]] || continue
   for f in "$d"/*.omni; do
     [[ -f $f ]] || continue
-    cp -f "$f" "$DEST/" 2>/dev/null || true
+    cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
   done
 done
 # Root-owned converted artifacts (0600) in /root cache + /tmp fixes:
 if command -v pkexec >/dev/null && [ -d /root/.cache/omnipkg/arch-downloads ]; then
-  pkexec sh -c "cp -f /root/.cache/omnipkg/arch-downloads/*.omni /root/.cache/omnipkg/omnios-deps/*.omni '$DEST'/ 2>/dev/null; true" || true
+  pkexec sh -c "cp -f /root/.cache/omnipkg/arch-downloads/*.omni /root/.cache/omnipkg/omnios-deps/*.omni '$DEST'/ 2>/dev/null; chmod 644 '$DEST'/*.omni 2>/dev/null; true" || true
 fi
 for f in /tmp/opencode/gstreamer-fixed.omni /tmp/opencode/xwout/*.omni; do
-  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null || true
+  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
 done
 # Guarded-setcap gstreamer repack must win over the raw Arch conversion:
 [ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
+# Repacked kitty (bin symlink fix) must win over raw conversion:
+[ -f /tmp/opencode/kitty-0.39.1-fixed.omni ] && cp -f /tmp/opencode/kitty-0.39.1-fixed.omni "$DEST/kitty-0.39.1.omni" 2>/dev/null && chmod 644 "$DEST/kitty-0.39.1.omni" 2>/dev/null || true
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
 # Soname shims + base stamps rebuilt in an audit (sec.10); stage if present:
 for f in /tmp/opencode/sonashims/*soname*.omni /tmp/opencode/sonashims/*-base.omni; do
-  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null || true
+  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
 done
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 [[ ${1:-} == --stage ]] && { echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"; exit 0; }

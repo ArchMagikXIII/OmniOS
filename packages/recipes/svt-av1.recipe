@@ -1,0 +1,9 @@
+PKGNAME=svt-av1
+PKGVER=4.3.0-2
+PKGDESC="Scalable Video Technology AV1 encoder and decoder"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

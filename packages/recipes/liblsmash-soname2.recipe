@@ -1,0 +1,7 @@
+PKGNAME=liblsmash-soname2
+PKGVER=2.14.5.1-1
+PKGDESC="Soname shim: liblsmash.so.2 (from liblsmash 2.14.5.1-1)"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Soname shim built by sonamefix for x264; canonical .omni alongside payload.
+build() { :; }

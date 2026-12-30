@@ -419,3 +419,46 @@ Existing installs need the new pubkey copied to /etc/omni/keys/
 Remaining publish blocker: gh auth login (browser step, user).
 Then: ./tools/publish-canonical.sh uploads all 551 to the existing
 rolling `repo` release (pubkey+sig, index, manifest last).
+
+## 12. Kitty launch fix + chafa/fastfetch (2026-12-30)
+
+Kitty binary itself was fine (0.39.1, bundled python3.12, creates a
+Wayland window). Launch path was broken two ways:
+- `/usr/bin/kitty -> ../lib/kitty/kitty` (and kitten likewise) pointed
+  at a nonexistent path; the real binary is `bin/kitty`. The shipped
+  canonical `kitty-0.39.1.omni` had the same broken symlinks baked in
+  (from `kitty.recipe`'s `ln -sf ../lib/kitty/kitty ...`). Fixed live,
+  repacked canonical kitty with `../lib/kitty/bin/kitty` (+kitten),
+  and fixed `kitty.recipe` to match. Repack also copies the upstream
+  `share/applications/kitty.desktop` + hicolor icons into
+  `/usr/share/...` -- the conversion had buried them under
+  `/usr/lib/kitty/share/`, so no desktop entry existed. Live
+  `/usr/share/applications/kitty.desktop` already created by hand;
+  recipe now installs it on fresh builds too.
+- Sway `$mod+Return` still execs `foot` (unchanged, user's choice).
+
+Fastfetch JPEG logo: user's session is foot (no kitty graphics
+protocol) and this fastfetch 2.46.0 build was compiled without chafa
+support (`--list-features` lacks it), so both `kitty` and `chafa`
+logo types silently fell back to the built-in logo. Fixed by
+installing standalone `chafa` (Arch conversion) and pre-rendering
+`OmniOS.jpeg` to `~/.config/fastfetch/OmniOS.txt` with
+`chafa -f symbols -c none --size 40x20 --font-ratio 1/2 --polite on`;
+config logo type is now `file` -> OmniOS.txt. The `magikos-*` command
+modules also silently failed on OmniOS (`magikos-version` exits 1
+without a pacman magikos pkg) and were repointed at OmniOS sources:
+`/usr/lib/os-release` VERSION, OmniOS git branch, `$XDG_CURRENT_DESKTOP`,
+`omni list` count, `/etc/omni/installed.json` mtime. Synced into
+`config/default-user/fastfetch/` (config.jsonc + OmniOS.txt).
+
+Chafa closure (installed live, staged alongside canonical per sec.11
+rule -- nothing repacked except kitty above): chafa 1.18.3-2.1, aom,
+libavif, libde265, libheif, libwebp, libxslt, libyuv, openh264, rav1e,
+svt-av1, x264, x265 (Arch conversions) + liblsmash-soname2 shim
+(sonamefix, for x264's liblsmash.so.2). Stub recipes added for each.
+Canonical 551 -> 566 pkgs. `publish-canonical.sh` root-cache staging
+now chmods staged .omni 0644 (root 0600 copies broke local tar/audit)
+and the repacked kitty wins on restage. Audit fixed to accumulate
+multi-line `provides=` (gcc provides libstdc++/libgcc_s on separate
+lines; old parser kept only the last). AUDIT PASS (live 493,
+canonical 566).

@@ -1,0 +1,9 @@
+PKGNAME=libwebp
+PKGVER=1.6.0-2.1
+PKGDESC="WebP image codec library"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

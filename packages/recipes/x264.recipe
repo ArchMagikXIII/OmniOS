@@ -1,0 +1,9 @@
+PKGNAME=x264
+PKGVER=3:0.165.r3222.b35605a-2.1
+PKGDESC="Open Source H264/AVC video encoder"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

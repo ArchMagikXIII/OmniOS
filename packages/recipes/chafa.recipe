@@ -1,0 +1,9 @@
+PKGNAME=chafa
+PKGVER=1.18.3-2.1
+PKGDESC="Image-to-text converter supporting a wide range of symbols and palettes, transparency, animations, etc."
+DEPENDS="libavif libheif libjxl librsvg libwebp libxslt"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

@@ -1,0 +1,9 @@
+PKGNAME=libheif
+PKGVER=1.23.7-2.1
+PKGDESC="An HEIF and AVIF file format decoder and encoder"
+DEPENDS="aom glibc gcc libde265 libstdc++ libwebp openh264 x264 x265"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

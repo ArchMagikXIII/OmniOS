@@ -1,0 +1,9 @@
+PKGNAME=x265
+PKGVER=4.4-1.1
+PKGDESC="Open Source H265/HEVC video encoder"
+DEPENDS="glibc gcc libstdc++"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

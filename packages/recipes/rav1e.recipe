@@ -1,0 +1,9 @@
+PKGNAME=rav1e
+PKGVER=0.8.1-3.1
+PKGDESC="An AV1 encoder focused on speed and safety"
+DEPENDS="glibc gcc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

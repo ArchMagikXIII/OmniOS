@@ -49,12 +49,14 @@ def main():
         out=subprocess.run(["tar","--zstd","-xOf",f,".PKGINFO"],capture_output=True,text=True)
         if out.returncode!=0:
             out=subprocess.run(["tar","--zstd","-xOf",f,"./.PKGINFO"],capture_output=True,text=True)
-        d={}
+        d={}; prov=[]
         for l in out.stdout.splitlines():
             if "=" in l:
-                k,v=l.split("=",1); d[k.strip()]=v.strip()
+                k,v=l.split("=",1); k=k.strip(); v=v.strip()
+                if k=="provides": prov.append(v)
+                else: d[k]=v
         if d.get("pkgname"): canon_names.add(d["pkgname"])
-        if d.get("provides"): provides.update(x.split("=")[0] for x in d["provides"].replace(","," ").split())
+        for pv in prov: provides.update(x.split("=")[0] for x in pv.replace(","," ").split())
         for dep in d.get("depends","").replace(","," ").split():
             pkginfo_deps.append((re.split(r"[=< >]",dep)[0], d.get("pkgname")))
     def depbase(x): return re.split(r"[=< >]",x)[0]

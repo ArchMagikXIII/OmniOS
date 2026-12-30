@@ -1,3 +1,5 @@
+# Upstream tarball: bin/kitty + lib/ + share/ -- symlinks must target
+# bin/ (was ../lib/kitty/kitty, broken; canonical repacked to match).
 PKGNAME=kitty
 PKGVER=0.39.1
 PKGDESC="GPU-accelerated terminal emulator"
@@ -8,7 +10,9 @@ build() {
   # Upstream binary tarball layout: kitten/, kitty/, ...
   mkdir -p "$DESTDIR/usr/lib/kitty" "$DESTDIR/usr/bin"
   cp -a ./* "$DESTDIR/usr/lib/kitty/"
-  ln -sf ../lib/kitty/kitty "$DESTDIR/usr/bin/kitty"
-  ln -sf ../lib/kitty/kitten "$DESTDIR/usr/bin/kitten"
-  install -Dm644 kitty.desktop "$DESTDIR/usr/share/applications/kitty.desktop" 2>/dev/null || true
+  ln -sf ../lib/kitty/bin/kitty "$DESTDIR/usr/bin/kitty"
+  ln -sf ../lib/kitty/bin/kitten "$DESTDIR/usr/bin/kitten"
+  install -Dm644 share/applications/kitty.desktop "$DESTDIR/usr/share/applications/kitty.desktop" 2>/dev/null || true
+  install -Dm644 share/icons/hicolor/256x256/apps/kitty.png "$DESTDIR/usr/share/icons/hicolor/256x256/apps/kitty.png" 2>/dev/null || true
+  install -Dm644 share/icons/hicolor/scalable/apps/kitty.svg "$DESTDIR/usr/share/icons/hicolor/scalable/apps/kitty.svg" 2>/dev/null || true
 }

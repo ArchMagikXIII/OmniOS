@@ -1,0 +1,9 @@
+PKGNAME=libavif
+PKGVER=1.4.2-1.1
+PKGDESC="Library for encoding and decoding .avif files"
+DEPENDS="aom dav1d glibc gcc libjpeg-turbo libpng libstdc++ libwebp libxml2 libyuv rav1e svt-av1"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

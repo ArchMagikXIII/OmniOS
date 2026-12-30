@@ -2,8 +2,10 @@
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
     "type": "file",
-    "source": "~/.config/fastfetch/MagikOS.txt",
-    "color": { "1": "green" },
+    "source": "~/.config/fastfetch/OmniOS.txt",
+    "color": {
+      "1": "green"
+    },
     "padding": {
       "top": 2,
       "right": 6,
@@ -69,15 +71,15 @@
     },
     {
       "type": "command",
-      "key": "\ue900 OS",
+      "key": " OS",
       "keyColor": "blue",
-      "text": "version=$(magikos-version) && echo \"MagikOS $version\""
+      "text": "v=$(sed -n s/^VERSION=//p /usr/lib/os-release | tr -d \"\\\"\"); [ -n \"$v\" ] || v=0.1.0; echo \"OmniOS $v\""
     },
     {
       "type": "command",
       "key": "│ ├󰘬",
       "keyColor": "blue",
-      "text": "magikos-version-branch"
+      "text": "b=$(git -C ~/Projects/OmniOS branch --show-current 2>/dev/null); [ -n \"$b\" ] || b=main; echo \"$b\""
     },
     {
       "type": "command",
@@ -96,9 +98,10 @@
       "keyColor": "blue"
     },
     {
-      "type": "de",
-      "key": " DE",
-      "keyColor": "blue"
+      "type": "command",
+      "key": " DE",
+      "keyColor": "blue",
+      "text": "echo \"$XDG_CURRENT_DESKTOP\""
     },
     {
       "type": "terminal",
@@ -106,14 +109,16 @@
       "keyColor": "blue"
     },
     {
-      "type": "packages",
-      "key": "│ ├󰏖",
-      "keyColor": "blue"
+      "type": "command",
+      "key": " Packages",
+      "keyColor": "blue",
+      "text": "n=$(omni list 2>/dev/null | wc -l); echo \"$n (omni)\""
     },
     {
       "type": "wmtheme",
       "key": "│ ├󰉼",
-      "keyColor": "blue"
+      "keyColor": "blue",
+      "text": "t=$(cat ~/.local/state/magikos/current/theme.name 2>/dev/null); [ -n \"$t\" ] || t=OmniOS; echo \"$t\""
     },
     {
       "type": "command",
@@ -150,7 +155,7 @@
       "type": "command",
       "key": " Update",
       "keyColor": "magenta",
-      "text": "updated=$(magikos-version-pkgs); echo \"$updated\""
+      "text": "d=$(stat -c %y /etc/omni/installed.json 2>/dev/null | cut -d. -f1); [ -n \"$d\" ] || d=$(date \"+%Y-%m-%d\"); echo \"$d\""
     },
     {
       "type": "custom",
