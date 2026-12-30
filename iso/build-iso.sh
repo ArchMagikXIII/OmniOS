@@ -203,8 +203,10 @@ cc -O2 -o "$STAGE/limine" "$LIMINE_DIR/limine.c"
 SB_ENABLED=0
 SBSIGN=$(command -v sbsign 2>/dev/null || ls "$ROOT/work/secureboot-tools/sbsigntools/usr/bin/sbsign" 2>/dev/null | head -1 || true)
 SBVERIFY=$(command -v sbverify 2>/dev/null || ls "$ROOT/work/secureboot-tools/sbsigntools/usr/bin/sbverify" 2>/dev/null | head -1 || true)
-SHIM_EFI=$(ls /usr/share/shim-signed/shimx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/shimx64.efi" 2>/dev/null | head -1 || true)
-MM_EFI=$(ls /usr/share/shim-signed/mmx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/mmx64.efi" 2>/dev/null | head -1 || true)
+SHIM_EFI="${OMNI_SB_SHIM:-}"
+[[ -n $SHIM_EFI && -f $SHIM_EFI ]] || SHIM_EFI=$(ls /usr/share/shim-signed/shimx64.efi /usr/lib/efi/shim/*/EFI/fedora/shimx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/shimx64.efi" $ROOT/work/secureboot-tools/shim-x64/usr/lib/efi/shim/*/EFI/fedora/shimx64.efi 2>/dev/null | head -1 || true)
+MM_EFI="${OMNI_SB_MM:-}"
+[[ -n $MM_EFI && -f $MM_EFI ]] || MM_EFI=$(ls /usr/share/shim-signed/mmx64.efi /usr/lib/efi/shim/*/EFI/fedora/mmx64.efi "$ROOT/work/secureboot-tools/shim-signed/usr/share/shim-signed/mmx64.efi" $ROOT/work/secureboot-tools/shim-x64/usr/lib/efi/shim/*/EFI/fedora/mmx64.efi 2>/dev/null | head -1 || true)
 SB_KEY="${OMNI_SB_KEY:-$ROOT/work/keys/omnios-sb.key}"
 SB_CERT="${OMNI_SB_CERT:-$ROOT/work/keys/omnios-sb.crt}"
 SB_DER="${OMNI_SB_DER:-$ROOT/work/keys/omnios-mok.cer}"

@@ -858,8 +858,8 @@ WRAP
   fi
   if [[ -n $sb_key && -n $sb_cert ]]; then
     local _s
-    for _s in /usr/share/shim-signed/shimx64.efi; do [[ -f $_s ]] && SB_SHIM=$_s; done
-    for _s in /usr/share/shim-signed/mmx64.efi; do [[ -f $_s ]] && SB_MM=$_s; done
+    for _s in ${OMNI_SB_SHIM:-} /usr/share/shim-signed/shimx64.efi /usr/lib/efi/shim/*/EFI/fedora/shimx64.efi; do [[ -f $_s ]] && SB_SHIM=$_s && break; done
+    for _s in ${OMNI_SB_MM:-} /usr/share/shim-signed/mmx64.efi /usr/lib/efi/shim/*/EFI/fedora/mmx64.efi; do [[ -f $_s ]] && SB_MM=$_s && break; done
     if [[ -n $SB_SHIM && -n $SB_MM ]]; then
       say "Secure Boot: signing kernel for the installed system"
       local _signed_kimg="$TARGET/boot/vmlinuz-signed"
