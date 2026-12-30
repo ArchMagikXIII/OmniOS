@@ -92,6 +92,12 @@ add_drivers+=" btrfs "
 omit_drivers+=" nouveau "
 persistent_policy="by-uuid"
 compress="zstd"
+# Bulk firmware (amdgpu/nvidia/i915 blobs) bloats the initramfs from
+# ~45M to ~116M and slows decompress + dracut-pre-udev. Early-KMS
+# drivers are built-in (=y) per the kernel fragment, so firmware
+# loads from the rootfs after switch-root instead. (Keep in sync
+# with rootfs-overlay/etc/dracut.conf.d/omnios.conf.)
+omit_dracutmodules+=" firmware "
 EOF
 # Plymouth is a Phase-2 desktop package; add its dracut module only when
 # it is installed (the base rootfs has no plymouth or plymouthd).

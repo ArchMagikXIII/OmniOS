@@ -646,3 +646,59 @@ Audit findings and fixes:
 Verified: no failed units, firewall/zram/oomd active, zenity/
 missioncenter/gearlever/kitty/kitten/discord all launch, clipboard
 image/png, AUDIT PASS, gen9 canonical (kitty repack re-signed below).
+
+## 21. Second deep audit + speed (2026-12-30)
+
+Uptime 11:46, load 0.63/0.24/0.13, disk unchanged 58% (203G free).
+No failed units (system or user), journal `-p err` last 2h clean
+(aside from sudo-auth agent noise), no broken symlinks in
+/usr/bin or /usr/lib, memory 9.0Gi/39Gi used with 30Gi available,
+swap untouched (zram prio 100 preferred), pressure avg10/60/300
+all 0.00, NVMe composite +31.9C, cold disk read 47MB in 0.04s
+(1.1 GB/s after drop_caches).
+
+Boot is firmware-bound: 41.251s total = firmware 21.223s +
+loader 4.032s + kernel 3.994s + initrd 8.787s + userspace 3.213s;
+graphical.target at 3.199s userspace is fast. Non-device blame:
+dracut-pre-udev 7.407s, NetworkManager 1.701s, upower 1.663s
+(both off the critical chain; chain is sddm <- plymouth-quit <-
+user-sessions <- network.target <- NetworkManager <- dbus <-
+basic.target). ~1.5-2.1s device entries are the three unmounted
+SATA SSDs (sda WDC 250GB, sdb Samsung 840 Pro 120GB labeled
+Linux Games, sdc P3-512) spinning up/parallel-probing in udev -
+hardware-bound, not blocking graphical.target.
+
+Fixes:
+- **Initrd anomaly resolved**: kernel freed 117864K (~115MiB)
+  because Limine boots `/boot/efi/limine/initramfs.img`
+  (nvme0n1p2 ESP) which still held the stale 116M firmware-full
+  image, while the lean 45M image (f09742d7...) was only copied
+  to `/boot/limine/` (nvme0n1p3) and `/boot/*.img`. Copied the
+  lean image to the ESP, verified sha256 identical on all three
+  paths, removed the `.bak116` ESP backup. Next boot should free
+  ~45M and cut initrd/dracut-pre-udev time substantially.
+  `lfs/03-boot.sh` also now emits `omit_dracutmodules+=\" firmware \"`
+  (was only in the overlay conf; a fresh build would have
+  regenerated the 116M image).
+- `omni-power-save`: removed `sleep 1` (blame 1.072s -> 0.056s
+  measured); stub-bind is synchronous. Live + overlay updated.
+  Note live device 0000:01:00.0 is vendor 0x15b7, not NVIDIA
+  0x10de, so the loop is a no-op here - harmless, kept for
+  hybrid laptops.
+- OmniPM 0.57.3 synced into system site-packages via pkexec:
+  `omni --version` = 0.57.3, UPDATE_SNAPSHOT_MAX=3/BATCH=2 live.
+- Coredumps: 2 new files (quickshell SIGSEGV one-off 07:18,
+  Discord SIGABRT during a `--version` probe 07:19) cleared;
+  `/var/lib/systemd/coredump` now empty. No recurrence in journal.
+- Fixed `.desktop` files (quickshell/qemu Exec=) copied live +
+  `update-desktop-database` run.
+- Firewall verified live with pkexec: `/usr/sbin/nft list ruleset`
+  shows inet filter default-drop with lo/established/icmp/
+  icmp6/tcp22 accept (agent shell `nft` without path fails
+  because nft is in /usr/sbin, not a permissions issue).
+
+Not fixed (hardware/firmware-bound, documented): 21.2s firmware
+POST, SATA probe delays, amdgpu init ~4.4s into boot
+(4.16s->8.53s, firmware load from rootfs fallback is by design
+with firmware omitted from initrd; still faster than unpacking
+116M + decompressing). Userspace to graphical is 3.2s.

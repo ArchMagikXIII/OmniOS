@@ -9,7 +9,8 @@ for d in /sys/bus/pci/devices/*; do
   [ "$ven" = "0x10de" ] || continue
   echo auto > "$d/power/control" 2>/dev/null || true
 done
-sleep 1
+# No sleep: stub-bind is immediate; a delay only slowed boot by ~1s
+# (systemd-analyze blame showed this service at 1.07s).
 nv=/sys/bus/pci/devices/0000:01:00.0
 if [ -d "$nv" ] && [ ! -e "$nv/driver" ] && [ "$(cat $nv/power/runtime_status 2>/dev/null)" != "suspended" ]; then
   if [ -e /sys/bus/pci/drivers/pci-stub/bind ]; then
