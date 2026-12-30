@@ -4,7 +4,7 @@ PKGVER=25.0.3
 PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland + X11/GLX for Xwayland) + RADV/ANV Vulkan (incl. Intel iris)"
 SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"
 SHA256="5ff426ed6ce0588fd96d18975bdff451ae2ab2fe98b5d1528842ee71ec66711b"
-DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm libx11 libxcb libxshmfence libxkbfile libxxf86vm xproto spirv-tools glslang"
+DEPENDS="wayland libdrm libglvnd expat elfutils libxml2 zstd mako packaging pyyaml llvm libx11 libxcb libxshmfence libxkbfile libxxf86vm xproto spirv-tools glslang libclc spirv-llvm-translator"
 build() {
   # LLVM is pinned at 19.1.7 (llvm.recipe): Mesa 25.0.3 builds cleanly
   # against it in the dogfood rootfs, and the >=20 patch below is
