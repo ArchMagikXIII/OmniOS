@@ -1,0 +1,10 @@
+PKGNAME=xdg-desktop-portal-wlr
+PKGVER=0.8.4-1.1
+PKGDESC="wlroots portal backend: Screenshot + ScreenCast for sway"
+DEPENDS="xdg-desktop-portal grim slurp pipewire pipewire-session-manager wayland wlroots"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch (omni install --arch). Ships wlr.portal with
+# UseIn=wlroots;sway;... and /usr/lib/xdg-desktop-portal-wlr.
+# Requires grim/slurp at runtime for Screenshot. See docs sec.8.
+build() { :; }

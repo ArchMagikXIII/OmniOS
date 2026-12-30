@@ -1,0 +1,8 @@
+PKGNAME=grim
+PKGVER=1.5.0-2.1
+PKGDESC="Wayland screenshot utility (wlr-screencopy)"
+DEPENDS="wayland libpng"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; used by xdg-desktop-portal-wlr Screenshot.
+build() { :; }

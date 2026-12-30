@@ -1,0 +1,8 @@
+PKGNAME=slurp
+PKGVER=1.5.0-2.1
+PKGDESC="Region selector for Wayland compositors"
+DEPENDS="wayland cairo freetype"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; region picker for portal-wlr screenshots.
+build() { :; }

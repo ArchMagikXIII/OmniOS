@@ -7,13 +7,22 @@ SRC_OPT=${SRC_OPT:-/opt/omnios/repo}
 DEST=${DEST:-$ROOT/work/canonical-repo}
 KEY=${KEY:-$ROOT/work/keys/omnios-release.pem}
 mkdir -p "$DEST"
-for d in "$HOME/Downloads" "$SRC_OPT" "$ROOT/work/repo"; do
+for d in "$HOME/Downloads" "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HOME/.cache/omnipkg/omnios-deps"; do
   [[ -d $d ]] || continue
   for f in "$d"/*.omni; do
     [[ -f $f ]] || continue
     cp -f "$f" "$DEST/" 2>/dev/null || true
   done
 done
+# Root-owned converted artifacts (0600) in /root cache + /tmp fixes:
+if command -v pkexec >/dev/null && [ -d /root/.cache/omnipkg/arch-downloads ]; then
+  pkexec sh -c "cp -f /root/.cache/omnipkg/arch-downloads/*.omni /root/.cache/omnipkg/omnios-deps/*.omni '$DEST'/ 2>/dev/null; true" || true
+fi
+for f in /tmp/opencode/gstreamer-fixed.omni /tmp/opencode/xwout/*.omni; do
+  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null || true
+done
+# Guarded-setcap gstreamer repack must win over the raw Arch conversion:
+[ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
 [[ ${1:-} == --stage ]] && exit 0

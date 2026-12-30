@@ -355,3 +355,18 @@ Once published, fresh installs get converted packages via omni install
 from /etc/omni/repos.conf. Still not staged (9): base stamps gmp isl
 mpfr mpc linux-headers, and 4 soname-compat shims (rebuildable).
 
+
+## 9. Flameshot portal + Steam X11 on sway (2026-12-30)
+
+See git commit (portal: xdg-desktop-portal{-wlr,-gtk}, grim, slurp;
+Xwayland: xorg-xwayland 26.1.0 real binary). Key points:
+- Frontend alone insufficient on sway: needs -wlr backend AND -gtk
+  access impl or "screenshot portal requires an access impl".
+- Config shipped: config/default-user/xdg-desktop-portal/*.conf
+  (default=wlr). Verified: gdbus Screenshot version 2, flameshot gui saved PNG.
+- Xwayland wrapper exec'd missing Xwayland.bin; Arch renamed pkg to
+  xorg-xwayland. Converted + deps (libxfont2/libxcvt/libei/libdecor).
+  xwayland.recipe now pc-only + DEPENDS xorg-xwayland.
+- Gstreamer setcap scriptlet guarded; canonical gstreamer repacked.
+- Running sway must restart/re-login to spawn Xwayland (DISPLAY for Steam).
+- Canonical staged 527 pkgs; publish still needs signing key + gh auth.

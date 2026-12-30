@@ -1,0 +1,12 @@
+PKGNAME=xdg-desktop-portal
+PKGVER=1.22.2-1.1
+PKGDESC="Desktop integration portal frontend (org.freedesktop.portal.Desktop)"
+DEPENDS="dbus fuse3 glib polkit qt6-base systemd util-linux xdg-desktop-permission-store"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch with omni install --arch; see docs/LIVE-FIXES-2026-12-29.md sec.8.
+# The .omni in work/canonical-repo is the shipped artifact; this stub keeps
+# clean-repo.sh from pruning it and documents the dep closure. Frontend alone
+# is insufficient on sway: needs -wlr (Screenshot/ScreenCast backend) AND
+# -gtk (access/store impl) or screenshot portal logs "requires an access impl".
+build() { :; }

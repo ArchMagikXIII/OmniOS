@@ -1,0 +1,12 @@
+PKGNAME=xorg-xwayland
+PKGVER=26.1.0-1
+PKGDESC="Real Xwayland 26.1.0 binary (Arch renamed xwayland -> xorg-xwayland)"
+DEPENDS="libxfont2 libxcvt libei libdecor libxkbfile xorg-server-common xorg-xkbcomp xorg-setxkbmap wayland pixman libx11 libdrm libepoxy libgbm"
+PROVIDES="xwayland"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch xorg-xwayland-26.1.0-1-x86_64.pkg.tar.zst via
+# omni convert --target omnios. Ships the real /usr/bin/Xwayland binary.
+# Replaces the wrapper stub in xwayland.recipe (which exec'd a missing
+# Xwayland.bin). See docs/LIVE-FIXES-2026-12-29.md sec.8.
+build() { :; }

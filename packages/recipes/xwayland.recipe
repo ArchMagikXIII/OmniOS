@@ -1,20 +1,17 @@
 PKGNAME=xwayland
 PKGVER=26.1.0
-PKGDESC="Xwayland server (Arch 26.1.0 binary staged in /usr/bin/Xwayland.bin; provides xwayland.pc for wlroots)"
+PKGDESC="Xwayland pkg-config metadata for wlroots; real binary is xorg-xwayland"
 SOURCE_URL=""
 SOURCE_FILE=""
 SHA256=""
 NO_FETCH=1
-DEPENDS="wayland pixman libx11 libxcb"
+DEPENDS="xorg-xwayland wayland pixman libx11 libxcb"
 build() {
-  # OmniOS currently ships the Arch Xwayland 26.1.0 binary copied to
-  # /usr/bin/Xwayland.bin with a wrapper at /usr/bin/Xwayland setting
-  # LD_LIBRARY_PATH=/opt/xwayland-libs (see AGENT.md). This recipe only
-  # provides the pkg-config metadata wlroots needs to enable its
-  # Xwayland support (-Dxwayland=enabled reads the `xwayland` variable
-  # and have_* feature vars from xwayland.pc).
-  install -Dm755 "$OMNIOS_ROOT/rootfs-overlay/usr/bin/Xwayland" \
-    "$DESTDIR/usr/bin/Xwayland"
+  # Real binary ships in xorg-xwayland (converted Arch 26.1.0, see
+  # xorg-xwayland.recipe + docs sec.8). This recipe only provides the
+  # pkg-config metadata wlroots needs (-Dxwayland=enabled reads the
+  # `xwayland` variable). Do NOT reinstall the rootfs wrapper: it
+  # exec'd Xwayland.bin which never shipped -> Steam X11 failed.
   mkdir -p "$DESTDIR/usr/lib64/pkgconfig"
   cat > "$DESTDIR/usr/lib64/pkgconfig/xwayland.pc" <<'PC'
 prefix=/usr
