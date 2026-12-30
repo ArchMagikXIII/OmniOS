@@ -1,0 +1,7 @@
+PKGNAME=libnftnl
+PKGVER=1.2.8
+PKGDESC="Netfilter rule API library nftables userspace library"
+SOURCE_URL="https://netfilter.org/projects/libnftnl/files/libnftnl-1.2.8.tar.xz"
+SHA256="37fea5d6b5c9b08de7920d298de3cdc942e7ae64b1a3e8b880b2d390ae67ad95"
+DEPENDS="libmnl"
+build() { ./configure --prefix=/usr && make && make install DESTDIR="$DESTDIR"; }

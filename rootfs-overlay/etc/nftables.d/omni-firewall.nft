@@ -11,7 +11,7 @@ table inet filter {
         ct state established,related accept
         ct state invalid drop
         ip protocol icmp accept
-        ipv6 nexthdr icmpv6 accept
+        ip6 nexthdr 58 accept
         tcp dport 22 ct state new,established accept
     }
 
