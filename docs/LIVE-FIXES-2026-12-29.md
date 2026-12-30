@@ -561,3 +561,11 @@ blocker is libadwaita 1.10 vs gtk4 4.22.5:
 `undefined symbol: gtk_enum_list_item_get_value` (also breaks
 zenity). Needs gtk4 >=4.24 or libadwaita rebuilt against 4.22.5;
 tracked, not yet fixed.
+
+## 17. OmniPM tilde fallback + canonical gen7 prep (2026-12-30)
+
+GitHub release assets store Debian tilde-version filenames with
+`~`->`.` and only the dot name resolves on download (tilde and %7E
+404). OmniPM `_download_one_package` now falls back to the dot name
+on 404 (v0.57.2, e5ae0ec, 505 tests OK). System site-packages
+resynced. OmniOS pins OMNIPM_COMMIT=e5ae0ec.
