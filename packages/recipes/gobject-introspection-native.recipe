@@ -1,0 +1,13 @@
+PKGNAME=gobject-introspection-native
+PKGVER=1.86.0
+PKGDESC="GObject Introspection scanner/compiler built for the system Python 3.13"
+SOURCE_URL="https://download.gnome.org/sources/gobject-introspection/1.86/gobject-introspection-$PKGVER.tar.xz"
+SHA256="920d1a3fcedeadc32acff95c2e203b319039dd4b4a08dd1a2dfd283d19c0b9ae"
+DEPENDS="glib glibc libffi python"
+build() {
+  meson setup build --prefix=/usr/local --libdir=lib --buildtype=release \
+    -Dtests=false -Dgtk_doc=false -Ddoctool=disabled -Dcairo=disabled \
+    -Dbuild_introspection_data=false
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

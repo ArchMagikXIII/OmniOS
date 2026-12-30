@@ -598,3 +598,24 @@ lacks the 1.10 symbols. Both packages now in canonical
 (libadwaita 1:1.10.0-1.1, libadwaita-1-0 1.7.6.1). System left
 on 1.10. Real fix: gtk4 >=4.24 or rebuild libadwaita 1.10
 against gtk4 4.22.5. AUDIT PASS live=565 canonical=783.
+
+## 19. Libadwaita 1.10 rebuilt vs gtk4 4.22.5 (2026-12-30) -- FIXED
+
+Rebuilt libadwaita 1.10.0 from GNOME source against system gtk4
+4.22.5 / glib 2.88.3 pkg-config. Patches (in /tmp/opencode/adwsrc):
+meson.build gtk_min 4.23.1->4.22.0, glib_min 2.89.3->2.84.0;
+src/adwaita.h GTK_CHECK_VERSION(4,23,1)->(4,22,0); inspector page
+switched from Gtk.EnumList/GtkEnumListItem (GTK>=4.24) to the
+built-in AdwEnumListModel/AdwEnumListItem, which has the same
+`value` property and getter. Introspection disabled (g-ir-scanner
+needs distutils, absent on py3.13); Adw-1.typelib carried over
+from the Arch package. Packaged as libadwaita 1:1.10.0-1.1
+replacing the Arch-converted build in canonical + live.
+
+Verified: zenity --version = 4.2.2; missioncenter starts
+(v1.2.0, --help ok); gearlever --help ok; Adw.ShortcutsDialog
+present via GI. All three apps now share one libadwaita.
+NOTE: repo SHA256 mismatch warnings seen during install were for
+unrelated core packages (libblkid1/libcap2/...) -- investigate
+before next publish; canonical index/manifest must be regenerated
+(gen9) for the new libadwaita .omni hash.

@@ -1,0 +1,31 @@
+PKGNAME=libvirt
+PKGVER=12.10.0
+PKGDESC="Virtualization API library and daemons (libvirt)"
+SOURCE_URL="https://libvirt.org/sources/libvirt-$PKGVER.tar.xz"
+SHA256="1971a88810afa93f9b82699e6c4a948664edef5aa91b19f1ffacb98b7093c588"
+DEPENDS="glib glibc gnutls libxml2 libtirpc libcap libseccomp curl json-c libgcrypt libpciaccess numactl polkit readline acl attr util-linux"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --sysconfdir=/etc \
+    --localstatedir=/var --buildtype=release \
+    -Ddocs=disabled -Dtests=disabled \
+    -Ddriver_qemu=enabled -Ddriver_remote=enabled \
+    -Ddriver_libvirtd=enabled -Dlibvirtd=enabled \
+    -Ddriver_network=enabled -Ddriver_storage=enabled \
+    -Ddriver_secret=enabled -Ddriver_nodedev=enabled \
+    -Ddriver_interface=enabled -Ddriver_nwfilter=enabled \
+    -Ddriver_test=enabled \
+    -Ddriver_lxc=disabled -Ddriver_libxl=disabled -Ddriver_vbox=disabled \
+    -Ddriver_vmware=disabled -Ddriver_esx=disabled -Ddriver_hyperv=disabled \
+    -Ddriver_bhyve=disabled -Ddriver_openvz=disabled -Ddriver_vz=disabled \
+    -Ddriver_ch=disabled \
+    -Dsecdriver_apparmor=disabled -Dsecdriver_selinux=disabled \
+    -Dapparmor=disabled -Dselinux=disabled -Daudit=disabled -Dsasl=disabled \
+    -Dcapng=disabled -Dlibnl=disabled -Dlibpcap=disabled -Dlibssh=disabled \
+    -Dlibssh2=disabled -Dlibiscsi=disabled \
+    -Dstorage_disk=disabled -Dglusterfs=disabled -Dnetcf=disabled \
+    -Dopenwsman=disabled -Dsanlock=disabled -Dwireshark_dissector=disabled \
+    -Dbash_completion=disabled -Dfuse=disabled -Dpolkit=enabled \
+    -Dunitdir=/usr/lib/systemd/system
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

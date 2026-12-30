@@ -1,0 +1,13 @@
+PKGNAME=virt-manager
+PKGVER=5.1.0
+PKGDESC="Desktop application for managing virtual machines (virt-manager, virt-install)"
+SOURCE_URL="https://github.com/virt-manager/virt-manager/releases/download/v$PKGVER/virt-manager-$PKGVER.tar.xz"
+SHA256="ccfc44b6c1c0be8398beb687c675d9ea4ca1c721dfb67bd639209a7b0dec11b1"
+DEPENDS="python python3-gobject gtk3 libvirt-python libvirt-glib libosinfo osinfo-db gtk-vnc python3-requests python3-cairo"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
+    -Dcompile-schemas=false -Dupdate-icon-cache=false -Dtests=disabled \
+    -Ddefault-graphics=vnc
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

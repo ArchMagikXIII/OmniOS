@@ -1,0 +1,13 @@
+PKGNAME=gtk-vnc
+PKGVER=1.5.0
+PKGDESC="VNC viewer widget for GTK (GtkVnc-2.0 typelib for virt-manager console)"
+SOURCE_URL="https://download.gnome.org/sources/gtk-vnc/1.5/gtk-vnc-$PKGVER.tar.xz"
+SHA256="c0beb4747528ad931da43acc567c6a0190f7fc624465571ed9ccece02c34dd23"
+DEPENDS="glib glibc gtk3 cairo gdk-pixbuf2 gnutls zlib gobject-introspection"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
+    -Dintrospection=enabled -Dwith-vala=disabled -Dgi-docs=disabled \
+    -Dpulseaudio=disabled -Dsasl=disabled -Dwith-coroutine=gthread
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

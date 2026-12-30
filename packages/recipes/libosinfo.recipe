@@ -1,0 +1,17 @@
+PKGNAME=libosinfo
+PKGVER=1.12.0
+PKGDESC="Operating system information database library (Libosinfo-1.0 typelib)"
+SOURCE_URL="https://gitlab.com/libosinfo/libosinfo/-/archive/v$PKGVER/libosinfo-v$PKGVER.tar.gz"
+SOURCE_FILE="libosinfo-$PKGVER.tar.gz"
+SHA256="3c52fb542d65d1ec5a10f87126d7513c2bd115eaa2f87fb91b15ba588708fc7b"
+DEPENDS="glib glibc libsoup3 libxml2 libxslt gobject-introspection hwdata osinfo-db"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
+    -Denable-gtk-doc=false -Denable-introspection=enabled \
+    -Denable-tests=false -Denable-vala=disabled \
+    -Dlibsoup-abi=3.0 \
+    -Dwith-pci-ids-path=/usr/share/hwdata/pci.ids \
+    -Dwith-usb-ids-path=/usr/share/hwdata/usb.ids
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

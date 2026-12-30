@@ -4,8 +4,10 @@ PKGDESC="Building blocks for modern adaptive GNOME applications"
 DEPENDS="fribidi glib glibc graphene gtk4 ministream pango"
 EXPERIMENTAL=1
 NO_FETCH=1
-# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
-# The .omni in work/repo is the shipped artifact; this stub keeps
-# clean-repo.sh from pruning it and documents the dep closure.
+# REBUILT from source (2026-12-30): libadwaita 1.10.0 patched to
+# build against system gtk4 4.22.5 (see docs sec.19). The inspector
+# page now uses AdwEnumListModel instead of Gtk.EnumList. Do NOT
+# replace this .omni with the Arch-converted build (needs gtk>=4.24).
 build() { :; }
-# WARNING (2026-12-30): built against GTK>=4.24; calls gtk_enum_list_item_get_value absent in pinned gtk4 4.22.5. zenity crashes; do not depend on it until gtk4 upgrade (see gtk4.recipe).
+# OK: zenity 4.2.2, missioncenter 1.2.0 and gearlever all verified
+# against this build. Source: /tmp/opencode/adwsrc (tarball in repo? no).

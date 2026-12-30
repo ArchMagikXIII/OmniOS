@@ -1,0 +1,10 @@
+PKGNAME=dnsmasq
+PKGVER=2.93
+PKGDESC="DNS forwarder and DHCP server (libvirt default NAT network)"
+SOURCE_URL="https://thekelleys.org.uk/dnsmasq/dnsmasq-$PKGVER.tar.xz"
+SHA256="0c00d4e5c97c8306e5fb932b348b34269c9c29a0e7df0e8e82958b407092bc19"
+DEPENDS="glibc"
+build() {
+  make -j"$(nproc)" PREFIX=/usr
+  make install DESTDIR="$DESTDIR" PREFIX=/usr
+}

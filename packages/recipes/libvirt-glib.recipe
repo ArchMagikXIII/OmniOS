@@ -1,0 +1,12 @@
+PKGNAME=libvirt-glib
+PKGVER=5.0.0
+PKGDESC="GLib and GObject mappings for libvirt (LibvirtGLib-1.0 typelib)"
+SOURCE_URL="https://download.libvirt.org/glib/libvirt-glib-$PKGVER.tar.xz"
+SHA256="9bfec346382416a3575d87299bc641b2a464aa519fd9b1287e318aa43a2f3b8b"
+DEPENDS="glib glibc libvirt libxml2 gobject-introspection"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
+    -Dintrospection=enabled -Ddocs=disabled -Dtests=disabled -Dvapi=disabled
+  ninja -C build
+  LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" DESTDIR="$DESTDIR" ninja -C build install
+}

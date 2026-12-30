@@ -1,0 +1,18 @@
+PKGNAME=qemu
+PKGVER=11.2.0
+PKGDESC="QEMU full system emulator (x86_64, VNC display, slirp networking)"
+SOURCE_URL="https://download.qemu.org/qemu-$PKGVER.tar.xz"
+SHA256="baae6eac4a6dbeffaff194e23f0fe7f72514480071bb2d0f0e9b70c3b4aaded5"
+DEPENDS="glib glibc pixman zlib gnutls libslirp liburing numactl"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --sysconfdir=/etc \
+    --localstatedir=/var --bindir=/usr/bin \
+    --target-list=x86_64-softmmu \
+    --enable-kvm --enable-vnc --enable-slirp \
+    --disable-docs --disable-gtk --disable-sdl --disable-spice \
+    --disable-opengl --disable-werror \
+    --disable-smartcard --disable-usb-redir --disable-libssh \
+    --disable-guest-agent --disable-plugins
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

@@ -1,0 +1,15 @@
+PKGNAME=osinfo-db
+PKGVER=20260812
+PKGDESC="Operating system information database (libosinfo data)"
+SOURCE_URL="https://gitlab.com/libosinfo/osinfo-db/-/archive/v$PKGVER/osinfo-db-v$PKGVER.tar.gz"
+SOURCE_FILE="osinfo-db-$PKGVER.tar.gz"
+SHA256="d77bf4c2aa92dfb5b8e353ba681ff300be3f51c55e29dff9270d456fd64f29ed"
+DEPENDS=""
+build() {
+  make data schema
+  find data -name '*.xml.in' -delete
+  install -d "$DESTDIR/usr/share/osinfo"
+  cp -a data/. "$DESTDIR/usr/share/osinfo/"
+  install -m644 COPYING "$DESTDIR/usr/share/osinfo/LICENSE"
+  echo "$PKGVER" > "$DESTDIR/usr/share/osinfo/VERSION"
+}

@@ -1,0 +1,29 @@
+PKGNAME=libvirt-python
+PKGVER=12.10.0
+PKGDESC="Python bindings for libvirt (libvirt module)"
+SOURCE_URL="https://libvirt.org/sources/python/libvirt_python-$PKGVER.tar.gz"
+SOURCE_FILE="libvirt_python-$PKGVER.tar.gz"
+SHA256="a9ba640a820cc13ec76c6136375e15db624dbf9980acb45a823f05a7a9fb15f3"
+DEPENDS="glibc libvirt python"
+build() {
+  # The sdist generates libvirt.py and the C wrappers from the libvirt API XML.
+  local api="${LIBVIRT_API_XML:-/usr/share/libvirt/api/libvirt-api.xml}"
+  python3 generator.py libvirt "$api" c+py
+  python3 generator.py libvirt-qemu "$(dirname "$api")/libvirt-qemu-api.xml" c+py
+  local site="$DESTDIR/usr/lib/python3.13/site-packages"
+  mkdir -p "$site" build
+  local inc cc
+  inc=$(python3 -c 'import sysconfig; print(sysconfig.get_paths()["include"])')
+  cc=$(PATH=/usr/bin:/bin PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig}" pkgconf --cflags libvirt)
+  local libs
+  libs=$(PATH=/usr/bin:/bin PKG_CONFIG_PATH="${PKG_CONFIG_PATH:-/usr/lib64/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig}" pkgconf --libs libvirt)
+  gcc -shared -fPIC -O2 -I. -Ibuild -I"$inc" $cc \
+    libvirt-override.c build/libvirt.c typewrappers.c libvirt-utils.c \
+    -o "build/libvirtmod.so" $libs
+  gcc -shared -fPIC -O2 -I. -Ibuild -I"$inc" $cc \
+    libvirt-qemu-override.c build/libvirt-qemu.c typewrappers.c libvirt-utils.c \
+    -o "build/libvirtmod_qemu.so" $libs
+  cp build/libvirtmod.so "$site/libvirtmod.cpython-313-x86_64-linux-gnu.so"
+  cp build/libvirtmod_qemu.so "$site/libvirtmod_qemu.cpython-313-x86_64-linux-gnu.so"
+  cp libvirt.py libvirt_qemu.py libvirtaio.py "$site/"
+}

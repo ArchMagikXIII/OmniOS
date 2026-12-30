@@ -1,0 +1,11 @@
+PKGNAME=libslirp
+PKGVER=4.9.9
+PKGDESC="User-mode networking library for QEMU"
+SOURCE_URL="git+https://gitlab.freedesktop.org/slirp/libslirp.git@v4.9.9"
+GIT_COMMIT=822342ad49160b59d73de802f2b93cb9d6ed0acc
+DEPENDS="glib"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}
