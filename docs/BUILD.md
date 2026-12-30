@@ -60,7 +60,11 @@ Notes:
   `libXdamage`/`libXrandr` client libraries, all built as `.omni` recipes.
 - Experimental recipes (`EXPERIMENTAL=1`: KDE/GNOME/Xfce metas, Hyprland,
   OXWM) are not built by `make packages` and are not offered by the
-  installers. `packages/build-desktop.sh` is also experimental.
+  installers - but a supported recipe that *depends* on an experimental
+  one still reaches it through the dependency closure, so explicit
+  `./packages/build-packages.sh <name>` refuses no-op NO_FETCH stubs
+  (see `packages/lib.sh` `stub_fence`). `packages/build-desktop.sh` is
+  also experimental.
 - builds inside the LFS rootfs: set `OMNIOS_BUILD_CHROOT=$ROOTFS` when
   running `packages/build-packages.sh` so packages compile against the
   OmniOS base instead of the host (each recipe gets its own process in

@@ -8,10 +8,14 @@ SRC_OPT=${SRC_OPT:-/opt/omnios/repo}
 DEST=${DEST:-$ROOT/work/canonical-repo}
 KEY=${KEY:-$ROOT/work/keys/omnios-release.pem}
 mkdir -p "$DEST"
-for d in "$HOME/Downloads" "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HOME/.cache/omnipkg/omnios-deps"; do
+# NOTE: $HOME/Downloads and /tmp staging dirs are deliberately NOT
+# harvested (2026-12-30 audit): stray/downloads copies reintroduce
+# superseded duplicate-pkgname artifacts and can overwrite rebuilt
+# canonical packages. Harvest only durable caches + /opt repo.
+for d in "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HOME/.cache/omnipkg/omnios-deps"; do
   [[ -d $d ]] || continue
   for f in "$d"/*.omni; do
-    [[ -f $f ]] || continue
+    [[ -f $f && -s $f ]] || { [[ -f $f ]] && echo "WARN: skipping empty artifact $f" >&2; continue; }
     # Superseded source builds: sway 1.10.1 (no Xwayland) and libdisplay-info
     # 0.2.0 (.so.2 only) must never re-enter canonical alongside the pinned
     # converted artifacts (sway 1:1.12-4.1, libdisplay-info 0.4.0-1.1) --
@@ -44,6 +48,19 @@ done
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 [[ ${1:-} == --stage ]] && { echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"; exit 0; }
 [[ ${1:-} == --check ]] && { python3 "$ROOT/tools/audit-system-vs-repo.py"; exit $?; }
+# Integrity gate: refuse empty files and duplicate pkgname versions
+# (a duplicate pkgname breaks make-release-manifest signing downstream;
+# catch it here with the file names before anything is signed/uploaded).
+for f in "$DEST"/*.omni; do
+  [[ -s $f ]] || { echo "FENCE: refusing to publish empty artifact: $f" >&2; exit 1; }
+done
+_dup=$(ls "$DEST"/*.omni 2>/dev/null | sed -E 's/-([0-9][^-]*)\.omni$//' | sort | uniq -d)
+if [[ -n $_dup ]]; then
+  echo "FENCE: duplicate package names in canonical staging:" >&2
+  for d in $_dup; do ls "$DEST/$d"-*.omni; done >&2
+  echo "Dedupe by live/canonical version, then re-run." >&2
+  exit 1
+fi
 [[ -s $KEY ]] || { echo "missing signing key: $KEY (restore from backup)" >&2; exit 1; }
 command -v gh >/dev/null || { echo "missing gh; run: gh auth login" >&2; exit 1; }
 REPO=$DEST python3 "$ROOT/tools/make-release-manifest.py" --repo "$DEST" --key "$KEY"

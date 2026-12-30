@@ -43,8 +43,9 @@ package is compiled from its upstream release by the recipes in
   `lfs/versions.env`. OmniPM's `.omni.tar.zst` / `/var/lib/omnipkg`
   format is not used by OmniOS. Installed systems update `.omni` packages
   from the signed GitHub release repo (`make publish-repo`; see
-  `docs/PACKAGES.md`). The release also carries a signed `manifest.json` for
-  generation upgrades (`make release-manifest`, `omni upgrade`).
+  `docs/PACKAGES.md`). Plain `omni upgrade` is the **rolling** blanket
+  replace of installed packages; generation moves require the signed
+  manifest explicitly: `omni upgrade --manifest` (`make release-manifest`).
 
 ## Honest scope note
 

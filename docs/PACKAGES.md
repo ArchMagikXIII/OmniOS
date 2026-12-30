@@ -59,15 +59,21 @@ normal git tree).
 
 ## Signed generation upgrades
 
+**Plain `omni upgrade` (no flags) is the rolling blanket-replace** of
+installed packages - it is *not* a generation move. Generation moves
+require the signed manifest explicitly (`omni upgrade --manifest`); the
+trigger is the signed `manifest.json`, which is published last.
+
 With an OmniPM that has the upgrade command, installed systems can move
 from generation N to N+1 using the signed manifest:
 
 ```bash
-sudo omni upgrade --key omnios-release.pub  # trust the release key (once)
-sudo omni upgrade --adopt                   # record current install as gen 0
-sudo omni upgrade --plan                    # show the plan
-sudo omni upgrade -y                        # download, verify, apply
+sudo omni upgrade --manifest --adopt                   # record current install as gen 0
+sudo omni upgrade --manifest --plan                    # show the plan
+sudo omni upgrade --manifest -y                        # download, verify, apply
 ```
+(`--key omnios-release.pub` once, on installs that predate the shipped
+public key in `/etc/omni/keys/`.)
 
 New base images carry the public key in `/etc/omni/keys/`, so `--key` is
 only needed on existing installs. `omni upgrade` reads the HTTPS repo from
@@ -81,7 +87,7 @@ installs the manifest's explicit `install` adds, and applies its explicit
 refused. `omni upgrade --rollback` restores files from the pre-upgrade
 Btrfs snapshot and then the DB/marker; without a snapshot it refuses
 rather than leaving a DB that disagrees with the files on disk.
-The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.57.0 (pinned in `lfs/versions.env` `OMNIPM_COMMIT`). Both
+The OmniOS `OMNIPM_COMMIT` pin is OmniPM 0.57.3 (`0176ba13a2f8e10c42d33b69f209f7c4137e5583`, full hash in `lfs/versions.env` `OMNIPM_COMMIT` - the shortened pin broke string-compare builds; see LIVE-FIXES sec.24). Both
 installers record the shipped generation in `/etc/omni/generation.json`
 (so `omni upgrade --plan` works without `--adopt` on new installs). It has
 the upgrade and repo commands, verifies the signed repo index and
@@ -92,7 +98,7 @@ downloads use unique temporary files, duplicate index entries are
 ignored, cached package hashes are reused during upgrades, and an
 upgrade refuses a manifest whose packages or kernel differ from the
 reviewed plan. An explicit base package install needs `--allow-base`;
-`omni update` and signed `omni upgrade` pass it, so installed base
+`omni update` and `omni upgrade --manifest` pass it, so installed base
 packages can upgrade.
 
 `publish-repo.sh` runs `tools/make-release-manifest.py --check` before

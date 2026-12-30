@@ -125,8 +125,38 @@ unpack_source() { # unpack_source <file> -> $SRCDIR
   esac
 }
 
+stub_fence() { # stub_fence <pkgname>: refuse packing provenance stubs / empty payloads
+  # Fences: (a) a NO_FETCH recipe whose build() is a no-op (converted
+  # provenance stubs - the shipped artifact lives in the canonical repo),
+  # (b) any package reaching pack with no real payload. META_ONLY
+  # dependency-only packages legitimately ship no files and pass.
+  # EXPERIMENTAL alone does not fence a build (explicit builds allowed);
+  # the fence is the empty/no-op payload, per the 2026-12-30 audit.
+  if [[ ${ALLOW_STUB_PACK:-0} == 1 ]]; then return 0; fi
+  if [[ ${META_ONLY:-0} == 1 ]]; then return 0; fi
+  _stub_body=""
+  if declare -F build >/dev/null 2>&1; then
+    _stub_body=$(declare -f build)
+  fi
+  if [[ ${NO_FETCH:-0} == 1 ]] && \
+     { [[ -z $_stub_body ]] || [[ $_stub_body =~ \{\ *:\ *\} ]] || [[ $_stub_body =~ \{\ *true\ *\} ]]; }; then
+    echo "FENCE: refusing to pack NO_FETCH stub $1 (no-op build)" >&2
+    echo "       converted artifacts belong to the canonical repo, not recipe builds;" >&2
+    echo "       set ALLOW_STUB_PACK=1 only for an intentional provenance stub." >&2
+    return 1
+  fi
+  local payload
+  payload=$(find "$DESTDIR" -mindepth 1 ! -name '.PKGINFO' ! -name '.INSTALL' -print -quit 2>/dev/null)
+  if [[ -z $payload ]]; then
+    echo "FENCE: refusing to pack empty payload for $1" >&2
+    echo "       set ALLOW_STUB_PACK=1 only deliberately." >&2
+    return 1
+  fi
+}
+
 pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.omni
   mkdir -p "$REPO" "$DESTDIR"
+  stub_fence "${PKGNAME:-unknown}"
   # All base packages are .omni packages now (lfs/base-pkg.sh). A base-built
   # package wins over a recipe with the same name (glib, pam, pcre2).
   if [[ -f $REPO/base-packages.tsv ]] && \
@@ -181,6 +211,7 @@ run_build() { # run_build <recipe-file>
   # shellcheck disable=SC1090
   . "$recipe"
   DESTDIR="$WORK/stage/$PKGNAME"; rm -rf "$DESTDIR"; mkdir -p "$DESTDIR"
+  stub_fence "${PKGNAME:-unknown}"
   if [[ ${META_ONLY:-0} == 1 ]]; then
     echo "==> meta package $PKGNAME (depends: ${DEPENDS:-})"
   elif [[ ${NO_FETCH:-0} == 1 ]]; then

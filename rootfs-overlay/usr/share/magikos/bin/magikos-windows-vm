@@ -159,13 +159,12 @@ EOF
     USERNAME="docker"
   fi
 
-  PASSWORD=$(gum input --placeholder="Password (Press enter to use default: admin)" --password --header="Enter Windows password:")
+  PASSWORD=$(gum input --password --header="Enter Windows password (required):")
   if [[ -z $PASSWORD ]]; then
-    PASSWORD="admin"
-    PASSWORD_DISPLAY="(default)"
-  else
-    PASSWORD_DISPLAY="(user-defined)"
+    echo "Windows password is required; refusing the old hardcoded default."
+    exit 1
   fi
+  PASSWORD_DISPLAY="(user-defined)"
 
   # Display configuration summary
   gum style \

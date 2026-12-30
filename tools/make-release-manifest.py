@@ -33,6 +33,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -326,11 +327,33 @@ def check_repo(repo: Path, pubkey: Path) -> int:
     ):
         fail("manifest 'remove' must be a list of package names")
     kernel = manifest.get("kernel")
-    if not isinstance(kernel, dict) or not kernel.get("version") or not kernel.get("package"):
-        fail(
-            "manifest.json lacks kernel {version, package}; "
-            "re-run: make release-manifest"
-        )
+    if kernel is not None:
+        if not isinstance(kernel, dict) or not kernel.get("version") or not kernel.get("package"):
+            fail(
+                "manifest.json kernel lacks {version, package}; "
+                "re-run: make release-manifest"
+            )
+        _ksha = str(kernel.get("sha256") or "")
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", _ksha):
+            fail(
+                "manifest.json kernel.sha256 is not a 64-hex digest "
+                f"({_ksha!r}); OmniPM would reject this manifest. "
+                "re-run: make release-manifest"
+            )
+        # The digest must match the kernel package actually in the repo.
+        _kpkg = str(kernel.get("package") or "")
+        _expect = None
+        for _fn, _dg in index_hashes.items():
+            if _fn.startswith(_kpkg + "-"):
+                _expect = _dg
+                break
+        if _expect is not None and _ksha.lower() != _expect:
+            fail(f"manifest kernel.sha256 mismatch for {_kpkg}: {_ksha} != {_expect}")
+        if _expect is None:
+            fail(
+                f"manifest kernel package {_kpkg!r} is not in the repo catalog; "
+                "re-run: make release-manifest"
+            )
     if not str(manifest.get("min_omnipm_version") or "").strip():
         fail(
             "manifest.json lacks min_omnipm_version; re-run: make release-manifest "
@@ -452,6 +475,29 @@ def main() -> int:
         fail(f"package(s) listed in both --install and --remove: {overlap}")
 
     linux_ver = versions_value("LINUX_VER")
+    # Kernel identity: the manifest kernel.sha256 must be a real digest
+    # (OmniPM's validator rejects empty strings). Use the digest of the
+    # kernel .omni actually in this repo when present; otherwise omit
+    # the kernel block entirely (a sha we cannot verify is worse than
+    # none - the validator accepts kernel=None).
+    kernel_block = None
+    if linux_ver:
+        _kname = "kernel-cachyos"
+        _kfile = None
+        for _fn, _dg in index_rows:
+            _nm = _fn[:-5] if _fn.endswith(".omni") else _fn
+            if _nm.startswith(_kname + "-"):
+                _kfile, _ksha = _fn, _dg
+                break
+        if _kfile:
+            kernel_block = {"version": linux_ver, "package": _kname, "sha256": _ksha}
+        else:
+            # Fall back to the base kernel package name with its real
+            # digest if linux-omnios is somehow in the catalog.
+            for _fn, _dg in index_rows:
+                if _fn.startswith("linux-omnios"):
+                    kernel_block = {"version": linux_ver, "package": "linux-omnios", "sha256": _dg}
+                    break
     manifest = {
         "generation": generation,
         "omnios_commit": args.commit.strip(),
@@ -460,10 +506,7 @@ def main() -> int:
         "config_version": versions_value("CONFIG_VERSION") or "1",
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "previous_generation": previous_generation,
-        "kernel": (
-            {"version": linux_ver, "package": "linux-omnios", "sha256": ""}
-            if linux_ver else None
-        ),
+        "kernel": kernel_block,
         "install": install_names,
         "remove": remove_names,
         "packages": packages,

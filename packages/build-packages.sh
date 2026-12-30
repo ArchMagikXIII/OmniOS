@@ -47,7 +47,7 @@ shadow sqlite sudo systemd tar texinfo tzdata util-linux wget
 wpa_supplicant xz zlib zstd""".split())
     # Dogfood fallback must cover every name in lfs/base-packages.list
     # deps now need (meson->ninja was the first miss); keep in sync there.
-deps, experimental, provides = {}, set(), {}
+deps, experimental, provides, no_fetch = {}, set(), {}, set()
 for entry in os.listdir(recipes):
     if not entry.endswith(".recipe"):
         continue
@@ -62,6 +62,8 @@ for entry in os.listdir(recipes):
             provides.setdefault(_prov.split("=")[0], name)
     if re.search(r'^EXPERIMENTAL=1', text, re.M):
         experimental.add(name)
+    if re.search(r'^NO_FETCH=1', text, re.M):
+        no_fetch.add(name)
 # Compatibility provides emitted by base packages (see lfs/base-pkg.sh
 # base_pack): systemd provides udev, gcc provides libstdc++/libgcc_s.
 # Converted packages depend on those bare names from other distros.
@@ -101,6 +103,9 @@ def visit(name, stack):
 for name in sorted(deps, key=key):
     if name not in experimental:
         visit(name, [])
+_stubs = sorted(n for n in order if n in no_fetch)
+if _stubs:
+    print('STUBS_IN_CLOSURE: ' + ' '.join(_stubs), file=sys.stderr)
 print("\n".join(order))
 PY
 )
@@ -161,6 +166,10 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
     ln -sfn /proc/self/fd/2 "$OMNIOS_BUILD_CHROOT/dev/stderr"
   fi
   for n in "${names[@]}"; do
+    if [[ ${ALLOW_STUB_PACK:-0} != 1 ]] && grep -q '^NO_FETCH=1' "$HERE/recipes/$n.recipe" 2>/dev/null && grep -qE '^build\(\) \{ :; \}' "$HERE/recipes/$n.recipe" 2>/dev/null; then
+      echo "==> dogfood: skipping NO_FETCH stub $n (canonical converted artifact)" >&2
+      continue
+    fi
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/env -i PATH=/usr/bin:/usr/sbin TERM="$TERM" \
       CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt GIT_SSL_CAINFO=/etc/ssl/certs/ca-certificates.crt \
       MAKEFLAGS="$MAKEFLAGS" WORK=/tmp/omnios-packages/work REPO=/tmp/omnios-packages/repo \
@@ -182,6 +191,11 @@ fi
 for n in "${names[@]}"; do
   r="$HERE/recipes/$n.recipe"
   [[ -f $r ]] || { echo "no recipe: $n ($r)" >&2; exit 1; }
+  if [[ ${ALLOW_STUB_PACK:-0} != 1 ]] && grep -q '^NO_FETCH=1' "$r" && grep -qE '^build\(\) \{ :; \}' "$r"; then
+    echo "FENCE: refusing to build NO_FETCH stub $n (converted artifact lives in the canonical repo)" >&2
+    echo "       set ALLOW_STUB_PACK=1 to pack a provenance stub deliberately." >&2
+    exit 1
+  fi
   run_build "$r"
 done
 index_repo

@@ -788,3 +788,29 @@ Logo size bump (same day): config width 40x20 -> 80x26 cells
 that renders large and clear, filling the left column height
 matched to the 31-line module block. Verified in a fresh
 kitty screenshot.
+
+## 24. New deep audit applied (2026-12-30 evening)
+
+Applied `~/Downloads/omnios-deep-audit-2026-12-30.md` in a safety-scoped
+commit (the audit's own one next step): stub fences (`packages/lib.sh`
+`stub_fence`: no-op NO_FETCH stubs and empty payloads refused unless
+`ALLOW_STUB_PACK=1`; META_ONLY passes; real NO_FETCH local builds -
+omnipm/pipx/omnios-magikos-config/xwayland - still build; explicit
+stub builds + dogfood refuse/skip with STUBS_IN_CLOSURE reporting),
+`make clean` now preserves `work/canonical-repo`, publish-canonical
+no longer harvests Downloads//tmp staging and refuses empty files /
+duplicate pkgnames before signing, full-length OMNIPM_COMMIT pin
+restored (short pin broke string-compare base/omnipm builds),
+PKGVER/pyproject/PACKAGES synced to 0.57.3, manifest kernel.sha256 is
+now the real digest of the kernel package in the catalog (or omitted;
+`--check` validates format + catalog match - OmniPM's validator
+rejects empty), MOK password scrubbed from AGENT.md (rotation still
+required; git-history rewrite is the owner's call), Windows-VM
+hardcoded default password fallback removed (now required), swaybg/
+swayidle GIT_COMMIT pinned, 3 http fetches upgraded to https
+(SHA256-pinned), luciole binding guarded, docs corrected (plain
+`omni upgrade` = rolling blanket-replace; only `--manifest` is
+generation mode; PROOF entry added without claiming generation proof).
+Not attempted (audit partials, follow-ups): OmniPM upgrade-logic
+acceptance gaps, Secure Boot on installed systems, lock-autostart
+gaps, kernel boot activation, iris/ANV, unit-enablement triplication.

@@ -51,8 +51,10 @@ validate:
 	bash -n lfs/*.sh packages/*.sh iso/*.sh tools/publish-repo.sh
 	python3 -m py_compile tools/make-release-manifest.py
 	@echo "validate OK"
-# Keep work/keys: it holds the release signing private key (never recreate it
-# casually; a new key breaks trust for every installed system).
+# Keep work/keys (release signing private key - never recreated casually;
+# a new key breaks trust for every installed system) and
+# work/canonical-repo (the canonical converted .omni payloads: they exist
+# only here on this machine and cannot be rebuilt from stub recipes).
 clean:
-	@if [ -d work ]; then find work -mindepth 1 -maxdepth 1 ! -name keys -exec rm -rf {} +; fi
+	@if [ -d work ]; then find work -mindepth 1 -maxdepth 1 ! -name keys ! -name canonical-repo -exec rm -rf {} +; fi
 	rm -rf iso/release iso/releases

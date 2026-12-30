@@ -504,3 +504,17 @@
   this ISO. Do not run `omni upgrade` on bare metal until that proof is
   recorded; `omni update` against the signed index remains the safer
   path.
+
+## 2026-12-30 — deep audit application (LIVE-FIXES sec.24), no new generation proof
+
+- Static audit applied: NO_FETCH stub fences in `packages/lib.sh` /
+  `build-packages.sh`, `make clean` preserves `work/canonical-repo`,
+  publish integrity gate, full-length `OMNIPM_COMMIT` pin restored,
+  manifest kernel `sha256` now a real digest (and `--check` validates
+  it), MOK password scrubbed from `AGENT.md` (rotation still required -
+  history rewrite is the owner's call).
+- Live x360 remains on the rolling update path (`omni update` to gen11/
+  773 canonical packages, commit `9f866dc`); a bare-metal generation
+  proof (`omni upgrade --manifest` adopt + tamper refusal) is still
+  **not recorded** - do not claim one. Plain `omni upgrade` is rolling
+  blanket-replace, not a generation move.
