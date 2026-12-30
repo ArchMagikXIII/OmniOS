@@ -617,3 +617,51 @@ the local repo restored the base libraries and ownership.
 - `sudo omni install https://github.com/maximeallanic/upower.git` failed
   before install (pkg-config lacked /usr/lib64 and used a fork); use the
   official source recipe above, not the fork or Debian conversion.
+
+## Audit 10 / Quickshell crash fix (2026-12-30 00:57)
+
+- **Symptom:** Quickshell segfaulted every time a `PanelWindow` was hidden
+  (most visible with the polkit password dialog: auth completed, shell died
+  with SIGSEGV at `libQt6Quick.so.6.8.3[0x2c9d12]` in
+  `QQuickWindowPrivate::~QQuickWindowPrivate`). Also happened on menu/panel
+  close. `magikos-shell`/polkit continued working because the shell
+  relaunches after the crash.
+- **Root cause:** ABI mismatch between installed Qt libraries and headers.
+  `qt6-declarative-6.8.3.omni` in `/opt/omnios/repo` was built on
+  2026-12-21 against qt6-base headers with `FEATURE_vulkan=OFF`; the live
+  qt6-base (rebuilt later with `-DFEATURE_vulkan=ON`) gives `QWindowPrivate`
+  an extra 8-byte `vulkanInstance` member. Quickshell (and its headers)
+  computed `QQuickWindowPrivate::updatesEnabled` at 0x398, while the stale
+  `libQt6Quick.so.6.8.3` put `windowPaletteRef` there. Quickshell's write
+  set bit 3 of that pointer to 8; hiding the window deleted the window and
+  crashed dereferencing 8 in the destructor. Any Qt private-header user could
+  hit this.
+- **Fix live:** rebuilt `qt6-declarative` and `quickshell` from the current
+  recipes with `packages/build-packages.sh qt6-declarative quickshell`
+  (now `QQuickWindowPrivate::init` stores `contentItem` at 0x198 /
+  `deliveryAgent` at 0x1a8, matching headers), then tar-installed both
+  `.omni` files as root (`--exclude=./.PKGINFO`) + `ldconfig`.
+  Rebuilt packages in `work/repo/`:
+  `qt6-declarative-6.8.3.omni` sha256
+  `5f029e224c0836d3cd23709bb4827a91fadd46be1f4c84fe5857020b5aa39bbb`,
+  `quickshell-0.3.2.omni` sha256
+  `7b71d07649c7c105123f8207db935666455a84f4ede11cd9d40056553a6c0554`.
+- **Verified:** minimal `PanelWindow` show/hide test in a nested headless
+  sway exits 0 with no crash; live shell stayed on the same PID after
+  toggling the menu panel open/closed; no new `quickshell` coredumps.
+- **TODO (needs signing key, not on this machine):** publish rebuilt
+  `qt6-declarative` and `quickshell` into the signed repo (and update
+  `manifest.json`/`index.txt.sig`). `/opt/omnios/repo` still has the stale
+  2026-12-21 `.omni` packages (qt6-declarative sha256 prefix `800905e6`,
+  quickshell `47d6b748`). The published GitHub `repo` release (2026-12-25)
+  is ALSO broken: its `qt6-declarative-6.8.3.omni` (`03bab9bd`) still has
+  `QQuickWindowPrivate::init` at contentItem 0x190 (Vulkan off) while its
+  `quickshell-0.3.2.omni` (`ee227e83`) writes `updatesEnabled` at 0x398;
+  its `qt6-base` has Vulkan on (QWindowPrivate size 0x188). So a fresh
+  install/rolling update from the repo reintroduces the crash until
+  `qt6-declarative` + `quickshell` are rebuilt and the signed repo is
+  republished (`make release-manifest` + `tools/publish-repo.sh`; release
+  private key is not in `work/keys/` on this machine, and `gh` is absent).
+  Other Qt modules do not include QtGui/QtQuick private window headers
+  (checked: qt6-wayland, qt6-svg, qt6-shadertools, qt6-tools), except
+  qt6-declarative's own rebuild (done) and quickshell (done).
