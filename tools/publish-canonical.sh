@@ -24,43 +24,51 @@ for d in "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HO
     cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
   done
 done
-# Root-owned converted artifacts (0600) in /root cache + /tmp fixes:
+# No /tmp harvest: staging dirs under /tmp are ephemeral and last-writer
+# wins there (2026-12-30b). Repacked fixes (sway/kitty/gstreamer) are
+# already canonical DEST artifacts - restaging must not overwrite them;
+# copy a fixed rebuild in by hand if one is ever produced.
+# Root-owned converted artifacts (0600) in /root cache:
 if command -v pkexec >/dev/null && [ -d /root/.cache/omnipkg/arch-downloads ]; then
   pkexec sh -c "cp -f /root/.cache/omnipkg/arch-downloads/*.omni /root/.cache/omnipkg/omnios-deps/*.omni '$DEST'/ 2>/dev/null; chmod 644 '$DEST'/*.omni 2>/dev/null; true" || true
 fi
-for f in /tmp/opencode/xwout/*.omni; do
-  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
-done
-# Repacked sway (guarded setcap) must win over the raw Arch conversion:
-[ -f /tmp/opencode/sway-1.12-fixed.omni ] && cp -f /tmp/opencode/sway-1.12-fixed.omni "$DEST/sway-1_1.12-4.1.omni" 2>/dev/null && chmod 644 "$DEST/sway-1_1.12-4.1.omni" 2>/dev/null || true
-# Guarded-setcap gstreamer repack must win over the raw Arch conversion:
-[ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
-# Repacked kitty (bin symlink fix) must win over raw conversion:
-[ -f /tmp/opencode/kitty-0.39.1-fixed.omni ] && cp -f /tmp/opencode/kitty-0.39.1-fixed.omni "$DEST/kitty-0.39.1.omni" 2>/dev/null && chmod 644 "$DEST/kitty-0.39.1.omni" 2>/dev/null || true
 rm -f "$DEST/sway-1.10.1.omni" "$DEST/libdisplay-info-0.2.0.omni"
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
-# Soname shims + base stamps rebuilt in an audit (sec.10); stage if present:
-pkexec sh -c 'chmod 644 /tmp/opencode/sonashims/*.omni 2>/dev/null; true' >/dev/null 2>&1 || true
-for f in /tmp/opencode/sonashims/*soname*.omni /tmp/opencode/sonashims/*-base.omni; do
-  [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
-done
+# Soname shims/base stamps are canonical DEST artifacts (sec.10); not re-harvested from /tmp.
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
+# Integrity gate (runs on EVERY path including --stage/--check):
+# refuse zero-byte files, empty-payload .omni (a non-empty tar whose
+# only member is .PKGINFO - passes -s but ships nothing), and duplicate
+# pkgnames by .PKGINFO pkgname (filename parsing is unreliable:
+# kernel-cachyos-7.3.9-1 has dashes in both name and version).
+integrity_gate() {
+  local f n dup
+  for f in "$DEST"/*.omni; do
+    [[ -f $f ]] || continue
+    [[ -s $f ]] || { echo "FENCE: refusing empty artifact: $f" >&2; return 1; }
+    # .PKGINFO member name varies (./.PKGINFO vs .PKGINFO) by origin.
+    n=$(tar --zstd -xOf "$f" ./.PKGINFO .PKGINFO 2>/dev/null | sed -n 's/^pkgname=//p' | head -1)
+    [[ -n $n ]] || { echo "FENCE: artifact lacks .PKGINFO pkgname: $f" >&2; return 1; }
+    # Empty-payload refusal, with a metadata-only allowlist: meta-*
+    # dependency packages, ca-certificates (scriptlet-only payload by
+    # design) and converted compatibility shims legitimately ship no
+    # files. Keep this list explicit - everything else must carry a
+    # real payload.
+    case "$n" in
+      meta-*|ca-certificates|*session-manager*|*soname*|*-base) : ;;  # allowlisted metadata-only
+      *)
+        if ! tar --zstd -tf "$f" 2>/dev/null | grep -qvE '^\./?\.?PKGINFO$|^\./?\.?INSTALL$|^\./$'; then
+          echo "FENCE: refusing empty-payload artifact (metadata only): $f" >&2
+          return 1
+        fi ;;
+    esac
+    echo "$n $f"
+  done | sort | awk '{ c[$1]++; files[$1]=files[$1]"\n  "$2 } END { bad=0; for (k in c) if (c[k]>1) { print "FENCE: duplicate pkgname " k ":" files[k] > "/dev/stderr"; bad=1 } exit bad }'
+}
+integrity_gate || { echo "Dedupe/fix canonical staging, then re-run." >&2; exit 1; }
 [[ ${1:-} == --stage ]] && { echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"; exit 0; }
 [[ ${1:-} == --check ]] && { python3 "$ROOT/tools/audit-system-vs-repo.py"; exit $?; }
-# Integrity gate: refuse empty files and duplicate pkgname versions
-# (a duplicate pkgname breaks make-release-manifest signing downstream;
-# catch it here with the file names before anything is signed/uploaded).
-for f in "$DEST"/*.omni; do
-  [[ -s $f ]] || { echo "FENCE: refusing to publish empty artifact: $f" >&2; exit 1; }
-done
-_dup=$(ls "$DEST"/*.omni 2>/dev/null | sed -E 's/-([0-9][^-]*)\.omni$//' | sort | uniq -d)
-if [[ -n $_dup ]]; then
-  echo "FENCE: duplicate package names in canonical staging:" >&2
-  for d in $_dup; do ls "$DEST/$d"-*.omni; done >&2
-  echo "Dedupe by live/canonical version, then re-run." >&2
-  exit 1
-fi
 [[ -s $KEY ]] || { echo "missing signing key: $KEY (restore from backup)" >&2; exit 1; }
 command -v gh >/dev/null || { echo "missing gh; run: gh auth login" >&2; exit 1; }
 REPO=$DEST python3 "$ROOT/tools/make-release-manifest.py" --repo "$DEST" --key "$KEY"

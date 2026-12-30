@@ -518,3 +518,24 @@
   proof (`omni upgrade --manifest` adopt + tamper refusal) is still
   **not recorded** - do not claim one. Plain `omni upgrade` is rolling
   blanket-replace, not a generation move.
+
+## 2026-12-30 (evening) — main desktop install (no generation-move proof yet)
+
+- **Machine:** MSI MS-7C91 desktop (this install), hostname `omnios`,
+  OmniOS 0.1.0. Not the x360 - the x360 entries below are historical.
+- **Boot today:** Linux 7.4.0-rc5-2-cachyos-rc (kernel-cachyos-rc from
+  the canonical repo), i915 active, dual AMD VGA (RX 470 Ellesmere +
+  RX 6700 XT Navi 22), enp42s0 up on 192.168.1.76 with IPv6.
+- **Generation state:** `/etc/omni/generation.json` records generation
+  24 (kernel 6.12.8 LFS pin, omnios_commit 1b7c644, installed
+  2026-12-30T04:24Z) - written by the installer, i.e. the shipped-gen
+  marker works. NOTE the recorded kernel is the LFS pin label, not the
+  booting cachyos-rc kernel (see sec.25 manifest kernel fix).
+- **Generation upgrade:** NOT proven. `omni upgrade --manifest --plan`
+  against the published gen12 manifest refuses cleanly ("refusing
+  generation downgrade from 24 to 12") - the downgrade guard works,
+  but no adopt/apply/reboot/tamper cycle has been run. Do not treat
+  gen24-as-shipped as a generation-move proof.
+- **ISO hash:** not recorded (no iso/release/*.iso on this machine;
+  install predates this proof entry). Record it next ISO build.
+- Daily path remains `omni update` on the signed index (gen12/773).

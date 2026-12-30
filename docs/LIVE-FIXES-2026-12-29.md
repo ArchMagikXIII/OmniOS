@@ -814,3 +814,26 @@ generation mode; PROOF entry added without claiming generation proof).
 Not attempted (audit partials, follow-ups): OmniPM upgrade-logic
 acceptance gaps, Secure Boot on installed systems, lock-autostart
 gaps, kernel boot activation, iris/ANV, unit-enablement triplication.
+
+## 25. Re-audit 2026-12-30b applied (evening)
+
+Fence regression fixed by splitting it: `stub_fence` (pre-build,
+shape only - NO_FETCH no-op detection) vs `pack_fence` (pack-time,
+payload emptiness) in `packages/lib.sh`. Proven both ways: real
+recipe `scdoc` builds and packs a real payload; stub `7zip` refuses
+pre-build. Publish gate hardened: runs on --stage/--check too,
+duplicate detection by .PKGINFO pkgname (filename regex missed
+dashed names like kernel-cachyos), empty-payload refusal with an
+explicit metadata-only allowlist (meta-*, ca-certificates, session
+shims), .PKGINFO member-name variants handled, and all /tmp harvests
+removed (repacked sway/kitty/gstreamer are canonical DEST artifacts;
+restaging no longer overwrites them). Manifest kernel identity now
+uses the kernel package's own .PKGINFO version (7.3.9-1) instead of
+the LFS LINUX_VER pin (6.12.8) it was labelling - generation state
+records this field, so the mismatch mattered. Main-desktop proof
+recorded in docs/PROOF.md (MS-7C91, i915 + dual AMD, kernel
+7.4.0-rc5-2-cachyos-rc booting today, network up; gen24 in
+/etc/omni/generation.json from installer - generation upgrade itself
+still unproven: --manifest --plan refuses 24->12 downgrade, which is
+the safety working). MOK rotation still outstanding (user action);
+history scrub remains the owner's call.

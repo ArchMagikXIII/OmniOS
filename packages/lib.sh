@@ -125,21 +125,41 @@ unpack_source() { # unpack_source <file> -> $SRCDIR
   esac
 }
 
-stub_fence() { # stub_fence <pkgname>: refuse packing provenance stubs / empty payloads
-  # Fences: (a) a NO_FETCH recipe whose build() is a no-op (converted
-  # provenance stubs - the shipped artifact lives in the canonical repo),
-  # (b) any package reaching pack with no real payload. META_ONLY
-  # dependency-only packages legitimately ship no files and pass.
-  # EXPERIMENTAL alone does not fence a build (explicit builds allowed);
-  # the fence is the empty/no-op payload, per the 2026-12-30 audit.
+_stub_shape() { # _stub_shape: true when this recipe is a provenance stub
+  # A NO_FETCH recipe whose build() is a no-op (or absent): the shipped
+  # .omni is a converted artifact kept in the canonical repo, and
+  # packing the empty payload would destroy it. Real NO_FETCH builds
+  # (local payloads: omnipm, pipx, omnios-magikos-config, xwayland)
+  # have a real build() and are not stubs.
+  [[ ${NO_FETCH:-0} == 1 ]] || return 1
+  local _body=""
+  declare -F build >/dev/null 2>&1 && _body=$(declare -f build)
+  [[ -z $_body ]] && return 0
+  [[ $_body =~ \{\ *:\ *\} ]] || [[ $_body =~ \{\ *true\ *\} ]]
+}
+stub_fence() { # stub_fence <pkgname>: pre-build fence (shape only)
+  # Called in run_build before build() runs: refuses provenance stubs
+  # early, before any fetch/build work. MUST NOT check payload here -
+  # DESTDIR is empty at this point and every real recipe would fail
+  # (the 2026-12-30b regression). Payload emptiness is the pack-time
+  # fence in pack_fence(). META_ONLY propagates dep-only packages and
+  # passes; EXPERIMENTAL alone never fences a build.
   if [[ ${ALLOW_STUB_PACK:-0} == 1 ]]; then return 0; fi
   if [[ ${META_ONLY:-0} == 1 ]]; then return 0; fi
-  _stub_body=""
-  if declare -F build >/dev/null 2>&1; then
-    _stub_body=$(declare -f build)
+  if _stub_shape; then
+    echo "FENCE: refusing to build NO_FETCH stub $1 (no-op build)" >&2
+    echo "       converted artifacts belong to the canonical repo, not recipe builds;" >&2
+    echo "       set ALLOW_STUB_PACK=1 only for an intentional provenance stub." >&2
+    return 1
   fi
-  if [[ ${NO_FETCH:-0} == 1 ]] && \
-     { [[ -z $_stub_body ]] || [[ $_stub_body =~ \{\ *:\ *\} ]] || [[ $_stub_body =~ \{\ *true\ *\} ]]; }; then
+}
+pack_fence() { # pack_fence <pkgname>: pack-time fence (payload)
+  # Called in pack_omni after build() has populated DESTDIR: refuses
+  # provenance stubs and any package with no real payload beyond the
+  # .PKGINFO/.INSTALL metadata. META_ONLY passes (no files by design).
+  if [[ ${ALLOW_STUB_PACK:-0} == 1 ]]; then return 0; fi
+  if [[ ${META_ONLY:-0} == 1 ]]; then return 0; fi
+  if _stub_shape; then
     echo "FENCE: refusing to pack NO_FETCH stub $1 (no-op build)" >&2
     echo "       converted artifacts belong to the canonical repo, not recipe builds;" >&2
     echo "       set ALLOW_STUB_PACK=1 only for an intentional provenance stub." >&2
@@ -156,7 +176,7 @@ stub_fence() { # stub_fence <pkgname>: refuse packing provenance stubs / empty p
 
 pack_omni() { # pack_omni: DESTDIR + .PKGINFO (+optional .INSTALL) -> $REPO/*.omni
   mkdir -p "$REPO" "$DESTDIR"
-  stub_fence "${PKGNAME:-unknown}"
+  pack_fence "${PKGNAME:-unknown}"
   # All base packages are .omni packages now (lfs/base-pkg.sh). A base-built
   # package wins over a recipe with the same name (glib, pam, pcre2).
   if [[ -f $REPO/base-packages.tsv ]] && \

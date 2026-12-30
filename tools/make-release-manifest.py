@@ -490,7 +490,12 @@ def main() -> int:
                 _kfile, _ksha = _fn, _dg
                 break
         if _kfile:
-            kernel_block = {"version": linux_ver, "package": _kname, "sha256": _ksha}
+            # Version from the kernel package's own .PKGINFO, not the
+            # LFS LINUX_VER pin: the catalog kernel (kernel-cachyos
+            # 7.3.9-1) is not the 6.12.8 stock kernel, and generation
+            # state records whatever this field says (2026-12-30b).
+            _kver = read_pkginfo(repo / _kfile)["version"] or linux_ver
+            kernel_block = {"version": _kver, "package": _kname, "sha256": _ksha}
         else:
             # Fall back to the base kernel package name with its real
             # digest if linux-omnios is somehow in the catalog.
