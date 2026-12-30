@@ -1,0 +1,7 @@
+PKGNAME=openjpeg2
+PKGVER=2.5.4-1.1
+PKGDESC="An open source JPEG 2000 codec, version 2.5.4 (converted foreign package)"
+DEPENDS="libpng libtiff lcms2 glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

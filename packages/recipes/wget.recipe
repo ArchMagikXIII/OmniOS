@@ -1,0 +1,6 @@
+PKGNAME=wget
+PKGVER=1.24.5
+PKGDESC="OmniOS base package wget (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

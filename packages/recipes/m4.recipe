@@ -1,0 +1,6 @@
+PKGNAME=m4
+PKGVER=1.4.19
+PKGDESC="OmniOS base package m4 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,5 +1,5 @@
 PKGNAME=python3-gobject
-PKGVER=3.58.0.6.fc45-1
+PKGVER=3.58.2-1
 PKGDESC="Python 3 bindings for GObject Introspection "
 DEPENDS="glibc cairo glib python python3-cairo python3-gobject-base"
 EXPERIMENTAL=1

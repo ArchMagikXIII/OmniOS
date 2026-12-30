@@ -1,0 +1,6 @@
+PKGNAME=perl
+PKGVER=5.40.0
+PKGDESC="OmniOS base package perl (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

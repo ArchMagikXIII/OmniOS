@@ -1,0 +1,7 @@
+PKGNAME=libxmlb
+PKGVER=0.3.30-1.1
+PKGDESC="Library to help create and query binary XML blobs (converted foreign package)"
+DEPENDS="glib glibc gcc libstemmer xz zstd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

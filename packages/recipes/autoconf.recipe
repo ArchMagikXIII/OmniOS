@@ -1,0 +1,6 @@
+PKGNAME=autoconf
+PKGVER=2.72
+PKGDESC="OmniOS base package autoconf (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

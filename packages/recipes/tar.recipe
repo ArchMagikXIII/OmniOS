@@ -1,0 +1,6 @@
+PKGNAME=tar
+PKGVER=1.35
+PKGDESC="OmniOS base package tar (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

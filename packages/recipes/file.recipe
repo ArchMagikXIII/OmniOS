@@ -1,0 +1,6 @@
+PKGNAME=file
+PKGVER=5.45
+PKGDESC="OmniOS base package file (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

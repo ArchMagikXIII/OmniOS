@@ -1,0 +1,6 @@
+PKGNAME=systemd
+PKGVER=257.2
+PKGDESC="OmniOS base package systemd (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

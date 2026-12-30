@@ -1,5 +1,5 @@
 PKGNAME=python3-desktop-entry-lib
-PKGVER=5.0.5.fc45-1
+PKGVER=5.0-1
 PKGDESC="Library for working with .desktop files "
 DEPENDS="python"
 EXPERIMENTAL=1

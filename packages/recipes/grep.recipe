@@ -1,0 +1,6 @@
+PKGNAME=grep
+PKGVER=3.11
+PKGDESC="OmniOS base package grep (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=python-packaging
+PKGVER=26.4-1
+PKGDESC="Core utilities for Python packages (converted foreign package)"
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

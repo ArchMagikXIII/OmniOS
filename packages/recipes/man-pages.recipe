@@ -1,0 +1,6 @@
+PKGNAME=man-pages
+PKGVER=6.9.1
+PKGDESC="OmniOS base package man-pages (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

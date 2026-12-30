@@ -1,0 +1,6 @@
+PKGNAME=pciutils
+PKGVER=3.13.0
+PKGDESC="OmniOS base package pciutils (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

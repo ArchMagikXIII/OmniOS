@@ -1,0 +1,7 @@
+PKGNAME=libquadmath
+PKGVER=16.2.1+r501+g4c5507b1d4e9-2
+PKGDESC="GCC __float128 library (converted foreign package)"
+DEPENDS="glibc gcc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

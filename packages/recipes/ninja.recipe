@@ -1,0 +1,6 @@
+PKGNAME=ninja
+PKGVER=1.12.1
+PKGDESC="OmniOS base package ninja (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=libxml2
+PKGVER=2.13.4
+PKGDESC="OmniOS base package libxml2 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

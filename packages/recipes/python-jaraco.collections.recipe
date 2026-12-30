@@ -1,0 +1,7 @@
+PKGNAME=python-jaraco.collections
+PKGVER=5.1.1-1
+PKGDESC="Models and classes to supplement the stdlib 'collections' module. (converted foreign package)"
+DEPENDS="python python-jaraco.text"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

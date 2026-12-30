@@ -1,0 +1,6 @@
+PKGNAME=icu
+PKGVER=76.1
+PKGDESC="OmniOS base package icu (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=libexif
+PKGVER=0.6.26-1.1
+PKGDESC="Library to parse an EXIF file and read the data from those tags (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

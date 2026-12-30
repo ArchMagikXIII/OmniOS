@@ -1,0 +1,7 @@
+PKGNAME=libfribidi0
+PKGVER=1.0.16.1-1
+PKGDESC="Free Implementation of the Unicode BiDi algorithm (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

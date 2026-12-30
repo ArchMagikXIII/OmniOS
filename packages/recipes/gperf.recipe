@@ -1,0 +1,6 @@
+PKGNAME=gperf
+PKGVER=3.1
+PKGDESC="OmniOS base package gperf (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

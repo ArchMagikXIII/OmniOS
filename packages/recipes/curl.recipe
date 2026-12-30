@@ -1,0 +1,6 @@
+PKGNAME=curl
+PKGVER=8.11.1
+PKGDESC="OmniOS base package curl (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=dosfstools
+PKGVER=4.2
+PKGDESC="OmniOS base package dosfstools (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

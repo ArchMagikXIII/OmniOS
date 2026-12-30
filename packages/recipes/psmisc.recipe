@@ -1,0 +1,6 @@
+PKGNAME=psmisc
+PKGVER=23.7
+PKGDESC="OmniOS base package psmisc (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

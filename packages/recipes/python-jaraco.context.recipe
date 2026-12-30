@@ -1,0 +1,7 @@
+PKGNAME=python-jaraco.context
+PKGVER=6.1.2-1
+PKGDESC="Context managers by jaraco (converted foreign package)"
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

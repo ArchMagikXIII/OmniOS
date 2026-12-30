@@ -1,0 +1,7 @@
+PKGNAME=appstream
+PKGVER=1.2.4-1.1
+PKGDESC="Provides a standard for creating app stores across distributions (converted foreign package)"
+DEPENDS="cairo curl fontconfig freetype glib glibc libblake3 libfyaml gcc libstemmer libvips libxml2 libxmlb pango systemd zstd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

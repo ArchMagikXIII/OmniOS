@@ -1,0 +1,6 @@
+PKGNAME=sed
+PKGVER=4.9
+PKGDESC="OmniOS base package sed (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

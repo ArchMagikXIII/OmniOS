@@ -1,0 +1,6 @@
+PKGNAME=duktape
+PKGVER=2.7.0
+PKGDESC="OmniOS base package duktape (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

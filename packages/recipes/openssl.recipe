@@ -1,0 +1,6 @@
+PKGNAME=openssl
+PKGVER=3.4.1
+PKGDESC="OmniOS base package openssl (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

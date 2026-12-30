@@ -1,0 +1,6 @@
+PKGNAME=libcap
+PKGVER=2.75
+PKGDESC="OmniOS base package libcap (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

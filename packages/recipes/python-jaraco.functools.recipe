@@ -1,0 +1,7 @@
+PKGNAME=python-jaraco.functools
+PKGVER=4.2.0-1
+PKGDESC="Functools like those found in stdlib (converted foreign package)"
+DEPENDS="python python-more-itertools"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

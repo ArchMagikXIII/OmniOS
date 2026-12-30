@@ -1,0 +1,7 @@
+PKGNAME=onetbb
+PKGVER=2023.3.0-1.1
+PKGDESC="oneAPI Threading Building Blocks - a high level abstract threading library (converted foreign package)"
+DEPENDS="glibc hwloc gcc libstdc++"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

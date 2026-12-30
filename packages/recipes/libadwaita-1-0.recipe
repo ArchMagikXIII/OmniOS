@@ -1,0 +1,7 @@
+PKGNAME=libadwaita-1-0
+PKGVER=1.7.6.1~deb13u1-1
+PKGDESC="Library with GTK widgets for mobile phones (converted foreign package)"
+DEPENDS="appstream glibc libfribidi0 libglib2.0-0t64 libgraphene-1.0-0 gtk4 libpango-1.0-0"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

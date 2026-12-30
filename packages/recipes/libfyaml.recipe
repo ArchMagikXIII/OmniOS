@@ -1,0 +1,7 @@
+PKGNAME=libfyaml
+PKGVER=0.9.6-3.1
+PKGDESC="Fully feature complete YAML parser and emitter (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

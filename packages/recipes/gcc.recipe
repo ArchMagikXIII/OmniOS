@@ -1,0 +1,6 @@
+PKGNAME=gcc
+PKGVER=14.2.0
+PKGDESC="OmniOS base package gcc (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=libxcrypt
+PKGVER=4.4.38
+PKGDESC="OmniOS base package libxcrypt (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

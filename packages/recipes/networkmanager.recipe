@@ -1,0 +1,6 @@
+PKGNAME=networkmanager
+PKGVER=1.51.4
+PKGDESC="OmniOS base package networkmanager (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

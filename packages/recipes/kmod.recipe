@@ -1,0 +1,6 @@
+PKGNAME=kmod
+PKGVER=34.1
+PKGDESC="OmniOS base package kmod (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

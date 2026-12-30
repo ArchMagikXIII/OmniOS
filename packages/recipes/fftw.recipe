@@ -1,0 +1,7 @@
+PKGNAME=fftw
+PKGVER=3.3.11-1.1
+PKGDESC="A library for computing the discrete Fourier transform (DFT) (converted foreign package)"
+DEPENDS="bash glibc gcc libgomp libquadmath"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

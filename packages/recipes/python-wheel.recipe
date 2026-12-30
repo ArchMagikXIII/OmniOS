@@ -1,0 +1,7 @@
+PKGNAME=python-wheel
+PKGVER=0.48.0-1
+PKGDESC="A built-package format for Python (converted foreign package)"
+DEPENDS="python python-packaging"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

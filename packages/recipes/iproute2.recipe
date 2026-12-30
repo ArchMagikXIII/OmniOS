@@ -1,0 +1,6 @@
+PKGNAME=iproute2
+PKGVER=6.12.0
+PKGDESC="OmniOS base package iproute2 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

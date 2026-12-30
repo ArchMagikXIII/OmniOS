@@ -1,0 +1,7 @@
+PKGNAME=libgirepository
+PKGVER=1.86.0-2.1
+PKGDESC="Introspection system for GObject-based libraries - runtime library (converted foreign package)"
+DEPENDS="glib glibc libffi"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=libcgif
+PKGVER=0.5.4-1.1
+PKGDESC="A fast and lightweight GIF encoding library (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

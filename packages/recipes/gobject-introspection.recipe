@@ -1,0 +1,7 @@
+PKGNAME=gobject-introspection
+PKGVER=1.86.0-2.1
+PKGDESC="Introspection system for GObject-based libraries (converted foreign package)"
+DEPENDS="gobject-introspection-runtime libgirepository glib glibc libffi python python-mako python-markdown python-setuptools"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

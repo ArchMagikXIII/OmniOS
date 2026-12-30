@@ -1,0 +1,7 @@
+PKGNAME=libimagequant
+PKGVER=4.4.1-2
+PKGDESC="Library for high-quality conversion of RGBA images to 8-bit indexed-color (palette) images (converted foreign package)"
+DEPENDS="gcc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

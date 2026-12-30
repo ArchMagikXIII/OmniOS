@@ -1,0 +1,7 @@
+PKGNAME=libgraphene-1.0-0
+PKGVER=1.10.8.5-1
+PKGDESC="library of graphic data types (converted foreign package)"
+DEPENDS="glibc libglib2.0-0t64"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

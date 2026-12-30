@@ -1,0 +1,6 @@
+PKGNAME=libndp
+PKGVER=1.9
+PKGDESC="OmniOS base package libndp (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

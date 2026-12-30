@@ -1,0 +1,6 @@
+PKGNAME=libffi
+PKGVER=3.4.6
+PKGDESC="OmniOS base package libffi (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

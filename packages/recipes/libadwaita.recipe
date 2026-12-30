@@ -1,5 +1,5 @@
 PKGNAME=libadwaita
-PKGVER=1:1.10.0-1
+PKGVER=1:1.10.0-1.1
 PKGDESC="Building blocks for modern adaptive GNOME applications"
 DEPENDS="fribidi glib glibc graphene gtk4 ministream pango"
 EXPERIMENTAL=1

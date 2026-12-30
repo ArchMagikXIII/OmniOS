@@ -1,0 +1,7 @@
+PKGNAME=gobject-introspection-runtime
+PKGVER=1.86.0-2.1
+PKGDESC="Introspection system for GObject-based libraries - runtime (converted foreign package)"
+DEPENDS="libgirepository"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

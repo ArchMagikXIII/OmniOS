@@ -1,0 +1,7 @@
+PKGNAME=hdf5
+PKGVER=2.3.1-1.1
+PKGDESC="General purpose library and file format for storing scientific data (converted foreign package)"
+DEPENDS="bash glibc libaec gcc libgfortran libstdc++ zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

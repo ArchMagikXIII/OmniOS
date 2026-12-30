@@ -1,0 +1,7 @@
+PKGNAME=python-mako
+PKGVER=1.4.3-1
+PKGDESC="A template library written in Python (converted foreign package)"
+DEPENDS="python python-markupsafe"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

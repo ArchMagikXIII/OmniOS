@@ -1,0 +1,6 @@
+PKGNAME=openssh
+PKGVER=9.9p1
+PKGDESC="OmniOS base package openssh (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

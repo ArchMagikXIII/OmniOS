@@ -1,0 +1,7 @@
+PKGNAME=imath
+PKGVER=3.2.3-2.1
+PKGDESC="A C++ and python library of 2D and 3D vector, matrix, and math operations for computer graphics (converted foreign package)"
+DEPENDS="glibc gcc libstdc++"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=hwloc
+PKGVER=2.16.0-1.1
+PKGDESC="Portable Hardware Locality is a portable abstraction of hierarchical architectures (converted foreign package)"
+DEPENDS="glibc libpciaccess ncurses systemd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

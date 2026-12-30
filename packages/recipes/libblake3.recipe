@@ -1,0 +1,7 @@
+PKGNAME=libblake3
+PKGVER=1.8.7-1.1
+PKGDESC="The official C implementation of BLAKE3 (converted foreign package)"
+DEPENDS="glibc gcc onetbb"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

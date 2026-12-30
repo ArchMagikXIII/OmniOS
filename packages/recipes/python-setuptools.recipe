@@ -1,0 +1,7 @@
+PKGNAME=python-setuptools
+PKGVER=1:84.2.1-1
+PKGDESC="Easily download, build, install, upgrade, and uninstall Python packages (converted foreign package)"
+DEPENDS="python python-jaraco.collections python-jaraco.functools python-jaraco.text python-more-itertools python-packaging python-platformdirs python-wheel"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

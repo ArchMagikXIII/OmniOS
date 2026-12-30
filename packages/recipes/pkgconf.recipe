@@ -1,0 +1,6 @@
+PKGNAME=pkgconf
+PKGVER=2.3.0
+PKGDESC="OmniOS base package pkgconf (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

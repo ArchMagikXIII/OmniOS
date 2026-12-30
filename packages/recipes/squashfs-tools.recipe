@@ -1,0 +1,7 @@
+PKGNAME=squashfs-tools
+PKGVER=4.7.5-1.1
+PKGDESC="Tools for squashfs, a highly compressed read-only filesystem for Linux (converted foreign package)"
+DEPENDS="glibc gcc lz4 lzo xz zlib zstd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

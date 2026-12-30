@@ -1,0 +1,6 @@
+PKGNAME=bison
+PKGVER=3.8.2
+PKGDESC="OmniOS base package bison (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

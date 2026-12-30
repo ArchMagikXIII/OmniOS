@@ -1,0 +1,6 @@
+PKGNAME=acl
+PKGVER=2.3.2
+PKGDESC="OmniOS base package acl (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

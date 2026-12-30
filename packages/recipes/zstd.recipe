@@ -1,0 +1,6 @@
+PKGNAME=zstd
+PKGVER=1.5.6
+PKGDESC="OmniOS base package zstd (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

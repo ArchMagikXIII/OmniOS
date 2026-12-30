@@ -1,0 +1,6 @@
+PKGNAME=patch
+PKGVER=2.7.6
+PKGDESC="OmniOS base package patch (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

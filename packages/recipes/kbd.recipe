@@ -1,0 +1,6 @@
+PKGNAME=kbd
+PKGVER=2.7.1
+PKGDESC="OmniOS base package kbd (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

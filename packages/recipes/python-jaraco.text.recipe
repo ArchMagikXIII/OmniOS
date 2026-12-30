@@ -1,0 +1,7 @@
+PKGNAME=python-jaraco.text
+PKGVER=4.0.0-4
+PKGDESC="Module for text manipulation (converted foreign package)"
+DEPENDS="python python-jaraco.functools python-jaraco.context python-autocommand python-more-itertools"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

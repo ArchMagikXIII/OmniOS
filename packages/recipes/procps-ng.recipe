@@ -1,0 +1,6 @@
+PKGNAME=procps-ng
+PKGVER=4.0.4
+PKGDESC="OmniOS base package procps-ng (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

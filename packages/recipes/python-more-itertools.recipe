@@ -1,0 +1,7 @@
+PKGNAME=python-more-itertools
+PKGVER=11.2.1-1
+PKGDESC="More routines for operating on iterables, beyond itertools (converted foreign package)"
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

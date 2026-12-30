@@ -1,0 +1,7 @@
+PKGNAME=python-markdown
+PKGVER=3.11.5-1
+PKGDESC="Python implementation of John Gruber's Markdown (converted foreign package)"
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

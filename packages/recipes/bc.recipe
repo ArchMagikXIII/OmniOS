@@ -1,0 +1,6 @@
+PKGNAME=bc
+PKGVER=1.07.1
+PKGDESC="OmniOS base package bc (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

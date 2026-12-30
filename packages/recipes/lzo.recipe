@@ -1,0 +1,7 @@
+PKGNAME=lzo
+PKGVER=2.10-5.1
+PKGDESC="Portable lossless data compression library (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

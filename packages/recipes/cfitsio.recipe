@@ -1,0 +1,7 @@
+PKGNAME=cfitsio
+PKGVER=1:4.8.0-1.1
+PKGDESC="A library of C and Fortran subroutines for reading and writing data files in FITS (Flexible Image Transport System) data format (converted foreign package)"
+DEPENDS="curl glibc zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=sudo
+PKGVER=1.9.16p2
+PKGDESC="OmniOS base package sudo (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

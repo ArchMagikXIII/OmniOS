@@ -1,0 +1,6 @@
+PKGNAME=findutils
+PKGVER=4.9.0
+PKGDESC="OmniOS base package findutils (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

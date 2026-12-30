@@ -1,0 +1,6 @@
+PKGNAME=gzip
+PKGVER=1.13
+PKGDESC="OmniOS base package gzip (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

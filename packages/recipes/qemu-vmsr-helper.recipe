@@ -1,0 +1,7 @@
+PKGNAME=qemu-vmsr-helper
+PKGVER=11.2.0-1
+PKGDESC="QEMU persistent reservation utility (converted foreign package)"
+DEPENDS="glib gcc glibc gnutls libcap-ng liburing numactl pam qemu-common"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

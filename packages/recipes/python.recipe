@@ -1,0 +1,6 @@
+PKGNAME=python
+PKGVER=3.13.1
+PKGDESC="OmniOS base package python (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

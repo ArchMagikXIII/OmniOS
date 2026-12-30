@@ -1,0 +1,6 @@
+PKGNAME=shadow
+PKGVER=4.16.0
+PKGDESC="OmniOS base package shadow (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

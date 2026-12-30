@@ -1,0 +1,6 @@
+PKGNAME=libarchive
+PKGVER=3.7.7
+PKGDESC="OmniOS base package libarchive (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

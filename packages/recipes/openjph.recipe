@@ -1,0 +1,7 @@
+PKGNAME=openjph
+PKGVER=0.33.0-1.1
+PKGDESC="Open-source implementation of JPEG2000 Part-15 (converted foreign package)"
+DEPENDS="glibc gcc libstdc++ libtiff"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

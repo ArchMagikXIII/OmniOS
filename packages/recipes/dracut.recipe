@@ -1,0 +1,6 @@
+PKGNAME=dracut
+PKGVER=107
+PKGDESC="OmniOS base package dracut (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

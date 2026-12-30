@@ -1,0 +1,6 @@
+PKGNAME=btrfs-progs
+PKGVER=6.12
+PKGDESC="OmniOS base package btrfs-progs (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

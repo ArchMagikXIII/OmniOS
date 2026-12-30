@@ -1,0 +1,6 @@
+PKGNAME=binutils
+PKGVER=2.43.1
+PKGDESC="OmniOS base package binutils (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

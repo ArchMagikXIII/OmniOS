@@ -1,0 +1,7 @@
+PKGNAME=python-markupsafe
+PKGVER=3.0.4-1.1
+PKGDESC="Implements a XML/HTML/XHTML Markup safe string for Python (converted foreign package)"
+DEPENDS="glibc python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

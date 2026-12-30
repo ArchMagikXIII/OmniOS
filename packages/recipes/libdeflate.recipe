@@ -1,0 +1,7 @@
+PKGNAME=libdeflate
+PKGVER=1.26-1.1
+PKGDESC="Heavily optimized library for DEFLATE/zlib/gzip compression and decompression (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

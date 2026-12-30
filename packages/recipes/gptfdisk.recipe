@@ -1,0 +1,6 @@
+PKGNAME=gptfdisk
+PKGVER=1.0.10
+PKGDESC="OmniOS base package gptfdisk (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=diffutils
+PKGVER=3.10
+PKGDESC="OmniOS base package diffutils (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

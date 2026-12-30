@@ -1,0 +1,6 @@
+PKGNAME=jinja2
+PKGVER=3.1.6
+PKGDESC="OmniOS base package jinja2 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

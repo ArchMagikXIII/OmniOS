@@ -1,0 +1,7 @@
+PKGNAME=libgomp
+PKGVER=16.2.1+r501+g4c5507b1d4e9-2
+PKGDESC="OpenMP library shipped by GCC (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

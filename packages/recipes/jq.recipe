@@ -1,0 +1,6 @@
+PKGNAME=jq
+PKGVER=1.7.1
+PKGDESC="OmniOS base package jq (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

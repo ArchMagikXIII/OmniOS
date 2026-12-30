@@ -1,0 +1,6 @@
+PKGNAME=xz
+PKGVER=5.6.3
+PKGDESC="OmniOS base package xz (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

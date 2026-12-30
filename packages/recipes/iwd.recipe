@@ -1,0 +1,6 @@
+PKGNAME=iwd
+PKGVER=2.20
+PKGDESC="OmniOS base package iwd (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

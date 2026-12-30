@@ -1,0 +1,7 @@
+PKGNAME=libmatio
+PKGVER=1.5.30-1.1
+PKGDESC="C library with a fortran 90/95 module interface for reading/writing MATLAB MAT-files (converted foreign package)"
+DEPENDS="glibc hdf5 zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

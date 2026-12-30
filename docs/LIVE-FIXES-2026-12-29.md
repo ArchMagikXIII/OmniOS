@@ -569,3 +569,32 @@ GitHub release assets store Debian tilde-version filenames with
 404). OmniPM `_download_one_package` now falls back to the dot name
 on 404 (v0.57.2, e5ae0ec, 505 tests OK). System site-packages
 resynced. OmniOS pins OMNIPM_COMMIT=e5ae0ec.
+
+## 18. Canonical gen7 published + gearlever Python/typelib saga (2026-12-30)
+
+OmniPM 0.57.2 (e5ae0ec) tilde fallback live. Canonical gen7
+(591 pkgs) published to GitHub repo release; remote manifest
+verified gen7. Parallel gh uploads hit GitHub API rate limits
+(5000/hr) -- publish sequentially or <=2-way parallel, batches
+of ~40 stall on http2; sway alone first worked.
+
+gearlever installed (4.6.2.1-1) but its Fedora python3-gobject
+shipped Python 3.15 modules; system python is 3.13, whose
+sys.path has no dist-packages either. Fixed by building
+PyGObject 3.58.2 from PyPI source against system glib (meson
+-Dtests=false), shipping core GLib/GObject/Gio + Gtk/Adw +
+Graphene/Pango/HarfBuzz/cairo typelibs (Arch gtk4/libadwaita/
+graphene/pango/harfbuzz packages) in /usr/lib64/girepository-1.0
+(system glib searches lib64 only), plus a .pth adding Debian
+/usr/lib/python3/dist-packages (its dbus/requests/xdg builds are
+cpython-313). python3-desktop-entry-lib rebuilt from PyPI wheel.
+github --help now works with libadwaita 1.7.6 (see below).
+
+libadwaita/gtk4 skew is a hard either/or: libadwaita 1.10 (Arch,
+for missioncenter 1.2 needing adw_shortcuts_dialog) needs gtk4
+>=4.24 symbols (gtk_enum_list_item_get_value) absent in system
+gtk4 4.22.5; libadwaita 1.7.6 (Debian, for zenity/gearlever)
+lacks the 1.10 symbols. Both packages now in canonical
+(libadwaita 1:1.10.0-1.1, libadwaita-1-0 1.7.6.1). System left
+on 1.10. Real fix: gtk4 >=4.24 or rebuild libadwaita 1.10
+against gtk4 4.22.5. AUDIT PASS live=565 canonical=783.

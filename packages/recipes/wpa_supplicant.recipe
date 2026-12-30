@@ -1,0 +1,6 @@
+PKGNAME=wpa_supplicant
+PKGVER=2.11
+PKGDESC="OmniOS base package wpa_supplicant (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

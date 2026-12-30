@@ -1,0 +1,6 @@
+PKGNAME=gawk
+PKGVER=5.3.0
+PKGDESC="OmniOS base package gawk (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=attr
+PKGVER=2.5.2
+PKGDESC="OmniOS base package attr (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

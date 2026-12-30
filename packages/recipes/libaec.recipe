@@ -1,0 +1,7 @@
+PKGNAME=libaec
+PKGVER=1.1.8-1.1
+PKGDESC="Adaptive Entropy Coding library (converted foreign package)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

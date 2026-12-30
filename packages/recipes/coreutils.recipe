@@ -1,0 +1,6 @@
+PKGNAME=coreutils
+PKGVER=9.5
+PKGDESC="OmniOS base package coreutils (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

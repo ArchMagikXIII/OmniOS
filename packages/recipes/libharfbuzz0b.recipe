@@ -1,0 +1,7 @@
+PKGNAME=libharfbuzz0b
+PKGVER=10.2.0.1+deb13u1-1
+PKGDESC="OpenType text shaping engine (shared library) (converted foreign package)"
+DEPENDS="glibc freetype libglib2.0-0t64 libgraphite2-3"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

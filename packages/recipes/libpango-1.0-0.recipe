@@ -1,0 +1,7 @@
+PKGNAME=libpango-1.0-0
+PKGVER=1.56.3.1-1
+PKGDESC="Layout and rendering of internationalized text (converted foreign package)"
+DEPENDS="fontconfig glibc libfribidi0 libglib2.0-0t64 libharfbuzz0b libthai0"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

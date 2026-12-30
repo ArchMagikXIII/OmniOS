@@ -1,0 +1,6 @@
+PKGNAME=bash
+PKGVER=5.2.37
+PKGDESC="OmniOS base package bash (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

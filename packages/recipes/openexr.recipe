@@ -1,0 +1,7 @@
+PKGNAME=openexr
+PKGVER=3.5.5-1.1
+PKGDESC="A high dynamic-range image file format library (converted foreign package)"
+DEPENDS="glibc imath libdeflate gcc libstdc++ openjph zstd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

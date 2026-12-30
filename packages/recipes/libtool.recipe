@@ -1,0 +1,6 @@
+PKGNAME=libtool
+PKGVER=2.5.4
+PKGDESC="OmniOS base package libtool (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

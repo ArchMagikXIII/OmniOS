@@ -1,0 +1,7 @@
+PKGNAME=libvips
+PKGVER=8.19.0-1.1
+PKGDESC="A fast image processing library with low memory needs (converted foreign package)"
+DEPENDS="cairo cfitsio expat fftw fontconfig glib glibc highway lcms2 libarchive libcgif libexif gcc libimagequant libjpeg-turbo libmatio libpng libraw librsvg libstdc++ libtiff libwebp openexr openjpeg2 pango zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

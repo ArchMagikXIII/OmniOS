@@ -1,0 +1,6 @@
+PKGNAME=cmake
+PKGVER=3.31.3
+PKGDESC="OmniOS base package cmake (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

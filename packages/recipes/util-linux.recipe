@@ -1,0 +1,6 @@
+PKGNAME=util-linux
+PKGVER=2.40.4
+PKGDESC="OmniOS base package util-linux (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

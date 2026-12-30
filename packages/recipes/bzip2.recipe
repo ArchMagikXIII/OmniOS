@@ -1,0 +1,6 @@
+PKGNAME=bzip2
+PKGVER=1.0.8
+PKGDESC="OmniOS base package bzip2 (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

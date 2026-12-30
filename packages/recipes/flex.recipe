@@ -1,0 +1,6 @@
+PKGNAME=flex
+PKGVER=2.6.4
+PKGDESC="OmniOS base package flex (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=make
+PKGVER=4.4.1
+PKGDESC="OmniOS base package make (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

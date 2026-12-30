@@ -1,0 +1,7 @@
+PKGNAME=python-platformdirs
+PKGVER=4.16.0-1
+PKGDESC="A library to determine platform-specific system directories (converted foreign package)"
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=sqlite
+PKGVER=3480000
+PKGDESC="OmniOS base package sqlite (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,6 @@
+PKGNAME=markupsafe
+PKGVER=3.0.4
+PKGDESC="OmniOS base package markupsafe (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }
