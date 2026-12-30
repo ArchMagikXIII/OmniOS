@@ -1,0 +1,7 @@
+PKGNAME=python3-xdg
+PKGVER=0.28.2-1
+PKGDESC="Python 3 library to access freedesktop.org standards "
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

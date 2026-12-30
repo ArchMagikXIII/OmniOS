@@ -1,0 +1,7 @@
+PKGNAME=python3-requests
+PKGVER=2.32.3+dfsg.5+deb13u1-1
+PKGDESC="elegant and simple HTTP library for Python3, built for human beings "
+DEPENDS="python3-certifi python3-charset-normalizer python3-idna python3-urllib3 python ca-certificates python3-chardet"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

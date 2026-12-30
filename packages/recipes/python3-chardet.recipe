@@ -1,0 +1,7 @@
+PKGNAME=python3-chardet
+PKGVER=5.2.0+dfsg.2-1
+PKGDESC="Universal Character Encoding Detector (Python3) "
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=nvtop
+PKGVER=4.0.0-1.1
+PKGDESC="GPUs process monitoring for AMD, Intel and NVIDIA"
+DEPENDS="ncurses systemd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

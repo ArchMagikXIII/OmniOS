@@ -1,0 +1,7 @@
+PKGNAME=libpixman-1-0
+PKGVER=0.44.0.3-1
+PKGDESC="pixel-manipulation library for X and cairo"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

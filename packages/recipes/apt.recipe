@@ -1,4 +1,5 @@
 PKGNAME=apt
+PROVIDES="libapt-pkg7.0"
 PKGVER=3.3.9-1.1
 PKGDESC="apt (converted foreign package)"
 EXPERIMENTAL=1

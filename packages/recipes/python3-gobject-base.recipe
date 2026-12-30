@@ -1,0 +1,7 @@
+PKGNAME=python3-gobject-base
+PKGVER=3.58.0.6.fc45-1
+PKGDESC="Python 3 bindings for GObject Introspection base package "
+DEPENDS="glibc libffi libgirepository-2.0 glib python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

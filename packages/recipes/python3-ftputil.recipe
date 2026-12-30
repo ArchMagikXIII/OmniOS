@@ -1,0 +1,7 @@
+PKGNAME=python3-ftputil
+PKGVER=5.1.0.1-1
+PKGDESC="high-level FTP client library for Python "
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

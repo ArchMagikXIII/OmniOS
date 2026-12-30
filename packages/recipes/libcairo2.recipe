@@ -1,0 +1,7 @@
+PKGNAME=libcairo2
+PKGVER=1.18.4.1+b1-1
+PKGDESC="Cairo 2D vector graphics library"
+DEPENDS="glibc fontconfig freetype libpixman-1-0 libpng16-16t64 libx11-6 libxcb-render0 libxcb-shm0 libxcb1 libxext6 libxrender1 zlib"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

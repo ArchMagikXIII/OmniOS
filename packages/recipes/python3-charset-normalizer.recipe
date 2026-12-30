@@ -1,0 +1,7 @@
+PKGNAME=python3-charset-normalizer
+PKGVER=3.4.2.1-1
+PKGDESC="charset, encoding and language detection (Python 3) "
+DEPENDS="python glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

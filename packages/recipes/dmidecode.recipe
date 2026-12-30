@@ -1,0 +1,7 @@
+PKGNAME=dmidecode
+PKGVER=3.7-1
+PKGDESC="Desktop Management Interface table related utilities"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

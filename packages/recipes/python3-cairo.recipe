@@ -1,0 +1,7 @@
+PKGNAME=python3-cairo
+PKGVER=1.27.0.2-1
+PKGDESC="Python3 bindings for the Cairo vector graphics library "
+DEPENDS="python glibc libcairo2"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

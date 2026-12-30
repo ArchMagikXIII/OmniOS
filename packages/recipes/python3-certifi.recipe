@@ -1,0 +1,7 @@
+PKGNAME=python3-certifi
+PKGVER=2025.1.31+ds.1-1
+PKGDESC="root certificates for validating SSL certs and verifying TLS hosts (python3) "
+DEPENDS="ca-certificates python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

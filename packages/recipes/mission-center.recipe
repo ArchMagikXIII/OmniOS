@@ -1,0 +1,7 @@
+PKGNAME=mission-center
+PKGVER=1.2.0-1.1
+PKGDESC="Monitor your CPU, Memory, Disk, Network and GPU usage"
+DEPENDS="dconf dmidecode gcc gdk-pixbuf2 glib glibc graphene gtk4 libadwaita mesa nvtop systemd"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -1,0 +1,7 @@
+PKGNAME=python3-dbus
+PKGVER=1.4.0.1-1
+PKGDESC="simple interprocess messaging system (Python 3 interface) "
+DEPENDS="python glibc dbus libglib2.0-0t64"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

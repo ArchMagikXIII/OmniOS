@@ -1,0 +1,7 @@
+PKGNAME=python3-urllib3
+PKGVER=2.3.0.3+deb13u2-1
+PKGDESC="HTTP library with thread-safe connection pooling for Python3 "
+DEPENDS="python"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

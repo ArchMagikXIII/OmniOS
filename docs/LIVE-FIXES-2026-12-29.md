@@ -537,3 +537,27 @@ $mod+Print -> `flameshot full -p ... && wl-copy`. Live +
 default-user bindings.conf, swaymsg reload verified, clipboard
 verified image/png. Default flameshot.ini shipped in
 config/default-user/flameshot/.
+
+## 16. Gearlever/mission-center closure + tilde upload fix (2026-12-30)
+
+Gearlever (Void xbps 4.6.2), mission-center 1.2.0, nvtop, 7zip,
+dmidecode and their python3-* deps installed live but were not in
+canonical. Staged from /root/.cache/omnipkg/xbps-downloads; stub
+recipes added; apt PROVIDES libapt-pkg7.0, glib PROVIDES
+libgirepository-2.0 (both ship those sonames). AUDIT PASS
+live=517 canonical=591.
+
+Gen6 GitHub upload: filenames containing `~` (Debian tilde versions:
+libglib2.0-0t64, libexpat1, libpcre2-8-0, openssl-provider-legacy)
+were uploaded by gh with `~` replaced by `.` on the asset side, so
+omni downloads 404. Fixed by uploading those four under their exact
+tilde names with gh --clobber after the batch; manifest/index keep
+tilde names. sway-1_1.12-4.1.omni itself verifies 200 via urllib
+once uploaded (curl -I 404 is GitHub's asset-name quirk with `_`).
+
+Mission-center warning `posix_spawn_file_actions_addchdir` is a
+false-positive skew warning (glibc 2.44 renames it to _np); the real
+blocker is libadwaita 1.10 vs gtk4 4.22.5:
+`undefined symbol: gtk_enum_list_item_get_value` (also breaks
+zenity). Needs gtk4 >=4.24 or libadwaita rebuilt against 4.22.5;
+tracked, not yet fixed.

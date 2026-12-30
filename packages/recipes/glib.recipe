@@ -1,4 +1,5 @@
 PKGNAME=glib
+PROVIDES="libgirepository-2.0"
 PKGVER=2.84.4
 PKGDESC="GLib utility library (GObject, main loop)"
 SOURCE_URL="https://download.gnome.org/sources/glib/2.84/glib-$PKGVER.tar.xz"

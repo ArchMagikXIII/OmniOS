@@ -1,0 +1,7 @@
+PKGNAME=gearlever
+PKGVER=4.6.2.1-1
+PKGDESC="Manage AppImages with ease "
+DEPENDS="libadwaita python3-dbus python3-gobject python3-xdg python3-requests 7zip python3-ftputil python3-desktop-entry-lib squashfs-tools"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

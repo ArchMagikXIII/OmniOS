@@ -2,6 +2,7 @@ PKGNAME=python3-apt
 PKGVER=3.0.0-1
 PKGDESC="python3-apt (converted foreign package)"
 EXPERIMENTAL=1
+DEPENDS="libapt-pkg7.0"
 NO_FETCH=1
 # Converted foreign package; .omni in canonical repo is the shipped
 # artifact. Stub recipe keeps clean-repo.sh from pruning it and

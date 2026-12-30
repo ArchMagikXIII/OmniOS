@@ -1,0 +1,7 @@
+PKGNAME=7zip
+PKGVER=26.06-1.1
+PKGDESC="File archiver for extremely high compression"
+DEPENDS="busybox gcc libstdc++ glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }
