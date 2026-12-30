@@ -589,3 +589,31 @@ the local repo restored the base libraries and ownership.
   `quickshell` have no missing libs; no failed units except the existing
   at-spi schema failure. Real fix remains source recipes for `upower` and
   `gsettings-desktop-schemas` with a signed build, not Debian conversion.
+
+## UPower + gsettings-desktop-schemas recipes (2026-12-30)
+
+- `packages/recipes/upower.recipe` (NEW): official freedesktop GitLab
+  archive v1.91.6 (SHA256 `a8c255b28c0995606d3a72f9602305691a5c2e6c0b33a2c59ed7d3972318a08c`),
+  meson with `--sysconfdir=/etc --libdir=lib64`, man/gtk-doc off,
+  introspection/idevice disabled, history/statedir=/var/lib/upower,
+  systemd unit + udev/hwdb dirs set. Built `upower-1.91.6.omni` and
+  installed live from the local file; `upower.service` enabled + active,
+  `org.freedesktop.UPower` on the system bus, `upower -d` reports the
+  Logitech G305 mouse. Backup of the pre-install DB:
+  `/var/backups/omnios-upower-install-20261230-004054`.
+- `packages/recipes/gsettings-desktop-schemas.recipe` (NEW): 47.1 tarball
+  (SHA256 `a60204d9c9c0a1b264d6d0d134a38340ba5fc6076a34b84da945d8bfcc7a2815`),
+  meson `-Dintrospection=false`, plus a `scriptlet()` running
+  `glib-compile-schemas /usr/share/glib-2.0/schemas` in post_install and
+  post_upgrade. Built `gsettings-desktop-schemas-47.1.omni`, installed
+  live, schema cache present. Backup:
+  `/var/backups/omnios-gsettings-install-20261230-004304`.
+  `at-spi-dbus-bus.service` now starts and is active; no system or user
+  failed units remain.
+- `meta-magikos` DEPENDS now includes `upower gsettings-desktop-schemas`.
+- `nvidia-utils.recipe` no longer writes `modules-load.d/nvidia.conf`
+  (the conditional `omnios-nvidia-load.service`/script handles module
+  load only on NVIDIA GPU systems); `nvidia.recipe` README text updated.
+- `sudo omni install https://github.com/maximeallanic/upower.git` failed
+  before install (pkg-config lacked /usr/lib64 and used a fork); use the
+  official source recipe above, not the fork or Debian conversion.

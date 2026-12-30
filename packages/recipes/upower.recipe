@@ -1,0 +1,19 @@
+PKGNAME=upower
+PKGVER=1.91.6
+PKGDESC="Power management daemon (UPower) and libupower-glib"
+SOURCE_URL="https://gitlab.freedesktop.org/upower/upower/-/archive/v$PKGVER/upower-v$PKGVER.tar.gz"
+SOURCE_FILE="upower-v$PKGVER.tar.gz"
+SHA256="a8c255b28c0995606d3a72f9602305691a5c2e6c0b33a2c59ed7d3972318a08c"
+DEPENDS="glib libgudev polkit"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --sysconfdir=/etc \
+    --buildtype=release \
+    -Dman=false -Dgtk-doc=false -Dintrospection=disabled \
+    -Didevice=disabled -Dinstalled_tests=false \
+    -Dsystemdsystemunitdir=/usr/lib/systemd/system \
+    -Dudevrulesdir=/usr/lib/udev/rules.d \
+    -Dudevhwdbdir=/usr/lib/udev/hwdb.d \
+    -Dhistorydir=/var/lib/upower -Dstatedir=/var/lib/upower
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

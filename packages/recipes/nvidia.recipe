@@ -15,5 +15,5 @@ build() {
     depmod -b "$DESTDIR" "$(basename "$d")" || true
   done
   mkdir -p "$DESTDIR/usr/share/doc/nvidia"
-  printf 'NVIDIA 620.85.02 open modules (CachyOS prebuilt, signed) for linux-cachyos 7.3.9.\nUserspace: nvidia-utils 620.85.02 (matching set). Load via modules-load.d/nvidia.conf.\n' > "$DESTDIR/usr/share/doc/nvidia/README.omnios"
+  printf 'NVIDIA 620.85.02 open modules (CachyOS prebuilt, signed) for linux-cachyos 7.3.9.\nUserspace: nvidia-utils 620.85.02 (matching set). Loaded conditionally by omnios-nvidia-load.service when an NVIDIA PCI GPU exists.\n' > "$DESTDIR/usr/share/doc/nvidia/README.omnios"
 }

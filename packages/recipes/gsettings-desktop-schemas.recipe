@@ -1,0 +1,23 @@
+PKGNAME=gsettings-desktop-schemas
+PKGVER=47.1
+PKGDESC="Default GSettings schemas for GTK/GNOME applications"
+SOURCE_URL="https://download.gnome.org/sources/gsettings-desktop-schemas/47/gsettings-desktop-schemas-$PKGVER.tar.xz"
+SOURCE_FILE="gsettings-desktop-schemas-$PKGVER.tar.xz"
+SHA256="a60204d9c9c0a1b264d6d0d134a38340ba5fc6076a34b84da945d8bfcc7a2815"
+DEPENDS="glib"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --sysconfdir=/etc \
+    --buildtype=release -Dintrospection=false
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+}
+post_upgrade() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+}
+EOF
+}
