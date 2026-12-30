@@ -12,6 +12,11 @@ for d in "$HOME/Downloads" "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/ar
   [[ -d $d ]] || continue
   for f in "$d"/*.omni; do
     [[ -f $f ]] || continue
+    # Superseded source builds: sway 1.10.1 (no Xwayland) and libdisplay-info
+    # 0.2.0 (.so.2 only) must never re-enter canonical alongside the pinned
+    # converted artifacts (sway 1:1.12-4.1, libdisplay-info 0.4.0-1.1) --
+    # duplicate pkgname breaks make-release-manifest signing. See sec.13.
+    case "$(basename "$f")" in sway-1.10.1.omni|libdisplay-info-0.2.0.omni) continue;; esac
     cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
   done
 done
@@ -28,6 +33,7 @@ done
 [ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
 # Repacked kitty (bin symlink fix) must win over raw conversion:
 [ -f /tmp/opencode/kitty-0.39.1-fixed.omni ] && cp -f /tmp/opencode/kitty-0.39.1-fixed.omni "$DEST/kitty-0.39.1.omni" 2>/dev/null && chmod 644 "$DEST/kitty-0.39.1.omni" 2>/dev/null || true
+rm -f "$DEST/sway-1.10.1.omni" "$DEST/libdisplay-info-0.2.0.omni"
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
 # Soname shims + base stamps rebuilt in an audit (sec.10); stage if present:
