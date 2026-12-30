@@ -568,3 +568,24 @@ Remaining / not fixed:
   "Cannot get the default GSettingsSchemaSource") and `upower` (Quickshell
   and browser log org.freedesktop.UPower ServiceUnknown; preset lists
   upower.service but no unit/binary is shipped). Need recipes + signed build.
+
+## Upower Debian conversion incident (2026-12-30)
+
+`sudo omni install --force upower` tried a cross-distro Debian conversion.
+It replaced base `libblkid.so.1`/`libmount.so.1` (util-linux) and
+`libpcre2-8.so.0` (pcre2), added `libselinux1`, then aborted in the
+converted `libglib2.0-0t64` `pre_install` scriptlet (generated shell syntax
+error, exit 2). UPower itself was NOT installed. Do NOT use cross-distro
+conversion for system libraries or daemons (upower, gsettings-desktop-
+schemas); it can replace base libs and ship unsafe generated scriptlets.
+
+Recovery applied live and verified (backup of DB + replaced libs at
+`/var/backups/omnios-upower-failed-20261230-003309`):
+- `omni install --force -y util-linux` (2.40.4) and `pcre2` (10.44) from
+the local repo restored the base libraries and ownership.
+- Removed converted `libblkid1`, `libmount1`, `libpcre2-8-0`, `libselinux1`;
+  ran `ldconfig`.
+- Verified `omni`, `python3`, `systemctl`, `mount`, `ls`, `sway`, and
+  `quickshell` have no missing libs; no failed units except the existing
+  at-spi schema failure. Real fix remains source recipes for `upower` and
+  `gsettings-desktop-schemas` with a signed build, not Debian conversion.
