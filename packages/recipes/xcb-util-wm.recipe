@@ -1,0 +1,9 @@
+PKGNAME=xcb-util-wm
+PKGVER=0.4.2-2.1
+PKGDESC="Utility libraries for XC Binding - client and window-manager helpers for ICCCM"
+DEPENDS="libxcb glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted from Arch; canonical .omni in work/canonical-repo is the shipped artifact
+# (see docs/LIVE-FIXES-2026-12-29.md). Stub documents dep closure for clean/audit.
+build() { :; }

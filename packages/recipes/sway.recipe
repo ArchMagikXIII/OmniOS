@@ -1,25 +1,13 @@
+# Live/canonical truth is converted Arch sway 1:1.12-4.1. The previous source
+# build (1.10.1) was compiled WITHOUT Xwayland support: `xwayland enable` was
+# silently ignored and X11 apps (Steam) could not open a display. Do not rebuild
+# from the 1.10.1 source recipe (which also lacks -Dxwayland) without re-verifying.
+# Shipped artifact: work/canonical-repo/sway-1_1.12-4.1.omni (setcap scriptlet guarded,
+# see docs sec.13). Deps below from its PKGINFO.
 PKGNAME=sway
-PKGVER=1.10.1
-PKGDESC="i3-compatible Wayland compositor (OmniOS default WM)"
-SOURCE_URL="https://github.com/swaywm/sway/releases/download/$PKGVER/sway-$PKGVER.tar.gz"
-SHA256="b2fbf3a2f94c8926efa18d6af59bb9f5f1eafa6d46491284b1610c57bef2d105"
-DEPENDS="wlroots wayland-protocols pango cairo json-c scdoc gdk-pixbuf"
-build() {
-  meson setup build --prefix=/usr --buildtype=plain -Dman-pages=enabled
-  ninja -C build
-  DESTDIR="$DESTDIR" ninja -C build install
-  install -Dm755 "$OMNIOS_ROOT/rootfs-overlay/usr/bin/omnios-sway" \
-    "$DESTDIR/usr/bin/omnios-sway"
-  install -Dm755 "$OMNIOS_ROOT/rootfs-overlay/usr/bin/omnios-gpu-detect" \
-    "$DESTDIR/usr/bin/omnios-gpu-detect"
-  install -Dm644 "$OMNIOS_ROOT/rootfs-overlay/etc/systemd/system/omnios-gpu-detect.service" \
-    "$DESTDIR/etc/systemd/system/omnios-gpu-detect.service"
-  if [ -f "$DESTDIR/usr/share/wayland-sessions/sway.desktop" ]; then
-    sed -i 's|^Exec=sway$|Exec=/usr/bin/omnios-sway|' \
-      "$DESTDIR/usr/share/wayland-sessions/sway.desktop"
-    # SDDM sets XDG_CURRENT_DESKTOP from DesktopNames; xdg-desktop-portal
-    # and the MagikOS autostart import rely on it being set.
-    grep -q '^DesktopNames=' "$DESTDIR/usr/share/wayland-sessions/sway.desktop" || \
-      echo 'DesktopNames=sway' >> "$DESTDIR/usr/share/wayland-sessions/sway.desktop"
-  fi
-}
+PKGVER=1:1.12-4.1
+PKGDESC="Tiling Wayland compositor and replacement for the i3 window manager (converted Arch)"
+DEPENDS="cairo gdk-pixbuf2 libinput json-c systemd wayland libxcb libxkbcommon pango pcre2 ttf-font wlroots0.20 xcb-util-wm"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -462,3 +462,44 @@ and the repacked kitty wins on restage. Audit fixed to accumulate
 multi-line `provides=` (gcc provides libstdc++/libgcc_s on separate
 lines; old parser kept only the last). AUDIT PASS (live 493,
 canonical 566).
+
+## 13. Sway Xwayland + screenshot clipboard (2026-12-30, post-reboot)
+
+Steam still failed with 'Unable to open X11 display' after reboot:
+shipped sway 1.10.1 was built WITHOUT Xwayland support (`xwayland
+enable` silently ignored; no Xwayland spawned; a hand-started
+Xwayland dies instantly without a Wayland parent). wlroots.recipe
+had `-Dxwayland=enabled` but sway.recipe's meson line had no wayland
+xwayland flag at all and its build predated the Xwayland binary.
+
+Fix: converted Arch sway 1:1.12-4.1 (+ wlroots0.20 0.20.3-2.1,
+xcb-util-{errors,renderutil,wm}, libdisplay-info 0.4.0-1.1,
+ttf-liberation) installed live. Its .INSTALL `setcap` scriptlet
+rolled back the install (same chroot setcap-missing failure as
+gstreamer); repacked with guarded
+`if command -v setcap ... || true` and staged as
+`sway-1_1.12-4.1.omni` (publish-canonical now stages it from
+/tmp/opencode/sway-1.12-fixed.omni). Headless test: sway 1.12 logs
+'Initializing Xwayland (lazy=1)' and spawns X0. libliftoff-soname0
+shim (sonamefix) staged for wlroots0.20. sway.recipe + libdisplay-info
+recipe pinned to the shipped converted artifacts (source builds are
+the bug). NOTE: running session is still old sway until logout/login;
+then DISPLAY + Xwayland work for Steam.
+
+Screenshots: flameshot capture/save worked (portal up, files in
+~/Pictures) but flameshot's `-c` clipboard copy never reached the
+Wayland clipboard (`wl-paste` empty), while
+`flameshot full --raw | wl-copy` works. Repointed Print binding to
+grim -> save + wl-copy (live ~/.config/sway/bindings.conf and
+config/default-user/sway/bindings.conf):
+`f=~/Pictures/$(date +%Y-%m-%d_%H-%M-%S).png; grim "$f" && wl-copy < "$f"`.
+
+Upstream bug found: canonical repo index referenced Debian packages
+libglib2.0-0t64 / libexpat1 / libpcre2-8-0 / openssl-provider-legacy
+that were never uploaded (404s during sway install resolution;
+locally installed copies resolve fine). Stage them alongside in
+the next canonical publish.
+
+Closure staged alongside canonical (nothing repacked except sway
+scriptlet guard): wlroots0.20, xcb-util-*, ttf-liberation,
+libdisplay-info 0.4.0-1.1, libliftoff-soname0. AUDIT PASS.

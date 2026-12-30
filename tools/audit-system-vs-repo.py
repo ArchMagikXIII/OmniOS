@@ -67,6 +67,8 @@ def main():
         name=os.path.basename(f)[:-7]
         if name not in canon_names: continue
         txt=open(f).read(); m=re.search(r'DEPENDS="([^"]*)"',txt)
+        pm=re.search(r'PROVIDES="([^"]*)"',txt)
+        if pm: provides.update(depbase(x) for x in pm.group(1).split())
         for dep in (m.group(1).split() if m else []):
             b=depbase(dep)
             if b and b not in EXEMPT and b not in canon_names and b not in provides and b not in recipes:

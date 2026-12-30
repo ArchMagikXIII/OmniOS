@@ -1,4 +1,5 @@
 PKGNAME=mesa
+PROVIDES="opengl-driver"
 PKGVER=25.0.3
 PKGDESC="OpenGL/GLES/EGL graphics stack (Wayland + X11/GLX for Xwayland) + RADV Vulkan"
 SOURCE_URL="https://mesa3d.org/archive/mesa-$PKGVER.tar.xz"

@@ -1,12 +1,9 @@
+# Live/canonical truth is converted Arch 0.4.0-1.1 (sway 1.12 needs libdisplay-info.so.4;
+# the 0.2.0 source recipe only ships .so.2). Pinned to the shipped converted artifact.
 PKGNAME=libdisplay-info
-PKGVER=0.2.0
-PKGDESC="EDID and DisplayID library (wlroots DRM backend dependency)"
-SOURCE_URL="https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/$PKGVER/downloads/libdisplay-info-$PKGVER.tar.xz"
-SOURCE_FILE="libdisplay-info-$PKGVER.tar.xz"
-SHA256="5a2f002a16f42dd3540c8846f80a90b8f4bdcd067a94b9d2087bc2feae974176"
-DEPENDS="hwdata"
-build() {
-  meson setup build --prefix=/usr --buildtype=plain -Dwerror=false
-  ninja -C build
-  DESTDIR="$DESTDIR" ninja -C build install
-}
+PKGVER=0.4.0-1.1
+PKGDESC="EDID parsing library (converted Arch libdisplay-info; sway 1.12 dep)"
+DEPENDS="glibc"
+EXPERIMENTAL=1
+NO_FETCH=1
+build() { :; }

@@ -22,6 +22,8 @@ fi
 for f in /tmp/opencode/xwout/*.omni; do
   [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
 done
+# Repacked sway (guarded setcap) must win over the raw Arch conversion:
+[ -f /tmp/opencode/sway-1.12-fixed.omni ] && cp -f /tmp/opencode/sway-1.12-fixed.omni "$DEST/sway-1_1.12-4.1.omni" 2>/dev/null && chmod 644 "$DEST/sway-1_1.12-4.1.omni" 2>/dev/null || true
 # Guarded-setcap gstreamer repack must win over the raw Arch conversion:
 [ -f /tmp/opencode/gstreamer-fixed.omni ] && cp -f /tmp/opencode/gstreamer-fixed.omni "$DEST/gstreamer-1.28.10-3.omni" 2>/dev/null || true
 # Repacked kitty (bin symlink fix) must win over raw conversion:
@@ -29,6 +31,7 @@ done
 ( cd "$DEST" && ls *.omni 2>/dev/null | sort > index.txt )
 echo "canonical staged: $(ls "$DEST"/*.omni 2>/dev/null | wc -l) packages in $DEST"
 # Soname shims + base stamps rebuilt in an audit (sec.10); stage if present:
+pkexec sh -c 'chmod 644 /tmp/opencode/sonashims/*.omni 2>/dev/null; true' >/dev/null 2>&1 || true
 for f in /tmp/opencode/sonashims/*soname*.omni /tmp/opencode/sonashims/*-base.omni; do
   [ -f "$f" ] && cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
 done
