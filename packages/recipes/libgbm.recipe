@@ -1,0 +1,10 @@
+PKGNAME=libgbm
+PKGVER=25.0.3
+PKGDESC="mesa ships /usr/lib64/libgbm.so.1; dependency shim (xorg-xwayland)"
+DEPENDS="mesa"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Dependency closure fix (2026-12-30): added alongside canonical
+# packages (none repacked) so fresh installs resolve clean.
+# See docs/LIVE-FIXES-2026-12-29.md sec.11
+build() { :; }

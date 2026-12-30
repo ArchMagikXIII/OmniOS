@@ -1,0 +1,9 @@
+PKGNAME=libglib2.0-0t64
+PKGVER=2.84.4.3~deb13u5-1
+PKGDESC="Converted Debian package (libnotify4 dependency); native glib also present"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Dependency closure fix (2026-12-30): added alongside canonical
+# packages (none repacked) so fresh installs resolve clean.
+# See docs/LIVE-FIXES-2026-12-29.md sec.11
+build() { :; }

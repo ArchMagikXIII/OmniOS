@@ -1,0 +1,10 @@
+PKGNAME=xdg-desktop-permission-store
+PKGVER=1.22.2
+PKGDESC="xdg-desktop-portal ships /usr/lib/xdg-permission-store; dependency shim"
+DEPENDS="xdg-desktop-portal"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Dependency closure fix (2026-12-30): added alongside canonical
+# packages (none repacked) so fresh installs resolve clean.
+# See docs/LIVE-FIXES-2026-12-29.md sec.11
+build() { :; }

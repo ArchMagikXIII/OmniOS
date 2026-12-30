@@ -1,0 +1,10 @@
+PKGNAME=lib32-libgl
+PKGVER=1:26.3.3-1
+PKGDESC="lib32-mesa ships 32-bit GL; dependency shim (steam/lib32-glu/lib32-sdl3/lib32-libva)"
+DEPENDS="lib32-mesa"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Dependency closure fix (2026-12-30): added alongside canonical
+# packages (none repacked) so fresh installs resolve clean.
+# See docs/LIVE-FIXES-2026-12-29.md sec.11
+build() { :; }
