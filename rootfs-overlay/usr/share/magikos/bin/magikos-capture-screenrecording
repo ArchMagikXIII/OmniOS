@@ -177,9 +177,41 @@ start_screenrecording() {
     # keeps ScreenRecording.qml functional on installs that lack it.
     local filename="$OUTPUT_DIR/screenrecording-$(date +'%Y-%m-%d_%H-%M-%S').mp4"
     [[ $WEBCAM == "true" ]] && { magikos-notification-send -u critical -t 3000 "Webcam overlay unavailable in fallback recording"; WEBCAM="false"; }
+    # wf-recorder has a different CLI than gpu-screen-recorder: -o <output>
+    # for the compositor output, -g "X,Y WxH" for a region, and -a[=device]
+    # for a PulseAudio/PipeWire source. Translate the gsr capture_args
+    # ("-w <output> -s <size>", "-w portal", or a region "-w WxH+X+Y") here
+    # instead of passing them through, which wf-recorder would reject.
     local rec_args=(-f "$filename")
-    [[ -n ${capture_args[*]:-} ]] && rec_args+=("${capture_args[@]}")
-    [[ $DESKTOP_AUDIO == "true" || $MICROPHONE_AUDIO == "true" ]] && rec_args+=(--audio)
+    case $target in
+    monitor:*)
+      rec_args+=(-o "${target#monitor:}")
+      ;;
+    portal)
+      : ;; # wf-recorder has no portal backend; record the focused output
+    region:*)
+      local _region="${target#region:}"
+      if [[ $_region =~ ^([0-9]+)x([0-9]+)\+(-?[0-9]+)\+(-?[0-9]+)$ ]]; then
+        rec_args+=(-g "${BASH_REMATCH[3]},${BASH_REMATCH[4]} ${BASH_REMATCH[1]}x${BASH_REMATCH[2]}")
+      else
+        magikos-notification-send -u critical -t 3000 "Screen recording: could not parse capture region"
+        return 1
+      fi
+      ;;
+    esac
+    [[ -n $RESOLUTION && $RESOLUTION != "0x0" ]] && rec_args+=(-r "${RESOLUTION%%x*}")
+    # PulseAudio source names: the desktop mix is the monitor source of the
+    # default sink; the microphone is the default source. wf-recorder's
+    # bare -a uses the default source (mic), so ask explicitly. Optional
+    # second -a is not supported by wf-recorder, so prefer mic when both
+    # are requested.
+    if [[ $MICROPHONE_AUDIO == "true" ]]; then
+      rec_args+=(--audio)
+    elif [[ $DESKTOP_AUDIO == "true" ]]; then
+      local _src=""
+      _src=$(pactl get-default-sink 2>/dev/null)
+      [[ -n $_src ]] && rec_args+=(--audio="${_src}.monitor")
+    fi
     if command -v wf-recorder >/dev/null 2>&1; then
       wf-recorder "${rec_args[@]}" >/dev/null 2>&1 &
     else

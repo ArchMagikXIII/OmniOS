@@ -3,6 +3,10 @@ base-size = 14
 font-family = "JetBrainsMono Nerd Font"
 
 [bar]
+background = "#000000"
+background-alpha = 1.0
+text = "#e6edf3"
+active = "#ff7a93"
 size-horizontal = 28
 scale-with-font = false
 icon-slot = 30

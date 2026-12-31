@@ -1,0 +1,18 @@
+PKGNAME=leptonica
+PKGVER=1.74.3
+PKGDESC="Image processing library for Tesseract OCR"
+SOURCE_URL="https://github.com/DanBloomberg/leptonica/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="v$PKGVER.tar.gz"
+SHA256="ecac45d17e03eca2e6ea0935f58473184439b34a86275aeaa2778cfa54b90afb"
+DEPENDS="libpng libjpeg-turbo libtiff libwebp openjpeg2 giflib zlib"
+build() {
+  # OmniOS libtiff ships a CMake config package (TIFF::tiff target) but no
+  # TIFF_LIBRARY variable; leptonica 1.74 only links ${TIFF_LIBRARY}, so it
+  # would compile TIFF support in without linking libtiff. Point it at the
+  # real library explicitly.
+  local _tiff_lib=""
+  for _tiff_lib in /usr/lib64/libtiff.so /usr/lib/libtiff.so; do
+    [[ -e $_tiff_lib ]] && break
+  done
+  CFLAGS="${CFLAGS:-} -I/usr/include/openjpeg-2.5" cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DBUILD_PROG=OFF -DTIFF_LIBRARY="$_tiff_lib" -DCMAKE_C_FLAGS="-I/usr/include/openjpeg-2.5" && cmake --build build && DESTDIR="$DESTDIR" cmake --install build && sed -i "s/-lleptonica_OUTPUT_NAME-NOTFOUND/-lleptonica/" "$DESTDIR/usr/lib/pkgconfig/lept.pc"
+}

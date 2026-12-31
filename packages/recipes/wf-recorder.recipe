@@ -1,0 +1,8 @@
+PKGNAME=wf-recorder
+PKGVER=0.6.0
+PKGDESC="Wayland screen recorder (wlr-screencopy) fallback for MagikOS when gpu-screen-recorder is absent"
+SOURCE_URL="https://github.com/ammen99/wf-recorder/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="v$PKGVER.tar.gz"
+SHA256="52d2c952506d63708f9a8f1aacd4d6ca176287caf3507c8ff2882fa0390cb391"
+DEPENDS="ffmpeg wayland wayland-protocols pulseaudio pipewire"
+build() { meson setup build --prefix=/usr --buildtype=release && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
