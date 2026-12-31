@@ -10,3 +10,4 @@ enable systemd-timesyncd.service
 enable systemd-oomd.service
 enable omni-zram.service
 enable omni-firewall.service
+enable btrfs-scrub.timer

@@ -1,0 +1,11 @@
+[Unit]
+Description=Monthly Btrfs scrub timer
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=2d
+Persistent=true
+Unit=btrfs-scrub.service
+
+[Install]
+WantedBy=timers.target

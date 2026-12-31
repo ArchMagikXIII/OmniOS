@@ -23,6 +23,7 @@ OmniOS install test unit and the matching changes added to this repo.
 | `brightnessctl` was missing so the Display panel hid its brightness slider (`FIXED BRIGHTNESS`); installed it from a new `packages/recipes/brightnessctl.recipe` (with its udev rule giving group `video` write access to `/sys/class/backlight/*/brightness`) | `packages/recipes/brightnessctl.recipe`; added to `DEPENDS` of `meta-magikos` and `omnios-magikos-config` |
 | `/usr/bin/Xwayland` wrapper (`EGL_PLATFORM` unset, EGL vendor dir, `/opt/xwayland-libs:/usr/lib64`, `-glamor es`), `/usr/bin/xkbcomp` and `/usr/bin/pinentry-qt` wrappers, and `/usr/local/bin/freecode` plain `exec /opt/freecode/freecode` | `rootfs-overlay/usr/bin/{Xwayland,xkbcomp,pinentry-qt}`, `rootfs-overlay/usr/local/bin/freecode`, `packages/recipes/xwayland.recipe` installs the Xwayland wrapper |
 | `~/.local/share/applications/freecode.desktop` runs freecode with `env -u GTK_THEME -u LD_LIBRARY_PATH` | `rootfs-overlay/usr/share/applications/freecode.desktop` |
+| freecode single-instance relaunch did not focus/switch to its existing window on Sway (second launch exited 0, window stayed on its workspace). `/usr/local/bin/freecode` now checks for an existing freecode window and runs `swaymsg -- '[app_id="freecode"] focus'`; desktop entry calls the wrapper. | `rootfs-overlay/usr/local/bin/freecode`, `rootfs-overlay/usr/share/applications/freecode.desktop` |
 | xdg-document-portal fuse3 workaround: `/opt/fuse3-compat/libfuse3.so.3`, `/etc/ld.so.conf.d/fuse3-compat.conf`, `/usr/lib64/libfuse3.so.3`, setuid `fusermount3` | `rootfs-overlay/opt/fuse3-compat/libfuse3.so.3`, `rootfs-overlay/etc/ld.so.conf.d/fuse3-compat.conf` (setuid `fusermount3` still needs a fuse3 recipe scriptlet) |
 | Audio fix: `pipewire-pulse.socket` enabled (`~/.config/systemd/user/sockets.target.wants/`), PipeWire user services in `/etc/systemd/user`, and `/usr/lib/spa-0.2/{alsa,filter-graph}` -> `/usr/lib64/spa-0.2/...` symlinks | `rootfs-overlay/etc/systemd/user/...` symlinks, `rootfs-overlay/usr/lib/spa-0.2/{alsa,filter-graph}`, and `--libdir=lib64` pinned in `pipewire.recipe` and `wireplumber.recipe` |
 | `/etc/omnios/gpu.env.local` sets `WLR_DRM_DEVICES=/dev/dri/card1` and `WLR_RENDERER=gles2` on this hybrid AMD/NVIDIA unit (machine-specific, not shipped) | read by `rootfs-overlay/usr/bin/omnios-sway` from `/etc/omnios/gpu.env.local` |
@@ -706,3 +707,32 @@ Test .desktop + icon cleaned up after verification.
 NOTE: live sync of hardened installer via pkexec was still
 pending at commit time (password dialog); gum + recipe +
 meta dep are the functional fix, installer guard follows.
+## Deep audit tuning + Limine snapshots (2026-12-31)
+
+Live audit: Ryzen 7 3700X, 39GiB RAM (34GiB avail, swap 0B), NVMe
+~1.9GB/s direct write, temps CPU 53-59C/GPU 39C/NVMe 37C, load 0.85,
+no failed services/zombies. Runtime already tuned (sec.31); boot is
+49.6s = firmware 21.4s + Limine 14.4s + kernel 4.0s + initrd 8.1s +
+userspace 1.77s. Userspace is not the problem.
+
+Changes (live verified 2026-12-31 + repo overlay):
+- vm.swappiness 60 -> 100 (zram priority 100 preferred over disk
+  swapfile; /etc/sysctl.d/99-omni-performance.conf).
+- Monthly btrfs scrub: etc/systemd/system/btrfs-scrub.{service,timer}
+  (OnCalendar=monthly, Persistent, idle IO, Nice=10), preset-enabled.
+  Complements weekly fstrim.timer.
+- Limine Btrfs snapshot boot entries: usr/local/sbin/
+  omni-limine-snapshot-sync clones the first limine.conf entry block
+  exactly, rewriting subvol=@ -> subvol=@/.snapshots/<name> for the
+  5 newest dirs in /.snapshots; idempotent managed section, backs up
+  limine.conf (.bak-YYYYMMDDHHMMSS), refuses snapshot-typed templates.
+  omni-snapshot-create <label> makes a read-only snapshot + syncs.
+  Snapshot layout on this host: /.snapshots/<name> (no snapper;
+  /snapshots/pre-audit-followup is a legacy copy of the same tree).
+- tools/install-omni-tuning.sh: one-shot live installer (sysctl,
+  scrub timer, helpers, Limine sync).
+Verified: sandbox limine.conf (both //Name and Name: styles, rerun
+idempotent, bad names skipped), units pass systemd-analyze verify.
+TODO: lower limine timeout (14.4s is mostly menu wait); BIOS Fast
+Boot for the 21.4s firmware portion. AMD-Vi Completion-Wait timeouts
+x7 at boot (RX 580, startup only, none ongoing).

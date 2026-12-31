@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Create a read-only snapshot of live root under /.snapshots/ + Limine entry
+#   sudo omni-snapshot-create pre-update
+set -euo pipefail
+LABEL="${1:-manual}"
+case "$LABEL" in
+  *[!A-Za-z0-9._-]*|"") echo "error: label must be [A-Za-z0-9._-] only" >&2; exit 1 ;;
+esac
+SNAP_ROOT="${SNAPSHOT_ROOT:-/.snapshots}"
+NAME="${LABEL}-$(date +%Y%m%d-%H%M%S)"
+DEST="${SNAP_ROOT}/${NAME}"
+[ "$(id -u)" -eq 0 ] || { echo "error: run with sudo (btrfs snapshot needs root)" >&2; exit 1; }
+command -v btrfs >/dev/null || { echo "error: btrfs not found" >&2; exit 1; }
+[ -e "$DEST" ] && { echo "error: $DEST already exists" >&2; exit 1; }
+mkdir -p "$SNAP_ROOT"
+echo "Creating read-only snapshot: $DEST"
+btrfs subvolume snapshot -r / "$DEST"
+SYNC=""
+for c in "$(dirname "$0")/omni-limine-snapshot-sync" /usr/local/sbin/omni-limine-snapshot-sync; do
+  [ -x "$c" ] && { SYNC="$c"; break; }
+done
+if [ -n "$SYNC" ]; then
+  if "$SYNC"; then echo "Snapshot $NAME created and added to Limine."
+  else echo "warning: snapshot $NAME created, but Limine sync failed." >&2; echo "run: sudo omni-limine-snapshot-sync" >&2; exit 1; fi
+else
+  echo "warning: omni-limine-snapshot-sync not found; snapshot $NAME created only." >&2
+fi

@@ -1,0 +1,10 @@
+[Unit]
+Description=Btrfs scrub of root filesystem (monthly integrity check)
+After=local-fs.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/btrfs scrub start -B /
+Nice=10
+IOSchedulingClass=idle

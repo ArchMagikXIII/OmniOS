@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Regenerate Limine entries for Btrfs snapshots in /.snapshots/
+# Clones first existing entry block exactly, only changes header + subvol=
+set -euo pipefail
+CONF="${LIMINE_CONF:-}"
+if [ -z "$CONF" ]; then
+  for c in /boot/limine.conf /boot/EFI/limine/limine.conf /boot/EFI/Limine/limine.conf /boot/limine/limine.conf; do
+    [ -f "$c" ] && { CONF="$c"; break; }
+  done
+fi
+[ -n "$CONF" ] && [ -f "$CONF" ] || { echo "error: limine.conf not found (set LIMINE_CONF)" >&2; exit 1; }
+SNAP_ROOT="${SNAPSHOT_ROOT:-/.snapshots}"
+LIMIT="${SNAPSHOT_LIMIT:-5}"
+MARK_BEGIN="# BEGIN OMNI SNAPSHOT ENTRIES (managed by omni-limine-snapshot-sync)"
+MARK_END="# END OMNI SNAPSHOT ENTRIES"
+[ -d "$SNAP_ROOT" ] || { echo "error: snapshot root $SNAP_ROOT missing" >&2; exit 1; }
+TEMPLATE="$(mktemp)"
+trap 'rm -f "$TEMPLATE"' EXIT
+awk -v stop="$MARK_BEGIN" '
+  $0==stop { exit }
+  {
+    lines[NR]=$0
+    is_hdr = ($0 ~ /^\/\//) || ($0 ~ /^[^[:space:]#].*:[[:space:]]*$/)
+    if ($0 ~ /^(timeout|default_entry|default|term_|wallpaper|backdrop|interface|resolution|serial|verbose|force_textmode|font_|palette|entry_|random_entry)/) is_hdr=0
+    if (start==0) {
+      if (is_hdr) cand=NR
+      if (cand>0 && $0 ~ /^[[:space:]]*(protocol|path|kernel_path):/) start=cand
+    } else if (is_hdr && NR>start) { end=NR-1; done=1; exit }
+  }
+  END {
+    if (start==0) exit 42
+    if (!done) end=NR
+    for (i=start;i<=end;i++) print lines[i]
+  }' "$CONF" > "$TEMPLATE" || { echo "error: no boot entry template found in $CONF" >&2; exit 1; }
+[ -s "$TEMPLATE" ] || { echo "error: empty template" >&2; exit 1; }
+ORIG_CMDLINE="$(sed -n 's/^[[:space:]]*\(kernel_cmdline\|cmdline\):[[:space:]]*//p' "$TEMPLATE" | head -n1)"
+[ -n "$ORIG_CMDLINE" ] || { echo "error: template has no cmdline" >&2; exit 1; }
+LIVE_SUBVOL="$(printf '%s' "$ORIG_CMDLINE" | grep -oE 'subvol=[^ ]+' | head -n1 | cut -d= -f2)"
+[ -n "$LIVE_SUBVOL" ] || LIVE_SUBVOL="@"
+case "$LIVE_SUBVOL" in
+  *".snapshots"*) echo "error: template already boots a snapshot ($LIVE_SUBVOL)" >&2; exit 1 ;;
+esac
+snap_cmdline() {
+  local name="$1" out
+  out="$(printf '%s' "$ORIG_CMDLINE" | sed -E "s|subvol=[^ ]+|subvol=${LIVE_SUBVOL}/.snapshots/${name}|")"
+  case "$out" in
+    *"subvol="*) ;;
+    *) out="$out rootflags=subvol=${LIVE_SUBVOL}/.snapshots/${name}" ;;
+  esac
+  printf '%s' "$out"
+}
+TMP="$(mktemp "$(dirname "$CONF")/.limine-sync.XXXXXX")"
+awk -v b="$MARK_BEGIN" -v e="$MARK_END" '$0==b {skip=1; next} $0==e {skip=0; next} !skip {print}' "$CONF" > "$TMP"
+{
+  printf '\n%s\n' "$MARK_BEGIN"
+  count=0
+  while IFS= read -r dir; do
+    [ -n "$dir" ] || continue
+    name="$(basename "$dir")"
+    case "$name" in *[!A-Za-z0-9._-]*) continue ;; esac
+    count=$((count+1))
+    [ "$count" -gt "$LIMIT" ] && break
+    newcmd="$(snap_cmdline "$name")"
+    awk -v name="$name" -v cmd="$newcmd" '
+      NR==1 {
+        if ($0 ~ /^\/\//) print "//OmniOS snapshot " name
+        else print "OmniOS snapshot " name ":"
+        next
+      }
+      /^[[:space:]]*(kernel_cmdline|cmdline):/ {
+        match($0, /^[[:space:]]*[A-Za-z_]+:/)
+        printf "%s %s\n", substr($0,1,RLENGTH), cmd
+        next
+      }
+      {print}' "$TEMPLATE"
+    printf '\n'
+  done < <(find "$SNAP_ROOT" -mindepth 1 -maxdepth 1 -type d | sort -r)
+  printf '%s\n' "$MARK_END"
+} >> "$TMP"
+[ "$count" -gt 0 ] || { echo "error: no snapshots under $SNAP_ROOT" >&2; rm -f "$TMP"; exit 1; }
+BACKUP="${CONF}.bak-$(date +%Y%m%d%H%M%S)"
+cp -a "$CONF" "$BACKUP"
+mv "$TMP" "$CONF"
+trap - EXIT; rm -f "$TEMPLATE"
+echo "limine.conf updated: $CONF ($count snapshot entries, limit $LIMIT)"
+echo "backup: $BACKUP"
