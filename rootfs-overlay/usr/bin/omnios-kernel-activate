@@ -137,6 +137,7 @@ fi
 # the SB layout is left as-is (documented limitation: SB installs must
 # keep the keys on-system at /etc/omni/keys/omnios-sb.* if kernels are
 # upgraded in place).
+sb_active=0
 if [ -f /etc/omni/keys/omnios-sb.key ] && [ -f /etc/omni/keys/omnios-sb.crt ] && command -v sbsign >/dev/null 2>&1; then
   _signed="$BOOT/vmlinuz-signed"
   if sbsign --key /etc/omni/keys/omnios-sb.key --cert /etc/omni/keys/omnios-sb.crt --output "$_signed" "$kimg" 2>&1; then
@@ -144,10 +145,46 @@ if [ -f /etc/omni/keys/omnios-sb.key ] && [ -f /etc/omni/keys/omnios-sb.crt ] &&
       sbverify --cert /etc/omni/keys/omnios-sb.crt "$_signed" >/dev/null 2>&1 || fail "sbverify failed for signed kernel"
     fi
     kimg=$_signed
+    sb_active=1
     echo "$LOG_PREFIX signed kernel with on-system Secure Boot keys"
   else
     fail "sbsign failed; refusing to activate an unsigned kernel on a Secure Boot system"
   fi
+fi
+
+# Secure Boot chain (signed Limine): Limine refuses kernel/initrd paths
+# without a matching #blake2b suffix and refuses a limine.conf whose hash
+# is not enrolled in the signed grubx64.efi. When SB keys are present,
+# append the hashes for every payload this conf references, rewrite conf
+# with them, enroll the conf BLAKE2b into a fresh signed Limine, and
+# stage it where copy_tree/install_boot_tree place the ESP entries.
+# Any failure here aborts BEFORE copy_tree runs.
+if [ "$sb_active" = 1 ]; then
+  command -v python3 >/dev/null 2>&1 || fail "python3 needed for Secure Boot BLAKE2b hashes"
+  _limine_src="/usr/share/limine/BOOTX64.EFI"
+  [ -f "$_limine_src" ] || fail "Limine payload not found at $_limine_src; cannot enroll config"
+  _kh=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$kimg") || fail "kernel BLAKE2b failed"
+  _ih=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$initrd") || fail "initramfs BLAKE2b failed"
+  _fh=""
+  [ -f "$fallback" ] && _fh=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$fallback") || true
+  conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/vmlinuz$|boot():/limine/vmlinuz#$_kh|" -e "s|boot():/limine/initramfs.img$|boot():/limine/initramfs.img#$_ih|" -e "s|boot():/limine/initramfs-fallback.img$|boot():/limine/initramfs-fallback.img#$_fh|")
+  if [ -n "$prev_img" ]; then
+    _ph=""
+    [ -f "$prev_img" ] && _ph=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$prev_img") || true
+    [ -n "$_ph" ] && conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/$(basename "$prev_img")$|boot():/limine/$(basename "$prev_img")#$_ph|")
+  fi
+  _confb2=$(printf '%s\n' "$conf" | python3 -c 'import hashlib,sys; print(hashlib.blake2b(sys.stdin.buffer.read()).hexdigest())')
+  _limine_unsigned="$BOOT/limine-unsigned.efi"
+  _limine_signed="$BOOT/grubx64.efi"
+  cp -f "$_limine_src" "$_limine_unsigned" || fail "could not stage Limine for enrollment"
+  command -v limine >/dev/null 2>&1 || fail "limine tool not found; cannot enroll config"
+  limine enroll-config "$_limine_unsigned" "$_confb2" || fail "limine enroll-config failed"
+  sbsign --key /etc/omni/keys/omnios-sb.key --cert /etc/omni/keys/omnios-sb.crt --output "$_limine_signed" "$_limine_unsigned" || fail "sbsign Limine failed"
+  if command -v sbverify >/dev/null 2>&1; then
+    sbverify --cert /etc/omni/keys/omnios-sb.crt "$_limine_signed" >/dev/null 2>&1 || fail "sbverify failed for signed Limine"
+  fi
+  rm -f "$_limine_unsigned"
+  echo "$LOG_PREFIX enrolled limine.conf BLAKE2b and signed Limine (grubx64.efi staged at $_limine_signed)"
 fi
 
 copy_tree() {
@@ -164,6 +201,10 @@ copy_tree() {
   fi
   printf '%s\n' "$conf" > "$dst_dir/limine.conf" || fail "write $dst_dir/limine.conf failed"
   printf '%s\n' "$conf" > "${dst_dir%/limine}/limine.conf" 2>/dev/null || true
+  if [ "$sb_active" = 1 ] && [ -f "$BOOT/grubx64.efi" ]; then
+    _espdir="${dst_dir%/limine}/EFI/BOOT"
+    mkdir -p "$_espdir" && cp -f "$BOOT/grubx64.efi" "$_espdir/grubx64.efi" || fail "copy signed Limine -> $_espdir/grubx64.efi failed"
+  fi
 }
 
 copy_tree "$LIMINE_DIR"
@@ -172,10 +213,14 @@ if [ -d "$BOOT/efi" ]; then
 fi
 
 if [ -x /usr/share/omnios/verify-boot-hashes.py ] && command -v python3 >/dev/null 2>&1; then
-  python3 /usr/share/omnios/verify-boot-hashes.py --conf "$LIMINE_DIR/limine.conf" --root "$BOOT" --expect-kernel-version "$krel" \
+  _vargs="--expect-kernel-version $krel"
+  if [ "$sb_active" = 1 ]; then _vargs="$_vargs --require-hashes --require-enrolled --efi $BOOT/grubx64.efi"; fi
+  # shellcheck disable=SC2086
+  python3 /usr/share/omnios/verify-boot-hashes.py --conf "$LIMINE_DIR/limine.conf" --root "$BOOT" $_vargs \
     || fail "boot hash verification failed for $BOOT"
   if [ -d "$BOOT/efi" ]; then
-    python3 /usr/share/omnios/verify-boot-hashes.py --conf "$ESP_DIR/limine.conf" --root "$BOOT/efi" --expect-kernel-version "$krel" \
+    # shellcheck disable=SC2086
+    python3 /usr/share/omnios/verify-boot-hashes.py --conf "$ESP_DIR/limine.conf" --root "$BOOT/efi" $_vargs \
       || fail "boot hash verification failed for ESP ($BOOT/efi)"
   fi
 fi

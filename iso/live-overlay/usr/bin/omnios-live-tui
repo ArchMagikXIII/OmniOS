@@ -902,10 +902,26 @@ default_entry: 1
     cmdline: root=UUID=$uuid_root rootflags=subvol=@ rw quiet plymouth.enable=0 systemd.show_status=false systemd.log_level=warning nomodeset
     module_path: boot():/limine/initramfs.img"
 
+  # Secure Boot (installed system): a signed Limine refuses kernel/
+  # initrd URIs without #blake2b suffixes and refuses a limine.conf
+  # whose hash is not enrolled. Append payload hashes BEFORE enrollment
+  # so the verified conf is exactly what ships. Mirrors the live-chain
+  # fix in omnios-kernel-activate and iso/build-iso.sh.
+  local LIMINE_SIGNED_EFI=""
+  if [[ -n $sb_signed ]]; then
+    say "Secure Boot: hashing boot payloads for enrolled limine.conf"
+    local _kh _ih _fh
+    _kh=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$kimg") || { err "kernel BLAKE2b failed"; unmount_target; exec 9>&-; return 1; }
+    _ih=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$initrd") || { err "initramfs BLAKE2b failed"; unmount_target; exec 9>&-; return 1; }
+    _fh=""
+    if [[ -f ${fallback_initrd:-} ]]; then _fh=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$fallback_initrd") || { err "fallback initramfs BLAKE2b failed"; unmount_target; exec 9>&-; return 1; }; fi
+    conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/vmlinuz$|boot():/limine/vmlinuz#$_kh|" -e "s|boot():/limine/initramfs.img$|boot():/limine/initramfs.img#$_ih|")
+    if [[ -n $_fh ]]; then conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/initramfs-fallback.img$|boot():/limine/initramfs-fallback.img#$_fh|"); fi
+  fi
+
   # Enroll the limine.conf BLAKE2b hash into Limine and sign it
   # (Secure Boot installs only; mirrors iso/build-iso.sh). The signed
   # EFI is handed to install_boot_tree via LIMINE_SIGNED_EFI.
-  local LIMINE_SIGNED_EFI=""
   if [[ -n $sb_signed ]]; then
     say "Secure Boot: enrolling limine.conf hash and signing Limine"
     local _conf_tmp="$TARGET/boot/limine.conf.enroll"
