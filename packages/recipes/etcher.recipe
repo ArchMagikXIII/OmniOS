@@ -19,9 +19,12 @@ build() {
   # is ./etcher. Replace them with relative symlinks to it.
   ln -sfn etcher "$DESTDIR/opt/etcher/balenaEtcher"
   ln -sfn etcher "$DESTDIR/opt/etcher/balena-etcher"
-  for b in balenaEtcher etcher balena-etcher chrome_crashpad_handler etcher-util; do
+  for b in balenaEtcher etcher balena-etcher chrome_crashpad_handler; do
     [[ -e $DESTDIR/opt/etcher/$b ]] && chmod 755 "$DESTDIR/opt/etcher/$b" || true
   done
+  # etcher-util (drive listing/flashing helper) lives in resources/;
+  # without +x the drive picker shows no drives at all.
+  chmod 755 "$DESTDIR/opt/etcher/resources/etcher-util" || true
   chmod 4755 "$DESTDIR/opt/etcher/chrome-sandbox"
   printf '#!/bin/sh\nexec /opt/etcher/balenaEtcher "$@"\n' > "$DESTDIR/usr/bin/etcher"
   chmod 755 "$DESTDIR/usr/bin/etcher"
