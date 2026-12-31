@@ -9,7 +9,7 @@ build() {
   PKG_CONFIG_PATH=/usr/lib64/pkgconfig:/usr/lib/pkgconfig ./configure \
     --prefix=/usr --sysconfdir=/etc --localstatedir=/var \
     --libexecdir=/usr/lib \
-    --disable-obex --disable-manpages --disable-client --disable-monitor
+    --disable-obex --disable-manpages --disable-monitor
   make -j$(nproc)
   make DESTDIR="$DESTDIR" install
 }

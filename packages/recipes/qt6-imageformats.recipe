@@ -1,0 +1,8 @@
+PKGNAME=qt6-imageformats
+PKGVER=6.8.3
+PKGDESC="Qt 6 image format plugins (WebP, TIFF, AVIF)"
+SOURCE_URL="https://download.qt.io/archive/qt/6.8/$PKGVER/submodules/qtimageformats-everywhere-src-$PKGVER.tar.xz"
+SOURCE_FILE="qtimageformats-everywhere-src-$PKGVER.tar.xz"
+SHA256="049bfb99845e4801672aca07c3c4fc4c140f932a3a33faa899419579e33ef1c8"
+DEPENDS="qt6-base libwebp libtiff"
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

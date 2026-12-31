@@ -171,6 +171,27 @@ start_screenrecording() {
     esac
   fi
 
+  if ! command -v gpu-screen-recorder >/dev/null 2>&1; then
+    # Fallback recorder: wf-recorder (wlr-screencopy) + ffmpeg post-processing.
+    # gpu-screen-recorder (GPU/KMS path) is preferred when installed; this
+    # keeps ScreenRecording.qml functional on installs that lack it.
+    local filename="$OUTPUT_DIR/screenrecording-$(date +'%Y-%m-%d_%H-%M-%S').mp4"
+    [[ $WEBCAM == "true" ]] && { magikos-notification-send -u critical -t 3000 "Webcam overlay unavailable in fallback recording"; WEBCAM="false"; }
+    local rec_args=(-f "$filename")
+    [[ -n ${capture_args[*]:-} ]] && rec_args+=("${capture_args[@]}")
+    [[ $DESKTOP_AUDIO == "true" || $MICROPHONE_AUDIO == "true" ]] && rec_args+=(--audio)
+    if command -v wf-recorder >/dev/null 2>&1; then
+      wf-recorder "${rec_args[@]}" >/dev/null 2>&1 &
+    else
+      magikos-notification-send -u critical -t 5000 "Screen recording unavailable" "Install gpu-screen-recorder or wf-recorder to enable recording."
+      return 1
+    fi
+    local pid=$!
+    local waited=0
+    while (( waited < 25 )) && kill -0 $pid 2>/dev/null && [[ ! -f $filename ]]; do sleep 0.2; waited=$((waited+1)); done
+    if kill -0 $pid 2>/dev/null; then echo "$filename" >"$RECORDING_FILE"; touch "$RECORDING_FILE.gsr-fallback"; toggle_screenrecording_indicator; return 0; fi
+    return 1
+  fi
   [[ $WEBCAM == "true" ]] && start_webcam_overlay "$target"
 
   local filename="$OUTPUT_DIR/screenrecording-$(date +'%Y-%m-%d_%H-%M-%S').mp4"
@@ -202,6 +223,17 @@ start_screenrecording() {
 }
 
 stop_screenrecording() {
+  if [[ -f "$RECORDING_FILE.gsr-fallback" ]]; then
+    pkill -SIGINT -f "wf-recorder" 2>/dev/null || true
+    local count=0
+    while pgrep -f "wf-recorder" >/dev/null && ((count < 50)); do sleep 0.1; count=$((count+1)); done
+    toggle_screenrecording_indicator; cleanup_webcam
+    local filename=$(cat "$RECORDING_FILE" 2>/dev/null)
+    if [[ -n $filename && -f $filename ]]; then
+      echo "$filename"; magikos-notification-send "Screen recording saved" "Open with Super + Alt + , (or click this)" -t 10000 --exec "$(printf 'mpv %q' "$filename")"; rm -f "$RECORDING_FILE" "$RECORDING_FILE.gsr-fallback"; return 0
+    fi
+    magikos-notification-send -u critical -t 5000 "Screen recording error" "Fallback recording produced no file."; rm -f "$RECORDING_FILE" "$RECORDING_FILE.gsr-fallback"; return 1
+  fi
   pkill -SIGINT -f "^gpu-screen-recorder" # SIGINT required to save video properly
 
   # Wait a maximum of 5 seconds to finish before hard killing
@@ -247,7 +279,7 @@ toggle_screenrecording_indicator() {
 }
 
 screenrecording_active() {
-  pgrep -f "^gpu-screen-recorder" >/dev/null
+  pgrep -f "^gpu-screen-recorder" >/dev/null || [[ -f "$RECORDING_FILE.gsr-fallback" ]]
 }
 
 finalize_recording() {

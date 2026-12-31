@@ -605,7 +605,23 @@ ShellRoot {
 
   Connections {
     target: shell.pluginRegistry
-    function onPluginsChanged() { if (!shell.pluginReloading) shell.panelEntries = shell.computePanelEntries() }
+    function onPluginsChanged() { if (!shell.pluginReloading) shell.refreshPanelEntries() }
+  }
+
+  // Replacing panelEntries wholesale destroys every Instantiator delegate
+  // (and its Loader) and rebuilds them, which invalidates the loaders'
+  // QQmlContext mid-flight ("Cannot set context object on invalid context"
+  // x6 per startup) and drops loaded panels. Only swap the model when the
+  // entry signature actually changes; identical rescans are a no-op.
+  property string panelEntrySignature: ""
+  function refreshPanelEntries() {
+    var next = shell.computePanelEntries()
+    var sig = ""
+    for (var i = 0; i < next.length; i++)
+      sig += next[i].id + "|" + next[i].kind + "|" + (next[i].manifest.__sourceDir || "") + "|" + (next[i].manifest.entryPoints[next[i].kind] || "") + ";"
+    if (sig === shell.panelEntrySignature) return
+    shell.panelEntrySignature = sig
+    shell.panelEntries = next
   }
 
   Instantiator {
@@ -774,7 +790,7 @@ ShellRoot {
       }
       shell.pluginReloading = false
       shell._syncServices()
-      shell.panelEntries = shell.computePanelEntries()
+      shell.refreshPanelEntries()
       shell.syncPluginWidgets()
     }
   }

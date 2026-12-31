@@ -1,0 +1,8 @@
+PKGNAME=qrencode
+PKGVER=4.1.1
+PKGDESC="QR Code encoder (qrencode CLI) used by MagikOS Wi-Fi QR panel"
+SOURCE_URL="https://github.com/fukuchi/libqrencode/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="libqrencode-$PKGVER.tar.gz"
+SHA256="5385bc1b8c2f20f3b91d258bf8ccc8cf62023935df2d2676b5b67049f31a049c"
+DEPENDS="libpng"
+build() { cmake -B build -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release -DWITH_TOOLS=ON -DWITH_TESTS=OFF && cmake --build build && DESTDIR="$DESTDIR" cmake --install build; }

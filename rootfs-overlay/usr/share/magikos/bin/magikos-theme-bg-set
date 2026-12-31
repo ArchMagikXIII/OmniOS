@@ -17,6 +17,21 @@ if [[ ! -f $BACKGROUND ]]; then
   exit 1
 fi
 
+# Quickshell's Qt build has no WebP image plugin, so a WebP background
+# fails to render. Convert it to JPEG next to the original and use that.
+if [[ ${BACKGROUND,,} == *.webp ]] && command -v vips >/dev/null 2>&1; then
+  converted="${BACKGROUND%.*}.jpg"
+  if [[ ! -f $converted || $BACKGROUND -nt $converted ]]; then
+    tmp="${converted%.jpg}.tmp.$$.jpg"
+    if vips copy "$BACKGROUND" "${tmp}[Q=90,strip]" >/dev/null 2>&1; then
+      mv -f "$tmp" "$converted"
+    else
+      rm -f "$tmp"
+    fi
+  fi
+  [[ -f $converted ]] && BACKGROUND="$converted"
+fi
+
 # Create symlink to the new background
 ln -nsf "$BACKGROUND" "$CURRENT_BACKGROUND_LINK"
 

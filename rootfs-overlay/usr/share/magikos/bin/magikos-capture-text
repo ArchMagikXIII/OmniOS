@@ -18,6 +18,10 @@ SELECTION=$(slurp 2>/dev/null)
 
 [[ -z $SELECTION ]] && exit 0
 
+if ! command -v tesseract >/dev/null 2>&1; then
+  magikos-notification-send -g 󰴑 -u critical "OCR unavailable" "Install tesseract-ocr to extract text from selections." 2>/dev/null || true
+  exit 1
+fi
 TEXT=$(grim -g "$SELECTION" - | tesseract stdin stdout --oem 1 --psm 6 -l "${MAGIKOS_OCR_LANGS:-eng}" --dpi 300 -c preserve_interword_spaces=1 2>/dev/null) || exit 1
 
 [[ -z $TEXT ]] && exit 1
