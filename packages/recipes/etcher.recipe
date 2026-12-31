@@ -1,0 +1,43 @@
+PKGNAME=etcher
+PKGVER=2.1.12
+PKGDESC="balenaEtcher USB imaging tool (portable Electron build, /opt/etcher)"
+# Upstream portable zip release (balena-io/etcher): an Electron app
+# tree that installs to /opt/etcher, same shape as brave-origin.
+SOURCE_URL="https://github.com/balena-io/etcher/releases/download/v$PKGVER/Etcher-linux-x64-$PKGVER.zip"
+SOURCE_FILE="Etcher-linux-x64-$PKGVER.zip"
+SHA256="6062c6e50e7716d602506fa0568557e2c66d97f839a0f0c80b7b1dc4891ad7db"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr"
+build() {
+  local src="$SRCDIR/Etcher-linux-x64"
+  [[ -d $src ]] || src="$SRCDIR"
+  mkdir -p "$DESTDIR/opt/etcher" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" \
+           "$DESTDIR/usr/share/icons/hicolor/512x512/apps"
+  cp -a "$src"/. "$DESTDIR/opt/etcher/"
+  # NOTE: balenaEtcher/balena-etcher in the zip are dangling build-host
+  # symlinks (pointing into /home/runner/...); the real Electron binary
+  # is ./etcher. Replace them with relative symlinks to it.
+  ln -sfn etcher "$DESTDIR/opt/etcher/balenaEtcher"
+  ln -sfn etcher "$DESTDIR/opt/etcher/balena-etcher"
+  for b in balenaEtcher etcher balena-etcher chrome_crashpad_handler etcher-util; do
+    [[ -e $DESTDIR/opt/etcher/$b ]] && chmod 755 "$DESTDIR/opt/etcher/$b" || true
+  done
+  chmod 4755 "$DESTDIR/opt/etcher/chrome-sandbox"
+  printf '#!/bin/sh\nexec /opt/etcher/balenaEtcher "$@"\n' > "$DESTDIR/usr/bin/etcher"
+  chmod 755 "$DESTDIR/usr/bin/etcher"
+  cat > "$DESTDIR/usr/share/applications/etcher.desktop" <<'EOF'
+[Desktop Entry]
+Name=balenaEtcher
+Comment=Flash OS images to USB drives and SD cards
+Exec=/usr/bin/etcher %U
+Icon=etcher
+Terminal=false
+Type=Application
+Categories=Utility;
+EOF
+  # Icon: Electron app ships raster icons under resources/ on some builds;
+  # fall back to any png found in the payload.
+  local icon=""
+  icon=$(find "$DESTDIR/opt/etcher" -name "*.png" \( -size +20k \) -print -quit 2>/dev/null || true)
+  [[ -n $icon ]] && install -Dm644 "$icon" "$DESTDIR/usr/share/icons/hicolor/512x512/apps/etcher.png" || true
+}

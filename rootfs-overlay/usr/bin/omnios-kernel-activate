@@ -167,7 +167,12 @@ if [ "$sb_active" = 1 ]; then
   _ih=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$initrd") || fail "initramfs BLAKE2b failed"
   _fh=""
   [ -f "$fallback" ] && _fh=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$fallback") || true
-  conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/vmlinuz$|boot():/limine/vmlinuz#$_kh|" -e "s|boot():/limine/initramfs.img$|boot():/limine/initramfs.img#$_ih|" -e "s|boot():/limine/initramfs-fallback.img$|boot():/limine/initramfs-fallback.img#$_fh|")
+  conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/vmlinuz$|boot():/limine/vmlinuz#$_kh|" -e "s|boot():/limine/initramfs.img$|boot():/limine/initramfs.img#$_ih|")
+  # Only append the fallback hash when it was actually computed;
+  # an empty "#$_fh" suffix makes Limine/verify-boot-hashes reject the conf.
+  if [ -n "$_fh" ]; then
+    conf=$(printf '%s\n' "$conf" | sed -e "s|boot():/limine/initramfs-fallback.img$|boot():/limine/initramfs-fallback.img#$_fh|")
+  fi
   if [ -n "$prev_img" ]; then
     _ph=""
     [ -f "$prev_img" ] && _ph=$(python3 -c 'import hashlib,sys; print(hashlib.blake2b(open(sys.argv[1],"rb").read()).hexdigest())' "$prev_img") || true

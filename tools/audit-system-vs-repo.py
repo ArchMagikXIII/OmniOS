@@ -5,6 +5,15 @@ canonical or has no recipe (base stamps/soname shims included)."""
 import json, os, glob, re, subprocess, sys
 
 def live_pkgs():
+    # Read the DB directly: pkexec prompts on the console and hangs
+    # headless/CI (observed 120s timeout). installed.json is 0600 root,
+    # so fall back to pkexec only when the direct read is denied.
+    dbp = os.environ.get("OMNI_DB", "/var/lib/omni/installed.json")
+    try:
+        db = json.load(open(dbp))
+        return {n: str(v.get("version", "")) for n, v in db.items()}
+    except (OSError, ValueError):
+        pass
     out = subprocess.run(["pkexec","omni","list"], capture_output=True, text=True, timeout=120).stdout
     d={}
     for l in out.splitlines():
