@@ -3,8 +3,8 @@
   "logo": {
     "type": "kitty-icat",
     "source": "~/.config/fastfetch/OmniOS.jpeg",
-    "width": 80,
-    "height": 26,
+    "width": 96,
+    "height": 31,
     "padding": {
       "top": 2,
       "right": 6,
