@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=freecode
 Comment=Freecode desktop coding workspace
-Exec=env -u GTK_THEME -u LD_LIBRARY_PATH /opt/freecode/freecode %u
+Exec=env -u GTK_THEME -u LD_LIBRARY_PATH /usr/local/bin/freecode %u
 Icon=/opt/freecode/resources/freecode.png
 Type=Application
 Categories=Development;IDE;

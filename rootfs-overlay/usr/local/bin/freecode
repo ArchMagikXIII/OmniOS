@@ -1,2 +1,13 @@
 #!/bin/sh
-exec /opt/freecode/freecode "$@"
+# freecode is single-instance. A second launch only signals the running
+# instance and exits; on Sway the running window is NOT focused or pulled
+# to the current workspace. Focus it ourselves so launching freecode
+# always shows its window.
+if [ -n "$SWAYSOCK" ] && command -v swaymsg >/dev/null 2>&1; then
+    if swaymsg -t get_tree 2>/dev/null | grep -q '"app_id": "freecode"'; then
+        env -u GTK_THEME -u LD_LIBRARY_PATH /opt/freecode/freecode "$@" >/dev/null 2>&1 || true
+        swaymsg -- '[app_id="freecode"] focus' >/dev/null 2>&1 || true
+        exit 0
+    fi
+fi
+exec env -u GTK_THEME -u LD_LIBRARY_PATH /opt/freecode/freecode "$@"
