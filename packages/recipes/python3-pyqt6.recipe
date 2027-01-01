@@ -1,0 +1,26 @@
+PKGNAME=python3-pyqt6
+PKGVER=6.8.1
+PKGDESC="PyQt6 Python bindings for Qt 6"
+# PyQt6-Qt6 bundles the Qt 6.8.2 runtime; PyQt6-sip is the CPython 3.13
+# extension. Runtime also uses the system EGL/GL loader.
+DEPENDS="python mesa libglvnd"
+NO_FETCH=1
+build() {
+  local site tmp whl
+  site="$DESTDIR/$(target_python_site)"
+  install -d "$site"
+  tmp=$(mktemp -d)
+  curl -fL --retry 3 -o "$tmp/PyQt6-6.8.1-cp39-abi3-manylinux_2_28_x86_64.whl" \
+    https://files.pythonhosted.org/packages/be/25/a4392c323a0fb97eb5f449b7594f37e93d9794b900756b43cd65772def77/PyQt6-6.8.1-cp39-abi3-manylinux_2_28_x86_64.whl
+  curl -fL --retry 3 -o "$tmp/PyQt6_Qt6-6.8.2-py3-none-manylinux_2_28_x86_64.whl" \
+    https://files.pythonhosted.org/packages/92/95/0036435b9e2cbd22e08f14eec2362c32fc641660c6e4aea6f59d165cb5fc/PyQt6_Qt6-6.8.2-py3-none-manylinux_2_28_x86_64.whl
+  curl -fL --retry 3 -o "$tmp/pyqt6_sip-13.13.2-cp313-cp313-manylinux1_x86_64.manylinux_2_5_x86_64.whl" \
+    https://files.pythonhosted.org/packages/f5/35/4aa57564e43b4bfb7ee869f4351fe666358e408f2518c1ab4bb651cdf7e6/pyqt6_sip-13.13.2-cp313-cp313-manylinux1_x86_64.manylinux_2_5_x86_64.whl
+  echo "36bf48e3df3a6ff536e703315d155480ef4e260396eb5469eb7a875bc5bb7ab4  $tmp/PyQt6-6.8.1-cp39-abi3-manylinux_2_28_x86_64.whl" | sha256sum -c --quiet
+  echo "fb6d0acdd7d43c33fb8b9d2dd7922d381cdedd00da316049fbe01fc1973e6f05  $tmp/PyQt6_Qt6-6.8.2-py3-none-manylinux_2_28_x86_64.whl" | sha256sum -c --quiet
+  echo "1adf95358811549233140c56c80c63150df03b334360007b03809a60e4df8e18  $tmp/pyqt6_sip-13.13.2-cp313-cp313-manylinux1_x86_64.manylinux_2_5_x86_64.whl" | sha256sum -c --quiet
+  for whl in "$tmp"/*.whl; do
+    python3 -c 'import sys,zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$whl" "$site"
+  done
+  rm -rf "$tmp"
+}

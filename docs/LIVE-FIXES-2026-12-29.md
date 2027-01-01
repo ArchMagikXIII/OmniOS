@@ -1183,3 +1183,25 @@ history scrub remains the owner's call.
   `$DESTDIR` during build so future packages install a working ALSA
   default -> PipeWire path. Live fix is currently unowned symlinks;
   rebuild/repackage pipewire when convenient.
+
+## 39. 2027-01-01 — Maid Runner needed PyQt6 (python3-pyqt6)
+
+- Symptom: `maid-runner` exited with "Maid Runner needs PyQt6
+  (install python3-pyqt6)" (script installer under `~/.local`, Python
+  3.13.1, no PyQt6 in site-packages; the upstream OmniOS recipe comment
+  also noted PyQt6 was not packaged yet).
+- Fix: added `packages/recipes/python3-pyqt6.recipe` (6.8.1) which
+  fetches the pinned PyQt6 6.8.1, PyQt6-Qt6 6.8.2 and PyQt6-sip
+  13.13.2 wheels with SHA256 checks and unpacks them into
+  `$(target_python_site)` (`/usr/lib/python3.13/site-packages`). Built
+  `work/repo/python3-pyqt6-6.8.1.omni` (63 MB, 3370 files) and
+  installed it system-wide with `pkexec omni install --yes --force
+  work/repo/python3-pyqt6-6.8.1.omni`; the temporary user-site pip
+  install used for verification was removed.
+- Verified: `python3 -c 'import PyQt6, PyQt6.QtCore'` loads from
+  `/usr/lib/python3.13/site-packages/PyQt6` (PyQt6 6.8.1, Qt 6.8.2);
+  `maid-runner --doctor` reports Sway supported; `maid-runner --toggle`
+  opens a visible window (`app_id: maid-runner`, pid 859811) in sway.
+  Note: the omni install process stayed alive after recording the
+  package (installed.json entry complete, all 3370 files present) and
+  was killed; no files were missing.
