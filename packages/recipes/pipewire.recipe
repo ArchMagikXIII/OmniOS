@@ -16,4 +16,13 @@ build() {
     -Dsystemd-user-service=enabled -Dsystemd-system-service=disabled
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
+  # ALSA's module loader looks in /usr/lib/alsa-lib (alsa-lib is built
+  # with its default /usr/lib libdir) while this build installs the
+  # PipeWire PCM/ctl plugins under /usr/lib64/alsa-lib.
+  mkdir -p "$DESTDIR/usr/lib" "$DESTDIR/etc/alsa/conf.d"
+  ln -sfn ../lib64/alsa-lib "$DESTDIR/usr/lib/alsa-lib"
+  # alsa-lib reads /etc/alsa/conf.d, not /usr/share/alsa/alsa.conf.d;
+  # link the PipeWire default PCM configs where ALSA loads them.
+  ln -sfn /usr/share/alsa/alsa.conf.d/50-pipewire.conf "$DESTDIR/etc/alsa/conf.d/50-pipewire.conf"
+  ln -sfn /usr/share/alsa/alsa.conf.d/99-pipewire-default.conf "$DESTDIR/etc/alsa/conf.d/99-pipewire-default.conf"
 }

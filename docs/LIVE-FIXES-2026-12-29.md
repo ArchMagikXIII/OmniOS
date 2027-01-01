@@ -1149,3 +1149,37 @@ history scrub remains the owner's call.
   (clean clone still needs canonical payloads), clean-room iris
   (no clang 19 recipe chain; this desktop has only AMD GPUs, no Intel
   hardware to verify iris/ANV), MOK rotation (owner action).
+
+## 38. 2027-01-01 — Sonarium routed to monitor speakers instead of headset (ALSA->PipeWire)
+
+- Symptom: Sonarium (AppImage at `~/.local/bin/sonarium`, rodio/cpal
+  ALSA backend) reported/played while PipeWire's default sink was the
+  G435 headset, but audio came out of the monitor speakers. `/proc/<pid>/fd`
+  showed Sonarium holding `/dev/snd/pcmC0D3p` directly: card 0 HDMI
+  device 3 `[E320-A1]`, bypassing PipeWire entirely.
+- Root cause: the `pipewire` package installs its ALSA PCM/ctl plugin
+  under `/usr/lib64/alsa-lib` (built with `--libdir=lib64`), but
+  `alsa-lib` (built with default libdir) loads modules from
+  `/usr/lib/alsa-lib`, so `pcm.!default { type pipewire }` could not
+  load `libasound_module_pcm_pipewire.so`. It also installs the ALSA
+  config fragments under `/usr/share/alsa/alsa.conf.d`, while
+  `alsa-lib`'s `alsa.conf` loads `/etc/alsa/conf.d` (which did not
+  exist). Without a working ALSA `default` PCM, cpal's
+  `open_default_sink()` fell back to the first enumerated ALSA output
+  device, HDMI card 0 device 3, instead of PipeWire's default sink.
+- Live fix (via `pkexec bash ~/.capy/work/fix-alsa-pipewire.sh`):
+  symlink `/usr/lib/alsa-lib -> /usr/lib64/alsa-lib`; create
+  `/etc/alsa/conf.d/50-pipewire.conf` and
+  `/etc/alsa/conf.d/99-pipewire-default.conf` pointing at
+  `/usr/share/alsa/alsa.conf.d/`. Verified: `aplay -L` lists
+  `default` = "Default ALSA Output (currently PipeWire Media Server)",
+  `aplay -D default` plays through PipeWire, and relaunched Sonarium
+  opens `PipeWire ALSA [sonarium]` (node `alsa_playback.sonarium`)
+  linked to sink 51 `G435 Wireless Gaming Headset Analog Stereo`
+  (`pw-link -l` shows `alsa_playback.sonarium:output_{FL,FR}` ->
+  headset `playback_{FL,FR}`). No `audio-device.txt` pin needed;
+  Sonarium now follows PipeWire's default sink.
+- `packages/recipes/pipewire.recipe` now creates those symlinks in
+  `$DESTDIR` during build so future packages install a working ALSA
+  default -> PipeWire path. Live fix is currently unowned symlinks;
+  rebuild/repackage pipewire when convenient.
