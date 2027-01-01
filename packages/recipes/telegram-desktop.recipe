@@ -1,0 +1,67 @@
+PKGNAME=telegram-desktop
+PKGVER=7.6.0
+PKGDESC="Telegram Desktop (official Linux x64 prebuilt release)"
+SOURCE_URL="https://github.com/telegramdesktop/tdesktop/releases/download/v$PKGVER/td-setup-linux-x64-$PKGVER.tar.xz"
+SOURCE_FILE="td-setup-linux-x64-$PKGVER.tar.xz"
+SHA256="87530c37e04a4957a3483f50c4ab35f44926a69ff46c14a4c9491ac06990c205"
+DEPENDS="glib pango cairo gdk-pixbuf fontconfig freetype harfbuzz libx11 libxcb libxext libxrender libxfixes libxi libxrandr libxkbcommon libxkbcommon-x11 mesa libglvnd libdrm pulseaudio alsa-lib libnotify4 libxss"
+build() {
+  local tmp
+  tmp=$(mktemp -d)
+  install -d "$DESTDIR/opt/telegram-desktop"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/telegram-desktop/"
+  chmod 755 "$DESTDIR/opt/telegram-desktop/Telegram" \
+            "$DESTDIR/opt/telegram-desktop/Updater" \
+            "$DESTDIR/opt/telegram-desktop/TelegramHelpers/TelegramWidgetHelper"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/telegram-desktop" \
+             "$DESTDIR/usr/share/icons/hicolor/256x256/apps"
+  printf '#!/bin/sh\nexec /opt/telegram-desktop/Telegram "$@"\n' > "$DESTDIR/usr/bin/telegram-desktop"
+  chmod 755 "$DESTDIR/usr/bin/telegram-desktop"
+  curl -fL --retry 3 -o "$tmp/icon.png" \
+    "https://raw.githubusercontent.com/telegramdesktop/tdesktop/v$PKGVER/Telegram/Resources/art/icon256.png"
+  echo "3fb1400c7dc9bbc3b5cb3ffedcbf4a9b09c53e28b57a7ff33a8a6b9048864090  $tmp/icon.png" | sha256sum -c --quiet
+  install -Dm644 "$tmp/icon.png" "$DESTDIR/usr/share/icons/hicolor/256x256/apps/org.telegram.desktop.png"
+  curl -fL --retry 3 -o "$tmp/LICENSE" \
+    "https://raw.githubusercontent.com/telegramdesktop/tdesktop/v$PKGVER/LICENSE"
+  echo "a728b65d02eeaf6b50c075a33b76107c652c3e5a12ff67f53682c83d47a23e1e  $tmp/LICENSE" | sha256sum -c --quiet
+  install -Dm644 "$tmp/LICENSE" "$DESTDIR/usr/share/licenses/telegram-desktop/LICENSE"
+  cat > "$DESTDIR/usr/share/applications/org.telegram.desktop.desktop" <<'EOF'
+[Desktop Entry]
+Name=Telegram
+Comment=New era of messaging
+TryExec=/usr/bin/telegram-desktop
+Exec=/usr/bin/telegram-desktop -- %U
+Icon=org.telegram.desktop
+Terminal=false
+StartupWMClass=TelegramDesktop
+Type=Application
+Categories=Chat;Network;InstantMessaging;Qt;
+MimeType=x-scheme-handler/tg;x-scheme-handler/tonsite;x-scheme-handler/ton;
+Keywords=tg;chat;im;messaging;messenger;sms;tdesktop;
+Actions=quit;
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+
+[Desktop Action quit]
+Exec=/usr/bin/telegram-desktop -quit
+Name=Quit Telegram
+Icon=application-exit
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/org.telegram.desktop.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.telegram.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Telegram Desktop</name>
+  <summary>New era of messaging</summary>
+  <launchable type="desktop-id">org.telegram.desktop.desktop</launchable>
+  <url type="homepage">https://telegram.org/</url>
+  <description><p>Telegram is a cloud-based messaging and calling app.</p></description>
+  <categories><category>Network</category><category>InstantMessaging</category><category>Chat</category></categories>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+</component>
+EOF
+  rm -rf "$tmp"
+}

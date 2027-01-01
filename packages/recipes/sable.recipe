@@ -1,0 +1,35 @@
+PKGNAME=sable
+PKGVER=26.12.5
+PKGDESC="Sable Matrix client (official Linux x64 tarball)"
+# NOTE: upstream SHA256SUMS lists 890404... for this filename, but the
+# asset currently served (169947125 bytes) hashes to the value below.
+SOURCE_URL="https://git.sable.moe/SableClient/sable-next/releases/download/v$PKGVER/sable-$PKGVER-x64.tar.gz"
+SOURCE_FILE="sable-$PKGVER-x64.tar.gz"
+SHA256="c75d6b42af75db4a3b717726f5fc70da66926cceeb32b49234e23a28624ea589"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp commit
+  commit=a4f3463c42e82e259481bce96ccc820a35cecd2e
+  tmp=$(mktemp -d)
+  install -d "$DESTDIR/opt/sable"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/sable/"
+  chmod 755 "$DESTDIR/opt/sable/sable" "$DESTDIR/opt/sable/chrome_crashpad_handler"
+  chmod 4755 "$DESTDIR/opt/sable/chrome-sandbox"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/sable"
+  printf '#!/bin/sh\nexec /opt/sable/sable "$@"\n' > "$DESTDIR/usr/bin/sable"
+  chmod 755 "$DESTDIR/usr/bin/sable"
+  sed 's|^Exec=sable|Exec=/usr/bin/sable|' share/applications/moe.sable.client.desktop \
+    > "$DESTDIR/usr/share/applications/moe.sable.client.desktop"
+  install -Dm644 share/metainfo/moe.sable.client.metainfo.xml \
+    "$DESTDIR/usr/share/metainfo/moe.sable.client.metainfo.xml"
+  install -d "$DESTDIR/usr/share/icons/hicolor"
+  cp -a share/icons/hicolor/. "$DESTDIR/usr/share/icons/hicolor/"
+  curl -fL --retry 3 -o "$tmp/LICENSE" \
+    "https://git.sable.moe/SableClient/sable-next/raw/commit/$commit/LICENSE"
+  echo "eeff0694051cb01aea1198dfe13d781388ca6dca450bc37098d3d7aef93e8d97  $tmp/LICENSE" | sha256sum -c --quiet
+  install -Dm644 "$tmp/LICENSE" "$DESTDIR/usr/share/licenses/sable/LICENSE"
+  install -Dm644 LICENSE.electron.txt "$DESTDIR/usr/share/licenses/sable/LICENSE.electron.txt"
+  install -Dm644 LICENSES.chromium.html "$DESTDIR/usr/share/licenses/sable/LICENSES.chromium.html"
+  rm -rf "$tmp"
+}

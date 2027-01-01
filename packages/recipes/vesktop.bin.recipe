@@ -1,0 +1,57 @@
+PKGNAME=vesktop.bin
+PKGVER=1.7.3
+PKGDESC="Vesktop Discord client (official binary tarball)"
+SOURCE_URL="https://github.com/Vencord/Vesktop/releases/download/v$PKGVER/vesktop-$PKGVER.tar.gz"
+SOURCE_FILE="vesktop-$PKGVER.tar.gz"
+SHA256="5b4612247da63a9cbdc69c3f8bd6fe46bb6bfe7ade61558c24e140bed959dfac"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp
+  tmp=$(mktemp -d)
+  install -d "$DESTDIR/opt/vesktop.bin"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/vesktop.bin/"
+  chmod 755 "$DESTDIR/opt/vesktop.bin/vesktop" "$DESTDIR/opt/vesktop.bin/chrome_crashpad_handler"
+  chmod 4755 "$DESTDIR/opt/vesktop.bin/chrome-sandbox"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/vesktop.bin" \
+             "$DESTDIR/usr/share/icons/hicolor/scalable/apps"
+  printf '#!/bin/sh\nexec /opt/vesktop.bin/vesktop "$@"\n' > "$DESTDIR/usr/bin/vesktop.bin"
+  chmod 755 "$DESTDIR/usr/bin/vesktop.bin"
+  curl -fL --retry 3 -o "$tmp/vesktop.svg" \
+    "https://raw.githubusercontent.com/Vencord/Vesktop/v$PKGVER/build/icon.svg"
+  echo "7d0f9dbdb3c86f800577d7fb26a22defeb7025d10c405f634d3c2b939a75be7f  $tmp/vesktop.svg" | sha256sum -c --quiet
+  install -Dm644 "$tmp/vesktop.svg" "$DESTDIR/usr/share/icons/hicolor/scalable/apps/vesktop.bin.svg"
+  install -Dm644 LICENSE.electron.txt "$DESTDIR/usr/share/licenses/vesktop.bin/LICENSE.electron.txt"
+  install -Dm644 LICENSES.chromium.html "$DESTDIR/usr/share/licenses/vesktop.bin/LICENSES.chromium.html"
+  cat > "$DESTDIR/usr/share/applications/vesktop.bin.desktop" <<'EOF'
+[Desktop Entry]
+Name=Vesktop (binary)
+Exec=/usr/bin/vesktop.bin %U
+Terminal=false
+Type=Application
+Icon=vesktop.bin
+StartupWMClass=vesktop
+GenericName=Internet Messenger
+Categories=Network;
+Keywords=discord;vencord;electron;chat;
+MimeType=x-scheme-handler/discord;
+Comment=Vesktop is a custom Discord desktop app
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/dev.vencord.Vesktop.bin.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.vencord.Vesktop.bin</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Vesktop (binary)</name>
+  <summary>Customizable Discord client</summary>
+  <developer_name>Vencord Contributors</developer_name>
+  <launchable type="desktop-id">vesktop.bin.desktop</launchable>
+  <url type="homepage">https://vencord.dev/</url>
+  <description><p>Vesktop is a customizable and privacy friendly Discord desktop app.</p></description>
+  <categories><category>Network</category><category>InstantMessaging</category></categories>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+</component>
+EOF
+  rm -rf "$tmp"
+}

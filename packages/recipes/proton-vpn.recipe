@@ -1,0 +1,53 @@
+PKGNAME=proton-vpn
+PKGVER=4.22.0
+PKGDESC="Proton VPN GTK client (official Debian package, repacked)"
+# Runtime also needs python3-distro, python-proton-core,
+# python-proton-vpn-api-core (plus its proton-vpn-* modules and protun),
+# NetworkManager/notify GI typelibs and OpenVPN; those Python packages are
+# not packaged as OmniOS recipes yet, so only the app itself is packaged.
+SOURCE_URL="https://repo.protonvpn.com/debian/dists/stable/main/binary-all/proton-vpn-gtk-app_${PKGVER}_all.deb"
+SOURCE_FILE="proton-vpn-gtk-app_${PKGVER}_all.deb"
+SHA256="cbee03f3b505d7b4baf4e3c7524c67869a7b4eddc20cfff69dde0f85c1333cb8"
+DEPENDS="python python3-gobject python3-cairo python3-dbus python-packaging python3-requests gtk4 libadwaita-1-0 librsvg libnotify4 networkmanager dbus"
+build() {
+  local tmp site
+  tmp=$(mktemp -d)
+  ( cd "$tmp" && ar x "$SRCDIR/proton-vpn-gtk-app_${PKGVER}_all.deb" )
+  mkdir -p "$tmp/root"
+  tar -xf "$tmp"/data.tar.* -C "$tmp/root"
+  site="$(target_python_site)"
+  install -d "$DESTDIR/$site"
+  cp -a "$tmp/root/usr/lib/python3/dist-packages/." "$DESTDIR/$site/"
+  install -Dm755 "$tmp/root/usr/bin/protonvpn-app" "$DESTDIR/opt/proton-vpn/bin/protonvpn-app"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/proton-vpn" \
+             "$DESTDIR/usr/share/icons/hicolor/scalable/apps"
+  printf '#!/bin/sh\nexec /opt/proton-vpn/bin/protonvpn-app "$@"\n' > "$DESTDIR/usr/bin/protonvpn-app"
+  chmod 755 "$DESTDIR/usr/bin/protonvpn-app"
+  sed -e 's|^Exec=protonvpn-app|Exec=/usr/bin/protonvpn-app|' \
+      "$tmp/root/usr/share/applications/proton.vpn.app.gtk.desktop" \
+    > "$DESTDIR/usr/share/applications/com.protonvpn.www.desktop"
+  install -Dm644 "$tmp/root/usr/share/icons/hicolor/scalable/apps/proton-vpn-logo.svg" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/proton-vpn-logo.svg"
+  if [ -f "$tmp/root/usr/share/doc/proton-vpn-gtk-app/copyright" ]; then
+    install -Dm644 "$tmp/root/usr/share/doc/proton-vpn-gtk-app/copyright" \
+      "$DESTDIR/usr/share/licenses/proton-vpn/copyright"
+  fi
+  cat > "$DESTDIR/usr/share/metainfo/com.protonvpn.www.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.protonvpn.www</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0</project_license>
+  <name>Proton VPN</name>
+  <summary>Secures your internet and protects your online privacy</summary>
+  <developer><name>Proton AG</name></developer>
+  <launchable type="desktop-id">com.protonvpn.www.desktop</launchable>
+  <url type="homepage">https://protonvpn.com/</url>
+  <description><p>Proton VPN GUI client.</p></description>
+  <categories><category>Network</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>
+EOF
+  rm -rf "$tmp"
+}
