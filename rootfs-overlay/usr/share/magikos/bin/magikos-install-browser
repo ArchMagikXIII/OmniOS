@@ -83,7 +83,7 @@ edge)
 brave)
   echo "Installing Brave..."
   if backend_is_omni; then
-    magikos-pkg-add brave-bin || exit 1
+    magikos-pkg-add brave || exit 1
   else
     magikos-pkg-aur-add brave-bin || exit 1
   fi

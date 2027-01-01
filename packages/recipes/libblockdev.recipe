@@ -1,0 +1,16 @@
+PKGNAME=libblockdev
+PKGVER=3.6.0
+PKGDESC="Block device library and plugins (udisks2 dependency)"
+SOURCE_URL="https://github.com/storaged-project/libblockdev/releases/download/$PKGVER/libblockdev-$PKGVER.tar.gz"
+SOURCE_FILE="libblockdev-$PKGVER.tar.gz"
+SHA256="9c21338257746cd00c25fcf5975716d016b6d43bfde20ee21f254cbf7d0d2742"
+DEPENDS="glib systemd util-linux e2fsprogs libbytesize libnvme keyutils lvm2 cryptsetup"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --disable-static --disable-tests \
+    --without-btrfs --without-dm --without-lvm --without-lvm_dbus --without-mpath \
+    --without-nvdimm --without-smart --without-smartmontools --without-tools \
+    --without-escrow --without-python3 --without-gtk-doc --without-s390 \
+    --with-crypto --with-loop --with-mdraid --with-nvme --with-part --with-fs --with-swap
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

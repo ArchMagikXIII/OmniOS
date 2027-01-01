@@ -1,0 +1,14 @@
+PKGNAME=cryptsetup
+PKGVER=2.8.1
+PKGDESC="Disk encryption setup library (libcryptsetup, libblockdev crypto dependency)"
+SOURCE_URL="https://www.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-$PKGVER.tar.xz"
+SOURCE_FILE="cryptsetup-$PKGVER.tar.xz"
+SHA256="2c3379eb76597dcab50911449b013e2697c4bffcc716dbbf0d9b0e8fbbb46fb4"
+DEPENDS="lvm2 popt json-c openssl util-linux gettext"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --disable-static \
+    --disable-asciidoc --disable-ssh-token --disable-nls \
+    --disable-blkid --disable-udev --disable-selinux
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

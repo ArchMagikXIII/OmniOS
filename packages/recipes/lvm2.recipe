@@ -1,0 +1,17 @@
+PKGNAME=lvm2
+PKGVER=2.03.44
+PKGDESC="LVM2 and libdevmapper (cryptsetup/libblockdev dependency)"
+SOURCE_URL="https://sourceware.org/pub/lvm2/releases/LVM2.$PKGVER.tgz"
+SOURCE_FILE="LVM2.$PKGVER.tgz"
+SHA256="42f829927d2d459f5733fcdb38a5bf2455a8b84072193092450a9c69d6596eca"
+DEPENDS="util-linux"
+build() {
+  ./configure --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib64 \
+    --enable-shared --disable-static --disable-readline --disable-selinux \
+    --disable-lvmpolld --disable-use-lvmpolld --disable-use-lvmlockd \
+    --without-systemd --without-udev --without-libaio --without-libnvme \
+    --without-liburing --with-thin=none --with-cache=none --with-writecache=none \
+    --with-integrity=none --with-vdo=none --enable-pkgconfig
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

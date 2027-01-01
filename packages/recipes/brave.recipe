@@ -1,0 +1,42 @@
+PKGNAME=brave
+PKGVER=1.101.68
+PKGDESC="Brave browser (regular channel, Chromium-based)"
+# Same upstream payload shape as brave-origin: the linux-amd64 zip from
+# brave/brave-browser releases, installed under /opt/brave.
+SOURCE_URL="https://github.com/brave/brave-browser/releases/download/v$PKGVER/brave-browser-$PKGVER-linux-amd64.zip"
+SOURCE_FILE="brave-browser-$PKGVER-linux-amd64.zip"
+SHA256="16025d66821f88489aea93993f71c5d8136b779d2cce02b4dad3e63694fc9947"
+PROVIDES="brave-bin"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr"
+build() {
+  mkdir -p "$DESTDIR/opt/brave" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/brave/"
+  for helper in brave brave-browser chrome_crashpad_handler chrome-management-service; do
+    [ -e "$DESTDIR/opt/brave/$helper" ] && chmod 755 "$DESTDIR/opt/brave/$helper" || true
+  done
+  if [ -e "$DESTDIR/opt/brave/chrome-sandbox" ]; then
+    chmod 4755 "$DESTDIR/opt/brave/chrome-sandbox"
+  fi
+  printf '#!/bin/sh\nexec /opt/brave/brave "$@"\n' > "$DESTDIR/usr/bin/brave"
+  chmod 755 "$DESTDIR/usr/bin/brave"
+  ln -sfn brave "$DESTDIR/usr/bin/brave-browser"
+  cat > "$DESTDIR/usr/share/applications/brave-browser.desktop" <<'EOF'
+[Desktop Entry]
+Name=Brave
+Comment=Browse the web
+Exec=/usr/bin/brave %U
+Icon=brave
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+EOF
+  for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256; do
+    icon="$DESTDIR/opt/brave/product_logo_${size%%x*}.png"
+    if [[ -f $icon ]]; then
+      install -Dm644 "$icon" "$DESTDIR/usr/share/icons/hicolor/$size/apps/brave.png"
+      install -Dm644 "$icon" "$DESTDIR/usr/share/icons/hicolor/$size/apps/brave-browser.png"
+    fi
+  done
+}
