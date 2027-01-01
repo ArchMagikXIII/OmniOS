@@ -1,0 +1,8 @@
+PKGNAME=xcb-util-cursor
+PKGVER=0.1.6
+PKGDESC="XCB cursor library (xcb-cursor)"
+SOURCE_URL="https://xcb.freedesktop.org/dist/xcb-util-cursor-$PKGVER.tar.xz"
+SOURCE_FILE="xcb-util-cursor-$PKGVER.tar.xz"
+SHA256="fdeb8bd127873519be5cc70dcd0d3b5d33b667877200f9925a59fdcad8f7a933"
+DEPENDS="libxcb libxcb-util xcb-util-renderutil xcb-util-image"
+build() { ./configure --prefix=/usr --libdir=/usr/lib64 && make && make install DESTDIR="$DESTDIR"; }

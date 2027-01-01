@@ -1,0 +1,26 @@
+PKGNAME=blueprint-compiler
+PKGVER=0.22.2
+PKGDESC="Markup compiler for GTK user interface definitions (Blueprint)"
+# Pure-Python PyPI wheel; needed to build Warehouse's .blp UI files.
+SOURCE_URL="https://files.pythonhosted.org/packages/14/5c/9f61bc2e82d7970dca4c38b727c4541449bd276660953298795fe0eb84a7/blueprint_compiler-0.22.2-py3-none-any.whl"
+SOURCE_FILE="blueprint_compiler-0.22.2-py3-none-any.whl"
+SHA256="f6107b34ca21daa209e8e26ce518269e2e332e674da6450ba882ca72d33d2f32"
+DEPENDS="python python3-gobject"
+build() {
+  local site="$DESTDIR/$(target_python_site)"
+  mkdir -p "$site" "$DESTDIR/usr/bin"
+  python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+    "$SOURCE_FILE" "$site"
+  install -Dm644 "$site/blueprint_compiler-0.22.2.data/data/share/pkgconfig/blueprint-compiler.pc" \
+    "$DESTDIR/usr/share/pkgconfig/blueprint-compiler.pc"
+  install -Dm644 "$site/blueprint_compiler-0.22.2.dist-info/COPYING" \
+    "$DESTDIR/usr/share/licenses/blueprint-compiler/COPYING"
+  rm -rf "$site/blueprint_compiler-0.22.2.data"
+  cat > "$DESTDIR/usr/bin/blueprint-compiler" <<'EOF'
+#!/usr/bin/python3
+import sys
+from blueprintcompiler.main import main
+sys.exit(main())
+EOF
+  chmod 755 "$DESTDIR/usr/bin/blueprint-compiler"
+}

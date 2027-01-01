@@ -1,0 +1,41 @@
+PKGNAME=fluxer
+PKGVER=2026.1230.214704
+PKGDESC="Fluxer desktop chat client (official Linux x64 tarball)"
+SOURCE_URL="https://github.com/fluxerapp/fluxer/releases/download/fluxer-desktop-stable%40$PKGVER/Fluxer-$PKGVER-linux-x64.tar.gz"
+SOURCE_FILE="Fluxer-$PKGVER-linux-x64.tar.gz"
+SHA256="482c1732df6c5fddf3415cc67c25e215cf049311ecc527740ef06741a4769133"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp commit
+  commit=a100389991409fdb991864f562d04ef0640094dc
+  tmp=$(mktemp -d)
+  install -d "$DESTDIR/opt/fluxer"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/fluxer/"
+  chmod 755 "$DESTDIR/opt/fluxer/fluxer" "$DESTDIR/opt/fluxer/chrome_crashpad_handler"
+  chmod 4755 "$DESTDIR/opt/fluxer/chrome-sandbox"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/fluxer"
+  printf '#!/bin/sh\nexec /opt/fluxer/fluxer "$@"\n' > "$DESTDIR/usr/bin/fluxer"
+  chmod 755 "$DESTDIR/usr/bin/fluxer"
+  for size in 16x16 24x24 32x32 48x48 64x64 128x128 256x256 512x512; do
+    install -Dm644 "$SRCDIR/resources/icons/$size.png" \
+      "$DESTDIR/usr/share/icons/hicolor/$size/apps/app.fluxer.Fluxer.png"
+  done
+  curl -fL --retry 3 -o "$tmp/desktop" \
+    "https://raw.githubusercontent.com/fluxerapp/fluxer/$commit/fluxer_desktop/packaging/linux/app.fluxer.Fluxer.desktop"
+  echo "2adfad7102b7b1c5d4e02cca3c3d2c0ffe2271202ea4d77cc2a748e1649dc847  $tmp/desktop" | sha256sum -c --quiet
+  sed -e 's|^Exec=app\.fluxer\.Fluxer|Exec=/usr/bin/fluxer|' \
+      -e 's|^TryExec=app\.fluxer\.Fluxer|TryExec=/usr/bin/fluxer|' \
+      "$tmp/desktop" > "$DESTDIR/usr/share/applications/app.fluxer.Fluxer.desktop"
+  curl -fL --retry 3 -o "$tmp/metainfo.xml" \
+    "https://raw.githubusercontent.com/fluxerapp/fluxer/$commit/fluxer_desktop/packaging/linux/app.fluxer.Fluxer.metainfo.xml"
+  echo "ccec471c1fc8e00fefe4c50811e973b397d42961e2bb6561c6a620053d44a35f  $tmp/metainfo.xml" | sha256sum -c --quiet
+  install -Dm644 "$tmp/metainfo.xml" "$DESTDIR/usr/share/metainfo/app.fluxer.Fluxer.metainfo.xml"
+  curl -fL --retry 3 -o "$tmp/LICENSE" \
+    "https://raw.githubusercontent.com/fluxerapp/fluxer/$commit/LICENSE"
+  echo "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef  $tmp/LICENSE" | sha256sum -c --quiet
+  install -Dm644 "$tmp/LICENSE" "$DESTDIR/usr/share/licenses/fluxer/LICENSE"
+  install -Dm644 LICENSE.electron.txt "$DESTDIR/usr/share/licenses/fluxer/LICENSE.electron.txt"
+  install -Dm644 LICENSES.chromium.html "$DESTDIR/usr/share/licenses/fluxer/LICENSES.chromium.html"
+  rm -rf "$tmp"
+}

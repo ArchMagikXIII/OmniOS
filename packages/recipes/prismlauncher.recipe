@@ -1,0 +1,44 @@
+PKGNAME=prismlauncher
+PKGVER=12.0.0
+PKGDESC="Minecraft launcher for managing modded instances (Prism Launcher)"
+# Official Qt6 portable build (bundles Qt 6.11 + glibc via sharun); the
+# source build needs Qt 6.11/QtWebEngine and many deps OmniOS lacks.
+SOURCE_URL="https://github.com/PrismLauncher/PrismLauncher/releases/download/$PKGVER/PrismLauncher-Linux-Qt6-Portable-$PKGVER.tar.gz"
+SOURCE_FILE="PrismLauncher-Linux-Qt6-Portable-$PKGVER.tar.gz"
+SHA256="2a3e849fa41c1b19721c13d8b9a4058eb883ba75bcd8986982811fbb5b4390bb"
+DEPENDS="mesa libglvnd"
+build() {
+  mkdir -p "$DESTDIR/opt/prismlauncher" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/mime/packages" "$DESTDIR/usr/share/man/man6" \
+           "$DESTDIR/usr/share/icons/hicolor/scalable/apps" \
+           "$DESTDIR/usr/share/icons/hicolor/256x256/apps" \
+           "$DESTDIR/usr/share/licenses/prismlauncher"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/prismlauncher/"
+  chmod 755 "$DESTDIR/opt/prismlauncher/PrismLauncher" \
+            "$DESTDIR/opt/prismlauncher/sharun" \
+            "$DESTDIR/opt/prismlauncher/bin/prismlauncher" \
+            "$DESTDIR/opt/prismlauncher/shared/bin/prismlauncher" 2>/dev/null || true
+  # Run the launcher script from its payload dir without cd'ing: its
+  # portable.txt check is CWD-relative and must stay false so data goes
+  # to the user's XDG directories instead of /opt.
+  printf '#!/bin/sh\nexec /opt/prismlauncher/PrismLauncher "$@"\n' \
+    > "$DESTDIR/usr/bin/prismlauncher"
+  chmod 755 "$DESTDIR/usr/bin/prismlauncher"
+  install -Dm644 "$SRCDIR/share/applications/org.prismlauncher.PrismLauncher.desktop" \
+    "$DESTDIR/usr/share/applications/org.prismlauncher.PrismLauncher.desktop"
+  install -Dm644 "$SRCDIR/share/metainfo/org.prismlauncher.PrismLauncher.metainfo.xml" \
+    "$DESTDIR/usr/share/metainfo/org.prismlauncher.PrismLauncher.metainfo.xml"
+  install -Dm644 "$SRCDIR/share/mime/packages/org.prismlauncher.PrismLauncher.xml" \
+    "$DESTDIR/usr/share/mime/packages/org.prismlauncher.PrismLauncher.xml"
+  install -Dm644 "$SRCDIR/share/man/man6/prismlauncher.6" \
+    "$DESTDIR/usr/share/man/man6/prismlauncher.6"
+  install -Dm644 "$SRCDIR/share/icons/hicolor/scalable/apps/org.prismlauncher.PrismLauncher.svg" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/org.prismlauncher.PrismLauncher.svg"
+  install -Dm644 "$SRCDIR/share/icons/hicolor/256x256/apps/org.prismlauncher.PrismLauncher.png" \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps/org.prismlauncher.PrismLauncher.png"
+  # The portable archive omits the license text; pin the release tag's.
+  curl -fL --retry 3 -o "$DESTDIR/usr/share/licenses/prismlauncher/LICENSE" \
+    https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/$PKGVER/LICENSE
+  echo "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  $DESTDIR/usr/share/licenses/prismlauncher/LICENSE" | sha256sum -c --quiet
+}

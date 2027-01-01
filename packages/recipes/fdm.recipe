@@ -1,0 +1,57 @@
+PKGNAME=fdm
+PKGVER=6.38.0.7290
+PKGDESC="Free Download Manager (upstream .deb, /opt/freedownloadmanager)"
+# Official Linux .deb from freedownloadmanager.org; the URL is the 6.x
+# latest channel and the pinned SHA256 guards against unnoticed updates.
+SOURCE_URL="https://files2.freedownloadmanager.org/6/latest/freedownloadmanager.deb"
+SOURCE_FILE="freedownloadmanager.deb"
+SHA256="093b26baa932e43b498ec768dc0e6c2e9b1aee327d12007225b763b35c8c1c6a"
+DEPENDS="glibc gcc mesa libdrm libglvnd pulseaudio alsa-lib gtk3 nss nspr at-spi2-core cups dbus glib expat freetype fontconfig libpng harfbuzz zlib bzip2 brotli zstd libxml2 pcre2 icu krb5 openssl libx11 libxext libxfixes libxcomposite libxdamage libxrandr libxkbcommon libxkbcommon-x11 libxcb libxcb-util libxcb-util-wm xcb-util-renderutil xcb-util-image xcb-util-keysyms xcb-util-cursor libva xdg-utils bubblewrap ffmpeg"
+build() {
+  local tmp="$SRCDIR/.deb"
+  mkdir -p "$tmp" "$DESTDIR/opt" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/icons/hicolor/256x256/apps"
+  ( cd "$tmp" && ar x "$SRCDIR/freedownloadmanager.deb" && tar -xf data.tar.xz )
+  cp -a "$tmp/opt/freedownloadmanager" "$DESTDIR/opt/freedownloadmanager"
+  chmod 755 "$DESTDIR/opt/freedownloadmanager/fdm" \
+            "$DESTDIR/opt/freedownloadmanager/fdm.sh" \
+            "$DESTDIR/opt/freedownloadmanager/crashreporter" 2>/dev/null || true
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded "$DESTDIR/opt/freedownloadmanager/fdm" || true
+  fi
+  printf '#!/bin/sh\nexec /opt/freedownloadmanager/fdm.sh "$@"\n' > "$DESTDIR/usr/bin/fdm"
+  chmod 755 "$DESTDIR/usr/bin/fdm"
+  install -Dm644 "$tmp/opt/freedownloadmanager/icon.png" \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps/freedownloadmanager.png"
+  cat > "$DESTDIR/usr/share/applications/freedownloadmanager.desktop" <<'EOF'
+[Desktop Entry]
+Name=Free Download Manager
+Comment=Powerful download accelerator and organizer
+Exec=/usr/bin/fdm %u
+Icon=freedownloadmanager
+Terminal=false
+Type=Application
+Categories=Network;FileTransfer;Utility;
+MimeType=x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
+StartupWMClass=fdm
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/freedownloadmanager.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>freedownloadmanager.desktop</id>
+  <launchable type="desktop-id">freedownloadmanager.desktop</launchable>
+  <name>Free Download Manager</name>
+  <summary>Download accelerator and organizer</summary>
+  <developer_name>FreeDownloadManager Team</developer_name>
+  <url type="homepage">https://www.freedownloadmanager.org/</url>
+  <url type="bugtracker">https://www.freedownloadmanager.org/support.htm</url>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <description>
+    <p>Free Download Manager is a cross-platform download accelerator and organizer.</p>
+  </description>
+</component>
+EOF
+}

@@ -1,0 +1,30 @@
+PKGNAME=gridcraft
+PKGVER=0.20.0
+PKGDESC="GridCraft: calculate, analyse and chart data in workbooks"
+# Upstream native Rust (egui/wgpu) release tree: bin/ and share/.
+SOURCE_URL="https://github.com/storytold/gridcraft/releases/download/v$PKGVER/gridcraft-$PKGVER-linux-x86_64.tar.gz"
+SOURCE_FILE="gridcraft-$PKGVER-linux-x86_64.tar.gz"
+SHA256="c990bb81168d50382ac5194b09cb93db4cd37a21ccd517c190f5557f57233165"
+DEPENDS="alsa-lib cups dbus fontconfig freetype libglvnd libx11 libxcb libxcursor libxext libxfixes libxi libxkbcommon libxkbcommon-x11 libxrandr mesa pipewire vulkan-icd-loader wayland wireplumber"
+build() {
+  install -Dm755 bin/gridcraft "$DESTDIR/usr/bin/gridcraft"
+  install -Dm755 bin/gridcraft-cli "$DESTDIR/usr/bin/gridcraft-cli"
+  mkdir -p "$DESTDIR/usr/share"
+  cp -a share/. "$DESTDIR/usr/share/"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+  if command -v update-mime-database >/dev/null 2>&1; then
+    update-mime-database /usr/share/mime 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

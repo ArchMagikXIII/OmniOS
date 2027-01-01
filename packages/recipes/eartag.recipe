@@ -1,0 +1,33 @@
+PKGNAME=eartag
+PKGVER=1.0.3
+PKGDESC="Simple audio file tag editor (GTK4/libadwaita)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs unpackaged Python modules (mutagen, pillow, filetype, ...).
+# Upstream moved from wwmm/eartag to gitlab.gnome.org/World/eartag.
+SOURCE_URL="https://gitlab.gnome.org/World/eartag/-/archive/$PKGVER/eartag-$PKGVER.tar.gz"
+SOURCE_FILE="eartag-$PKGVER.tar.gz"
+SHA256="80854b588af057c8b86f6f9f8bb8bcfb06a1c13997d0228cd3f6e6f56a1ec4c3"
+# Runtime note: requires Python modules not yet packaged as OmniOS recipes:
+# mutagen, pillow, filetype, pyacoustid, audioread, aiofiles, xxhash and
+# aiohttp-retry. blueprint-compiler is fetched by meson via the upstream
+# subprojects/blueprint-compiler.wrap (v0.16.0) at build time.
+DEPENDS="gtk4 libadwaita python python3-gobject python3-cairo python3-aiohttp python3-requests"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain -Ddevel=false
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

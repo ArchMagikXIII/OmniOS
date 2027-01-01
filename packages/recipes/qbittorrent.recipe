@@ -1,0 +1,36 @@
+PKGNAME=qbittorrent
+PKGVER=5.3.2
+PKGDESC="BitTorrent client (Qt6; official AppImage repack, /opt/qbittorrent)"
+# Official Qt6 AppImage: bundles Qt6 + libtorrent-rasterbar + ICU and
+# installs to /opt/qbittorrent. Building from source needs libtorrent and
+# Qt6 6.8 tooling OmniOS does not have.
+SOURCE_URL="https://github.com/qbittorrent/qBittorrent/releases/download/release-$PKGVER/qbittorrent-${PKGVER}_x86_64.AppImage"
+SOURCE_FILE="qbittorrent-${PKGVER}_x86_64.AppImage"
+SHA256="95ac2ee5c1b90a562fc240dcff1b65833ecb17e17451e4d30d192ff23f200bfd"
+DEPENDS="glibc gcc libx11 libxcb libsm libice libglvnd mesa fontconfig freetype harfbuzz libgpg-error zlib"
+build() {
+  chmod 755 "$SOURCE_FILE"
+  rm -rf squashfs-root
+  ./"$SOURCE_FILE" --appimage-extract >/dev/null
+  mkdir -p "$DESTDIR/opt/qbittorrent" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/man/man1" "$DESTDIR/usr/share/icons/hicolor" \
+           "$DESTDIR/usr/share/licenses/qbittorrent"
+  cp -a squashfs-root/. "$DESTDIR/opt/qbittorrent/"
+  chmod 755 "$DESTDIR/opt/qbittorrent/AppRun" \
+            "$DESTDIR/opt/qbittorrent/usr/bin/qbittorrent"
+  printf '#!/bin/sh\nexec /opt/qbittorrent/AppRun "$@"\n' \
+    > "$DESTDIR/usr/bin/qbittorrent"
+  chmod 755 "$DESTDIR/usr/bin/qbittorrent"
+  install -Dm644 squashfs-root/usr/share/applications/org.qbittorrent.qBittorrent.desktop \
+    "$DESTDIR/usr/share/applications/org.qbittorrent.qBittorrent.desktop"
+  install -Dm644 squashfs-root/usr/share/metainfo/org.qbittorrent.qBittorrent.metainfo.xml \
+    "$DESTDIR/usr/share/metainfo/org.qbittorrent.qBittorrent.metainfo.xml"
+  install -Dm644 squashfs-root/usr/share/man/man1/qbittorrent.1 \
+    "$DESTDIR/usr/share/man/man1/qbittorrent.1"
+  cp -a squashfs-root/usr/share/icons/hicolor/. "$DESTDIR/usr/share/icons/hicolor/"
+  # The AppImage has no qBittorrent license text; pin the release tag's.
+  curl -fL --retry 3 -o "$DESTDIR/usr/share/licenses/qbittorrent/COPYING" \
+    https://raw.githubusercontent.com/qbittorrent/qBittorrent/release-$PKGVER/COPYING
+  echo "e675cd856f9817474455200ba7e6f5b7cc42d6598a5eecbbbdaa0e6fd304d6b7  $DESTDIR/usr/share/licenses/qbittorrent/COPYING" | sha256sum -c --quiet
+}

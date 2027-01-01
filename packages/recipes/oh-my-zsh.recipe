@@ -1,0 +1,20 @@
+PKGNAME=oh-my-zsh
+PKGVER=2026.12.31
+PKGDESC="Oh My Zsh framework for managing zsh configuration"
+# Oh My Zsh publishes no tagged releases; pin the master commit
+# 632ed7fc4db05c69070e0aae261a16c0401ce89a (2026-12-31) by archive URL.
+SOURCE_URL="https://github.com/ohmyzsh/ohmyzsh/archive/632ed7fc4db05c69070e0aae261a16c0401ce89a.tar.gz"
+SOURCE_FILE="ohmyzsh-632ed7fc4db05c69070e0aae261a16c0401ce89a.tar.gz"
+SHA256="f4c6bd0ab14232ca370b886cc0ea54e77d0500eb743de6c2cefa2082afb5b5e8"
+DEPENDS="zsh"
+build() {
+  mkdir -p "$DESTDIR/usr/share/oh-my-zsh"
+  cp -a . "$DESTDIR/usr/share/oh-my-zsh/"
+  # Upstream's template assumes a per-user ~/.oh-my-zsh clone; point new
+  # users seeded from /etc/skel at the packaged system-wide tree.
+  mkdir -p "$DESTDIR/etc/skel"
+  sed 's|^export ZSH=.*$|export ZSH="/usr/share/oh-my-zsh"|' \
+    templates/zshrc.zsh-template > "$DESTDIR/etc/skel/.zshrc"
+  install -Dm644 LICENSE.txt "$DESTDIR/usr/share/licenses/oh-my-zsh/LICENSE.txt"
+  install -Dm644 README.md "$DESTDIR/usr/share/doc/oh-my-zsh/README.md"
+}

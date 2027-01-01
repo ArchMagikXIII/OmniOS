@@ -1,0 +1,40 @@
+PKGNAME=goverlay
+PKGVER=2.1.1
+PKGDESC="Goverlay gaming overlay configuration UI (portable AppImage, /opt/goverlay)"
+# Official Linux AppImage release (benjamimgois/goverlay) is a
+# self-contained sharun bundle with Qt6 and Vulkan drivers; extracted
+# to /opt/goverlay.
+SOURCE_URL="https://github.com/benjamimgois/goverlay/releases/download/$PKGVER/goverlay-$PKGVER-x86_64.AppImage"
+SOURCE_FILE="goverlay-$PKGVER-x86_64.AppImage"
+SHA256="0afcd379930f86fecfaa41f26a3f6a6e48053b9ffcec0924f13cbde24fe08249"
+DEPENDS="glibc libx11 libxkbcommon mesa libdrm vulkan-icd-loader"
+build() {
+  chmod +x "$SRCDIR/goverlay-$PKGVER-x86_64.AppImage"
+  ( cd "$SRCDIR" && "./goverlay-$PKGVER-x86_64.AppImage" --appimage-extract >/dev/null )
+  local dir="$SRCDIR/squashfs-root"
+  [[ -d $dir ]] || dir="$SRCDIR/AppDir"
+  mkdir -p "$DESTDIR/opt/goverlay" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/licenses/goverlay" \
+           "$DESTDIR/usr/share/icons/hicolor/scalable/apps"
+  cp -a "$dir"/. "$DESTDIR/opt/goverlay/"
+  printf '#!/bin/sh\nexec /opt/goverlay/AppRun "$@"\n' > "$DESTDIR/usr/bin/goverlay"
+  chmod 755 "$DESTDIR/usr/bin/goverlay"
+  install -Dm644 "$dir/bin/data/io.github.benjamimgois.goverlay.desktop" \
+    "$DESTDIR/usr/share/applications/io.github.benjamimgois.goverlay.desktop"
+  install -Dm644 "$dir/share/icons/hicolor/scalable/apps/io.github.benjamimgois.goverlay.svg" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/io.github.benjamimgois.goverlay.svg"
+  for size in 128x128 256x256 512x512; do
+    install -Dm644 "$dir/share/icons/hicolor/$size/apps/io.github.benjamimgois.goverlay.png" \
+      "$DESTDIR/usr/share/icons/hicolor/$size/apps/io.github.benjamimgois.goverlay.png"
+  done
+  install -Dm644 "$dir/share/metainfo/io.github.benjamimgois.goverlay.metainfo.xml" \
+    "$DESTDIR/usr/share/metainfo/io.github.benjamimgois.goverlay.metainfo.xml"
+  if [[ -f $dir/bin/assets/licenses/helixsr-license.txt ]]; then
+    install -Dm644 "$dir/bin/assets/licenses/helixsr-license.txt" \
+      "$DESTDIR/usr/share/licenses/goverlay/helixsr-license.txt"
+  fi
+  if [[ -f $dir/bin/data/goverlay.1 ]]; then
+    install -Dm644 "$dir/bin/data/goverlay.1" "$DESTDIR/usr/share/man/man1/goverlay.1"
+  fi
+}

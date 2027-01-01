@@ -1,0 +1,27 @@
+PKGNAME=gear-lever
+PKGVER=4.6.2
+PKGDESC="Desktop integration and update manager for AppImages"
+SOURCE_URL="https://github.com/mijorus/gearlever/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="gearlever-$PKGVER.tar.gz"
+SHA256="9f8f7a43d51e8ddcb66ee1d9aa5e6d1b9f5948c70e51be89e5bac045a01bd9ca"
+DEPENDS="python python3-gobject gtk4 libadwaita python3-dbus python3-xdg python3-requests python3-ftputil python3-desktop-entry-lib 7zip squashfs-tools gettext desktop-file-utils hicolor-icon-theme"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+  install -Dm755 build-aux/get_appimage_offset.sh "$DESTDIR/usr/bin/get_appimage_offset"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

@@ -1,0 +1,63 @@
+PKGNAME=upscayl
+PKGVER=2.15.0
+PKGDESC="AI image upscaler (official portable Electron build, /opt/upscayl)"
+SOURCE_URL="https://github.com/upscayl/upscayl/releases/download/v$PKGVER/upscayl-$PKGVER-linux.zip"
+SOURCE_FILE="upscayl-$PKGVER-linux.zip"
+SHA256="3a43bfa80ba10a5ec1dcbbec9e6620b465f6aa541b7280b6bbabf8e306b67053"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr"
+build() {
+  mkdir -p "$DESTDIR/opt/upscayl" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/licenses/upscayl"
+  cp -a . "$DESTDIR/opt/upscayl/"
+  # zipfile extraction drops mode bits; restore Electron helpers.
+  for b in upscayl chrome_crashpad_handler resources/bin/upscayl-bin; do
+    chmod 755 "$DESTDIR/opt/upscayl/$b" 2>/dev/null || true
+  done
+  chmod 4755 "$DESTDIR/opt/upscayl/chrome-sandbox"
+  printf '#!/bin/sh\nexec /opt/upscayl/upscayl "$@"\n' > "$DESTDIR/usr/bin/upscayl"
+  chmod 755 "$DESTDIR/usr/bin/upscayl"
+  cat > "$DESTDIR/usr/share/applications/org.upscayl.Upscayl.desktop" <<'EOF'
+[Desktop Entry]
+Name=Upscayl
+Comment=Upscale images with AI
+Exec=/usr/bin/upscayl %U
+Icon=org.upscayl.Upscayl
+Terminal=false
+Type=Application
+Categories=ImageProcessing;RasterGraphics;Graphics;
+StartupNotify=false
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/org.upscayl.Upscayl.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.upscayl.Upscayl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Upscayl</name>
+  <summary>Upscale images with AI</summary>
+  <launchable type="desktop-id">org.upscayl.Upscayl.desktop</launchable>
+  <url type="homepage">https://upscayl.org/</url>
+  <url type="bugtracker">https://github.com/upscayl/upscayl/issues</url>
+</component>
+EOF
+  install -Dm644 resources/128x128.png \
+    "$DESTDIR/usr/share/icons/hicolor/128x128/apps/org.upscayl.Upscayl.png"
+  install -Dm644 resources/512x512.png \
+    "$DESTDIR/usr/share/icons/hicolor/512x512/apps/org.upscayl.Upscayl.png"
+  install -Dm644 LICENSE.electron.txt \
+    "$DESTDIR/usr/share/licenses/upscayl/LICENSE.electron.txt"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

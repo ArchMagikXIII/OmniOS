@@ -1,0 +1,22 @@
+PKGNAME=helium
+PKGVER=0.23.4.1
+PKGDESC="Helium browser (privacy-focused Chromium fork)"
+# Upstream Linux tarball: Chromium tree with helium-wrapper, no setuid
+# chrome-sandbox (uses the user-namespace sandbox).
+SOURCE_URL="https://github.com/imputnet/helium-linux/releases/download/$PKGVER/helium-$PKGVER-x86_64_linux.tar.xz"
+SOURCE_FILE="helium-$PKGVER-x86_64_linux.tar.xz"
+SHA256="05ecfa04c5a3297046156afccb72c3962d2108fa46d9566399e03a763d3fd3fa"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr glib pango cairo libgbm libxkbcommon wayland"
+build() {
+  mkdir -p "$DESTDIR/opt/helium" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/helium/"
+  chmod 755 "$DESTDIR/opt/helium/helium" "$DESTDIR/opt/helium/helium-wrapper" \
+            "$DESTDIR/opt/helium/helium_crashpad_handler" "$DESTDIR/opt/helium/chromedriver"
+  sed -i 's/CHROME_VERSION_EXTRA="custom"/CHROME_VERSION_EXTRA="OmniOS"/' \
+    "$DESTDIR/opt/helium/helium-wrapper"
+  printf '#!/bin/sh\nexec /opt/helium/helium-wrapper "$@"\n' > "$DESTDIR/usr/bin/helium"
+  chmod 755 "$DESTDIR/usr/bin/helium"
+  install -Dm644 helium.desktop "$DESTDIR/usr/share/applications/helium.desktop"
+  install -Dm644 product_logo_256.png "$DESTDIR/usr/share/icons/hicolor/256x256/apps/helium.png"
+}

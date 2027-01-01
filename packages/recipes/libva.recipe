@@ -1,0 +1,13 @@
+PKGNAME=libva
+PKGVER=2.22.0
+PKGDESC="VA-API runtime library (libva)"
+SOURCE_URL="https://github.com/intel/libva/releases/download/$PKGVER/libva-$PKGVER.tar.bz2"
+SOURCE_FILE="libva-$PKGVER.tar.bz2"
+SHA256="e3da2250654c8d52b3f59f8cb3f3d8e7fb1a2ee64378dbc400fbc5663de7edb8"
+DEPENDS="libdrm"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=release \
+    -Dwith_x11=no -Dwith_glx=no -Dwith_wayland=no
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

@@ -1,0 +1,23 @@
+PKGNAME=handbrake
+PKGVER=1.12.0
+PKGDESC="Video transcoder (HandBrake GUI + CLI, built from source)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: contrib codecs are downloaded unpinned and the build is very heavy.
+# Upstream has no standalone Linux binary; Linux builds come from source or
+# the Flatpak (fr.handbrake.ghb). Build HandBrake's bundled contrib codecs
+# (ffmpeg, x264, libass, libdvd*, ...) at build time via its configure/make.
+# Note: contrib downloads are managed by HandBrake's build system and are not
+# checksum-pinned in this recipe.
+SOURCE_URL="https://github.com/HandBrake/HandBrake/releases/download/$PKGVER/HandBrake-$PKGVER-source.tar.bz2"
+SOURCE_FILE="HandBrake-$PKGVER-source.tar.bz2"
+SHA256="333af0e30046b5e1e1d5cdd81973f1fdb2a76a2265a85590d5cc74126369bd21"
+DEPENDS="gtk4 glib dbus libnotify4"
+build() {
+  ./configure --prefix=/usr --enable-gtk --disable-libdovi
+  make -j"$(nproc)"
+  make install DESTDIR="$DESTDIR"
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/$PKGNAME/LICENSE"
+  if command -v strip >/dev/null 2>&1; then
+    [ -f "$DESTDIR/usr/bin/ghb" ] && strip --strip-unneeded "$DESTDIR/usr/bin/ghb" || true
+  fi
+}
