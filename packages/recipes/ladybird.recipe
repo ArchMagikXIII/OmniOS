@@ -25,18 +25,25 @@ build() {
     export SED="${SED:-/usr/bin/sed}" GREP="${GREP:-/usr/bin/grep}"
     export EGREP="${EGREP:-/usr/bin/grep -E}" FGREP="${FGREP:-/usr/bin/grep -F}"
   fi
-  # qtbase's xcb_syslibs test needs the xcb-util-cursor/image/keysyms
-  # headers, which OmniOS ships only as runtime soname aliases. If a
-  # prebuilt dev prefix is present (built once from upstream tarballs),
-  # point CMake/pkg-config at it so Qt configure can find them. vcpkg
-  # wipes its installed tree on each run, so files there don't survive.
-  if [[ -f /tmp/opencode/xcb-dev/usr/include/xcb/xcb_cursor.h ]]; then
-    export CMAKE_PREFIX_PATH="/tmp/opencode/xcb-dev/usr${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
-    export PKG_CONFIG_PATH="/tmp/opencode/xcb-dev/usr/lib/pkgconfig:/tmp/opencode/xcb-dev/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-    export C_INCLUDE_PATH="/tmp/opencode/xcb-dev/usr/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
-    export CPLUS_INCLUDE_PATH="/tmp/opencode/xcb-dev/usr/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
-    export LIBRARY_PATH="/tmp/opencode/xcb-dev/usr/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+  # qtbase xcb_syslibs test needs xcb-util-cursor/image/keysyms headers,
+  # OmniOS ships only runtime soname aliases. Build them from upstream
+  # tarballs into private prefix, expose via CPATH/LIBRARY_PATH (compiler
+  # defaults, immune to vcpkg FIND_ROOT remapping). vcpkg wipes its tree.
+  _xcb_dev="$SRCDIR/.xcb-dev"
+  if [[ ! -f "$_xcb_dev/include/xcb/xcb_cursor.h" ]]; then
+    mkdir -p "$SRCDIR/.xcb-src"
+    for _t in xcb-util-cursor-0.1.6 xcb-util-image-0.4.1 xcb-util-keysyms-0.4.1; do
+      curl -fsSL -o "$SRCDIR/.xcb-src/$_t.tar.gz" "https://xcb.freedesktop.org/dist/$_t.tar.gz"
+      tar xzf "$SRCDIR/.xcb-src/$_t.tar.gz" -C "$SRCDIR/.xcb-src"
+      ( cd "$SRCDIR/.xcb-src/$_t" && ./configure --prefix="$_xcb_dev" --libdir="$_xcb_dev/lib" >/dev/null && make -j"$(nproc)" >/dev/null && make install >/dev/null )
+    done
   fi
+  export CMAKE_PREFIX_PATH="$_xcb_dev${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+  export PKG_CONFIG_PATH="$_xcb_dev/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  export CPATH="$_xcb_dev/include${CPATH:+:$CPATH}"
+  export C_INCLUDE_PATH="$_xcb_dev/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
+  export CPLUS_INCLUDE_PATH="$_xcb_dev/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
+  export LIBRARY_PATH="$_xcb_dev/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
   git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
   git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
   "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
