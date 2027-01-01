@@ -1132,7 +1132,11 @@ history scrub remains the owner's call.
   `4752042b6c768bc7967bf57938dc5f6c0fb527bdb72a00b88e9ca2f9f9a6edb9`)
   and applied it live (`pkexec omni upgrade --manifest -y`, rc=0,
   generation 28, backup `gen-27-20270101103910`). `nft --version` and
-  `pkexec nft list tables` work again.
+  `pkexec nft list tables` work again. Generation 28 is re-signed at
+  docs commit `7f1bb16` with the identical package set and
+  previous_generation 27 so `make-release-manifest --check` matches
+  HEAD; live generation.json retains the applied manifest sha
+  `4752042b...` from commit `a6be0de`.
 - Tamper/replay refusal proven: a tampered copy of manifest.json
   (nvidia-utils sha256 zeroed) served over local HTTPS with the real
   signature gave `omni: manifest.json signature verification failed`

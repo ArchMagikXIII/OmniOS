@@ -570,7 +570,11 @@
   `d9e455eaa27800e9ade40c00a358731b91080dbfb967d8d6cd648c44a3b4d80f`)
   and generation 28 (prev 27, manifest sha256
   `4752042b6c768bc7967bf57938dc5f6c0fb527bdb72a00b88e9ca2f9f9a6edb9`,
-  libnftnl 1.3.2 fix) to the signed `repo` release.
+  libnftnl 1.3.2 fix) to the signed `repo` release; generation 28 is
+  re-signed at docs commit `7f1bb16` with the same package set
+  (previous_generation 27) so the publish gate matches HEAD, while
+  live generation.json retains the applied manifest sha
+  `4752042b...` from commit `a6be0de`.
 - Live proof steps actually run: chain refusal at gen24 (rc=1);
   adopt after backing up the gen24 marker to
   `/etc/omni/generation.json.gen24.bak` (gen0 baseline, adopted kernel
