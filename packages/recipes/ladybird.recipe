@@ -25,6 +25,18 @@ build() {
     export SED="${SED:-/usr/bin/sed}" GREP="${GREP:-/usr/bin/grep}"
     export EGREP="${EGREP:-/usr/bin/grep -E}" FGREP="${FGREP:-/usr/bin/grep -F}"
   fi
+  # qtbase's xcb_syslibs test needs the xcb-util-cursor/image/keysyms
+  # headers, which OmniOS ships only as runtime soname aliases. If a
+  # prebuilt dev prefix is present (built once from upstream tarballs),
+  # point CMake/pkg-config at it so Qt configure can find them. vcpkg
+  # wipes its installed tree on each run, so files there don't survive.
+  if [[ -f /tmp/opencode/xcb-dev/usr/include/xcb/xcb_cursor.h ]]; then
+    export CMAKE_PREFIX_PATH="/tmp/opencode/xcb-dev/usr${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    export PKG_CONFIG_PATH="/tmp/opencode/xcb-dev/usr/lib/pkgconfig:/tmp/opencode/xcb-dev/usr/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+    export C_INCLUDE_PATH="/tmp/opencode/xcb-dev/usr/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
+    export CPLUS_INCLUDE_PATH="/tmp/opencode/xcb-dev/usr/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
+    export LIBRARY_PATH="/tmp/opencode/xcb-dev/usr/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+  fi
   git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
   git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
   "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
