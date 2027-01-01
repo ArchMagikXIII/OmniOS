@@ -10,6 +10,21 @@ build() {
   # bundled third-party deps plus Qt 6.10 (OmniOS system Qt is 6.8).
   export VCPKG_ROOT="$SRCDIR/vcpkg"
   export VCPKG_DISABLE_METRICS=1
+  # OmniOS ships autotools scripts hard-wired to an LFS /tools prefix
+  # (/tools/bin/m4, /tools/bin/perl in autom4te/autoreconf). Point the
+  # honouring variables at the system tools so vcpkg ports that run
+  # autoreconf (gperf, ...) work on a live OmniOS host.
+  export M4="${M4:-/usr/bin/m4}"
+  if [[ ! -e /tools/bin/m4 && -x /usr/bin/perl ]]; then
+    export AUTOM4TE="${AUTOM4TE:-/usr/bin/autom4te}" PERL="${PERL:-/usr/bin/perl}"
+  fi
+  if [[ ! -e /tools/bin/sed && -x /usr/bin/libtoolize ]]; then
+    # libtoolize defaults its SED/GREP to the LFS /tools prefix too;
+    # without these it silently fails to copy libtool macros and ports
+    # then fail with a libtool version-mismatch error.
+    export SED="${SED:-/usr/bin/sed}" GREP="${GREP:-/usr/bin/grep}"
+    export EGREP="${EGREP:-/usr/bin/grep -E}" FGREP="${FGREP:-/usr/bin/grep -F}"
+  fi
   git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
   git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
   "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
