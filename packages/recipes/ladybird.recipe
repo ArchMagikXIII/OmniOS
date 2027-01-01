@@ -32,10 +32,10 @@ build() {
   _xcb_dev="$SRCDIR/.xcb-dev"
   if [[ ! -f "$_xcb_dev/include/xcb/xcb_cursor.h" ]]; then
     mkdir -p "$SRCDIR/.xcb-src"
-    for _t in xcb-util-cursor-0.1.6 xcb-util-image-0.4.1 xcb-util-keysyms-0.4.1; do
+    for _t in xcb-util-image-0.4.1 xcb-util-keysyms-0.4.1 xcb-util-cursor-0.1.6; do
       curl -fsSL -o "$SRCDIR/.xcb-src/$_t.tar.gz" "https://xcb.freedesktop.org/dist/$_t.tar.gz"
       tar xzf "$SRCDIR/.xcb-src/$_t.tar.gz" -C "$SRCDIR/.xcb-src"
-      ( cd "$SRCDIR/.xcb-src/$_t" && ./configure --prefix="$_xcb_dev" --libdir="$_xcb_dev/lib" >/dev/null && make -j"$(nproc)" >/dev/null && make install >/dev/null )
+      ( export PKG_CONFIG_PATH="$_xcb_dev/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"; cd "$SRCDIR/.xcb-src/$_t" && ./configure --prefix="$_xcb_dev" --libdir="$_xcb_dev/lib" >/dev/null && make -j"$(nproc)" >/dev/null && make install >/dev/null )
     done
   fi
   export CMAKE_PREFIX_PATH="$_xcb_dev${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
