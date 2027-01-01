@@ -1,0 +1,32 @@
+PKGNAME=openbattlenet
+PKGVER=0.1.1
+PKGDESC="Unofficial game launcher for Battle.net titles on Linux"
+SOURCE_URL="https://github.com/GloriousEggroll/openbnet/releases/download/v$PKGVER/openbattlenet-$PKGVER.tar.gz"
+SOURCE_FILE="openbattlenet-$PKGVER.tar.gz"
+SHA256="d428ddcdececb2a4d253bd1144efb57127a6289f34d17407762542f3c4c94b11"
+# Launcher + voice helper only: upstream's plain build works without GTK4 /
+# WebKitGTK6 (sign-in falls back to the browser, shop opens there) and OmniOS
+# has no webkitgtk6/wpewebkit recipe. openbnet-gamelogin.exe is a separate
+# Windows helper (mingw cross build); without it games show their own login
+# screen. The bundled umu-run zipapp needs the base python3.
+DEPENDS="rust wayland libxkbcommon libxkbcommon-x11 libx11 libxcb libxcursor libxi libxrandr mesa libglvnd vulkan-icd-loader pulseaudio dbus python"
+build() {
+  export CARGO_HOME="$PWD/.cargo-home"
+  cargo build --release --locked -p openbnet -p openbnet-voice
+  # Upstream layout: /usr/bin/openbattlenet, helpers in /usr/libexec/openbnet
+  # (found at ../libexec/openbnet), desktop/icon/licenses/docs.
+  sh packaging/install.sh "$DESTDIR" /usr target/release
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}
