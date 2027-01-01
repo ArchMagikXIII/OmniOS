@@ -1059,3 +1059,38 @@ history scrub remains the owner's call.
 - Still open: generation-upgrade proof (publish gen25 + adopt/apply/
   reboot/tamper test), NO_FETCH stub payloads canonical-only, clean-room
   iris + Intel verification, MOK rotation (owner action).
+
+## 36. 2027-01-01 — canonical repo reconciliation + kernel identity fix (generation 27)
+
+- Canonical staging (`work/canonical-repo`) reconciled with the live
+  rebuilt payloads before publishing generation 27:
+  - replaced old canonical `ffmpeg-7.1.omni`, `wf-recorder-0.6.0.omni`,
+    `tesseract-data-eng-5.5.6.omni` and `omnios-magikos-config-0.1.0.omni`
+    with the rebuilt packages from `work/repo`;
+  - removed converted `virt-manager-1_5.0.0.5+deb13u1-1.omni` and added
+    source-built `virt-manager-5.1.0.omni`, so `omni update` no longer
+    sees the Debian-epoch version as newer and downgrades the 5.1.0 fix;
+  - added `python3-libxml2-2.13.4.omni` and `unibilium-2.1.4.omni`;
+  - refreshed `iso-codes-4.20.1-1.omni` and
+    `freecode-desktop-0.1.0rc2045-3561.omni` from
+    `work/stage-hold-2026-12-31` (matching live versions; the older
+    canonical 4.18.0.1-1 / 0.1.0rc2042-3539 entries would refuse as
+    generation downgrades);
+  - added converted runtime dependencies that were missing from the
+    catalog: `jansson-2.15.1-1.1.omni` (nftables) plus `libuv`,
+    `libnsl`, `libluv`, `libutf8proc`, `libvterm`, `lua51-lpeg`,
+    `luajit`, `msgpack-c`, `tree-sitter`, `tree-sitter-c`,
+    `tree-sitter-lua`, `tree-sitter-markdown`, `tree-sitter-query`,
+    `tree-sitter-vim`, `tree-sitter-vimdoc` (neovim) and
+    `eglexternalplatform`, `egl-wayland`, `egl-wayland2`, `egl-gbm`,
+    `egl-x11` (nvidia-utils). All are listed in the generation 27
+    `install` set so a generation plan can satisfy their dependencies.
+- `tools/make-release-manifest.py`: kernel identity now selects the
+  kernel package actually installed on the build host (falling back to
+  `kernel-cachyos`), instead of matching the first filename with the
+  `kernel-cachyos-` prefix. The old loop always chose `kernel-cachyos`
+  even on this desktop, which boots `kernel-cachyos-rc 7.4.rc5-2`, so
+  generation apply would have refused with "manifest kernel package
+  kernel-cachyos is not installed and not in the upgrade set". The
+  manifest now records `kernel-cachyos-rc` (version from its own
+  `.PKGINFO`) here.

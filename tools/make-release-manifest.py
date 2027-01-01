@@ -482,27 +482,50 @@ def main() -> int:
     # none - the validator accepts kernel=None).
     kernel_block = None
     if linux_ver:
-        _kname = "kernel-cachyos"
-        _kfile = None
-        for _fn, _dg in index_rows:
-            _nm = _fn[:-5] if _fn.endswith(".omni") else _fn
-            if _nm.startswith(_kname + "-"):
-                _kfile, _ksha = _fn, _dg
-                break
-        if _kfile:
-            # Version from the kernel package's own .PKGINFO, not the
-            # LFS LINUX_VER pin: the catalog kernel (kernel-cachyos
-            # 7.3.9-1) is not the 6.12.8 stock kernel, and generation
-            # state records whatever this field says (2026-12-30b).
-            _kver = read_pkginfo(repo / _kfile)["version"] or linux_ver
-            kernel_block = {"version": _kver, "package": _kname, "sha256": _ksha}
-        else:
-            # Fall back to the base kernel package name with its real
-            # digest if linux-omnios is somehow in the catalog.
-            for _fn, _dg in index_rows:
-                if _fn.startswith("linux-omnios"):
-                    kernel_block = {"version": linux_ver, "package": "linux-omnios", "sha256": _dg}
+        # Pick the kernel package this install actually boots. The catalog
+        # can carry both kernel-cachyos and kernel-cachyos-rc; the old
+        # filename-prefix loop always matched kernel-cachyos first, so a
+        # desktop installed with kernel-cachyos-rc refused every generation
+        # upgrade ("manifest kernel package kernel-cachyos is not installed").
+        _kcands = [
+            p for p in packages
+            if str(p["name"]).startswith("kernel-") or str(p["name"]) == "linux-omnios"
+        ]
+        _kinstalled: set[str] = set()
+        _inst_path = Path("/var/lib/omni/installed.json")
+        if _inst_path.is_file():
+            try:
+                _inst = json.loads(_inst_path.read_text(encoding="utf-8", errors="replace"))
+            except (OSError, ValueError):
+                _inst = {}
+            if isinstance(_inst, dict):
+                _kinstalled = {
+                    str(n) for n, e in _inst.items() if isinstance(e, dict)
+                }
+        _kchosen = None
+        _installed_cands = [p for p in _kcands if str(p["name"]) in _kinstalled]
+        _running = os.uname().release
+        if _installed_cands:
+            _pref = "kernel-cachyos-rc" if "-rc" in _running else "kernel-cachyos"
+            for p in _installed_cands:
+                if str(p["name"]) == _pref:
+                    _kchosen = p
                     break
+            if _kchosen is None:
+                _kchosen = sorted(_installed_cands, key=lambda p: str(p["name"]))[0]
+        if _kchosen is None:
+            for p in _kcands:
+                if str(p["name"]) == "kernel-cachyos":
+                    _kchosen = p
+                    break
+        if _kchosen is None and _kcands:
+            _kchosen = sorted(_kcands, key=lambda p: str(p["name"]))[0]
+        if _kchosen is not None:
+            kernel_block = {
+                "version": str(_kchosen["version"]) or linux_ver,
+                "package": str(_kchosen["name"]),
+                "sha256": str(_kchosen["sha256"]),
+            }
     manifest = {
         "generation": generation,
         "omnios_commit": args.commit.strip(),
