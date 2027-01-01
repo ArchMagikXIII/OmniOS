@@ -1133,7 +1133,7 @@ history scrub remains the owner's call.
   and applied it live (`pkexec omni upgrade --manifest -y`, rc=0,
   generation 28, backup `gen-27-20270101103910`). `nft --version` and
   `pkexec nft list tables` work again. Generation 28 is re-signed at
-  docs commit `7f1bb16` with the identical package set and
+  the later docs-only commit with the identical package set and
   previous_generation 27 so `make-release-manifest --check` matches
   HEAD; live generation.json retains the applied manifest sha
   `4752042b...` from commit `a6be0de`.

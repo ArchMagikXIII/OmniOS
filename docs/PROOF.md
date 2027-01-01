@@ -571,7 +571,7 @@
   and generation 28 (prev 27, manifest sha256
   `4752042b6c768bc7967bf57938dc5f6c0fb527bdb72a00b88e9ca2f9f9a6edb9`,
   libnftnl 1.3.2 fix) to the signed `repo` release; generation 28 is
-  re-signed at docs commit `7f1bb16` with the same package set
+  re-signed at the later docs-only commit with the same package set
   (previous_generation 27) so the publish gate matches HEAD, while
   live generation.json retains the applied manifest sha
   `4752042b...` from commit `a6be0de`.
