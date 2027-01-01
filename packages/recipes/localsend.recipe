@@ -1,6 +1,8 @@
 PKGNAME=localsend
 PKGVER=1.19.1
 PKGDESC="Share files to nearby devices over the local network (Flutter/GTK build)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs libayatana-appindicator3/libdbusmenu, not packaged yet.
 SOURCE_URL="https://github.com/localsend/localsend/releases/download/v$PKGVER/LocalSend-$PKGVER-linux-x86-64.tar.gz"
 SOURCE_FILE="LocalSend-$PKGVER-linux-x86-64.tar.gz"
 SHA256="da61fe11af4ce680082206cd8b59dcad214a960dd2336956fea04a7145b8a28e"

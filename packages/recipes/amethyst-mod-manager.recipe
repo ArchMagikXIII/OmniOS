@@ -12,11 +12,9 @@ build() {
     "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
     "$DESTDIR/usr/share/icons/hicolor/256x256/apps" \
     "$DESTDIR/usr/share/licenses/amethyst-mod-manager"
-  if [ -d AppDir ]; then
-    cp -a AppDir/. "$DESTDIR/opt/amethyst-mod-manager/"
-  else
-    cp -a squashfs-root/. "$DESTDIR/opt/amethyst-mod-manager/"
-  fi
+  local root=AppDir
+  [ -d "$root" ] || root=squashfs-root
+  cp -a "$root"/. "$DESTDIR/opt/amethyst-mod-manager/"
   cat > "$DESTDIR/usr/bin/amethyst-mod-manager" <<'EOF'
 #!/bin/sh
 export APPDIR=/opt/amethyst-mod-manager
@@ -62,7 +60,7 @@ EOF
   </releases>
 </component>
 EOF
-  install -m644 mod-manager.png \
+  install -m644 "$root/mod-manager.png" \
     "$DESTDIR/usr/share/icons/hicolor/256x256/apps/io.github.Amethyst.ModManager.png"
   curl -fL --retry 3 -o LICENSE \
     "https://raw.githubusercontent.com/ChrisDKN/Amethyst-Mod-Manager/v$PKGVER/LICENSE"

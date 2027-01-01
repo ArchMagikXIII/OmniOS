@@ -1,14 +1,14 @@
 PKGNAME=signal-desktop
 PKGVER=8.39.3
 PKGDESC="Signal Desktop private messenger (official Debian package, repacked)"
-SOURCE_URL="https://updates.signal.org/desktop/apt/pool/s/signal-desktop/signal-desktop_$PKGVER_amd64.deb"
-SOURCE_FILE="signal-desktop_$PKGVER_amd64.deb"
+SOURCE_URL="https://updates.signal.org/desktop/apt/pool/s/signal-desktop/signal-desktop_${PKGVER}_amd64.deb"
+SOURCE_FILE="signal-desktop_${PKGVER}_amd64.deb"
 SHA256="83b99e062dc5259871dacd692a069c8f426822845981dab10d0540e0bc32d2a1"
 DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libxss libgbm pulseaudio libxkbcommon libxkbcommon-x11"
 build() {
   local tmp
   tmp=$(mktemp -d)
-  ( cd "$tmp" && ar x "$SRCDIR/signal-desktop_$PKGVER_amd64.deb" )
+  ( cd "$tmp" && ar x "$SRCDIR/signal-desktop_${PKGVER}_amd64.deb" )
   mkdir -p "$tmp/root"
   tar -xf "$tmp"/data.tar.* -C "$tmp/root"
   install -d "$DESTDIR/opt/Signal"

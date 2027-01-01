@@ -1,6 +1,8 @@
 PKGNAME=proton-vpn
 PKGVER=4.22.0
 PKGDESC="Proton VPN GTK client (official Debian package, repacked)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs unpackaged Proton VPN Python modules and OpenVPN.
 # Runtime also needs python3-distro, python-proton-core,
 # python-proton-vpn-api-core (plus its proton-vpn-* modules and protun),
 # NetworkManager/notify GI typelibs and OpenVPN; those Python packages are

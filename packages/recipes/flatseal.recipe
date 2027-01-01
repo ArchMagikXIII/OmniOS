@@ -1,6 +1,8 @@
 PKGNAME=flatseal
 PKGVER=2.5.0
 PKGDESC="Manage permissions for Flatpak applications"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs gjs and webkitgtk-6.0, which are not packaged yet.
 SOURCE_URL="https://github.com/tchx84/Flatseal/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="flatseal-$PKGVER.tar.gz"
 SHA256="ae770c66ba70c1e6a5f0355c6d69eb96b30daca3f1a16460576432e499d19c71"

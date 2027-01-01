@@ -1,6 +1,8 @@
 PKGNAME=protonplus
 PKGVER=0.6.10
 PKGDESC="ProtonPlus compatibility tool manager (official Debian package, repacked)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs libgee-0.8, libSDL3 and libyaml, not packaged yet.
 # Binary is built for Debian 13; runtime also needs libgee-0.8, libSDL3 and
 # libyaml shared libraries (not packaged as OmniOS recipes yet).
 SOURCE_URL="https://github.com/Vysp3r/ProtonPlus/releases/download/v$PKGVER/ProtonPlus-$PKGVER-debian13-x86_64.deb"

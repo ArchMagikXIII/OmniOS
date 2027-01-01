@@ -9,6 +9,15 @@ SHA256="0021c20f6ee8a151a4eda78c38a0735cddbcedebf5ef834f4d0769384e76556b"
 DEPENDS="python python3-gobject python3-cairo gtk4 libadwaita gettext python-setuptools python-wheel"
 build() {
   # setup.py runs build_translations() itself before installing; needs msgfmt.
+  # The converted python-setuptools package lands under its Arch Python
+  # version's site-packages, so add whichever site-packages actually holds
+  # setuptools to PYTHONPATH rather than relying on the running interpreter's
+  # default path.
+  local setuptools_site=""
+  for d in /usr/lib/python*/site-packages; do
+    [[ -d $d/setuptools ]] && { setuptools_site=$d; break; }
+  done
+  [[ -n $setuptools_site ]] && export PYTHONPATH="$setuptools_site${PYTHONPATH:+:$PYTHONPATH}"
   python3 setup.py install --root="$DESTDIR" --prefix=/usr --no-compile \
     --single-version-externally-managed --record="$SRCDIR/installed.txt"
 }

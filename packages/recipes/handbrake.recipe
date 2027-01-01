@@ -1,6 +1,8 @@
 PKGNAME=handbrake
 PKGVER=1.12.0
 PKGDESC="Video transcoder (HandBrake GUI + CLI, built from source)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: contrib codecs are downloaded unpinned and the build is very heavy.
 # Upstream has no standalone Linux binary; Linux builds come from source or
 # the Flatpak (fr.handbrake.ghb). Build HandBrake's bundled contrib codecs
 # (ffmpeg, x264, libass, libdvd*, ...) at build time via its configure/make.

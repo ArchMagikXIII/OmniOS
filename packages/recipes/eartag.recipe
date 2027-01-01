@@ -1,6 +1,8 @@
 PKGNAME=eartag
 PKGVER=1.0.3
 PKGDESC="Simple audio file tag editor (GTK4/libadwaita)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs unpackaged Python modules (mutagen, pillow, filetype, ...).
 # Upstream moved from wwmm/eartag to gitlab.gnome.org/World/eartag.
 SOURCE_URL="https://gitlab.gnome.org/World/eartag/-/archive/$PKGVER/eartag-$PKGVER.tar.gz"
 SOURCE_FILE="eartag-$PKGVER.tar.gz"

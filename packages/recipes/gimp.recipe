@@ -10,7 +10,7 @@ DEPENDS="glibc mesa libdrm libglvnd"
 build() {
   chmod 755 "$SOURCE_FILE"
   "./$SOURCE_FILE" --appimage-extract >/dev/null
-  mkdir -p "$DESTDIR/opt/gimp"
+  mkdir -p "$DESTDIR/opt/gimp" "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications"
   cp -a squashfs-root/. "$DESTDIR/opt/gimp/"
   printf '#!/bin/sh\nexec /opt/gimp/AppRun "$@"\n' > "$DESTDIR/usr/bin/gimp"
   chmod 755 "$DESTDIR/usr/bin/gimp"
