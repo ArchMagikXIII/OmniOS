@@ -1,11 +1,16 @@
 PKGNAME=zenity
-PKGVER=4.2.2-1
-PKGDESC="Display graphical dialog boxes from shell scripts"
-DEPENDS="glib glibc gtk4 hicolor-icon-theme libadwaita gcc pango"
-EXPERIMENTAL=1
-NO_FETCH=1
-# Converted from Arch with omni convert; see docs/LIVE-FIXES-2026-12-29.md sec.2.
-# The .omni in work/repo is the shipped artifact; this stub keeps
-# clean-repo.sh from pruning it and documents the dep closure.
-build() { :; }
-# WARNING (2026-12-30): depends on libadwaita above; crashes with symbol lookup error until gtk4>=4.24. Steam does not need zenity to run.
+PKGVER=4.2.2
+PKGDESC="Display graphical dialog boxes from shell scripts (Event Horizon file/folder pickers)"
+SOURCE_URL="https://download.gnome.org/sources/zenity/4.2/zenity-$PKGVER.tar.xz"
+SOURCE_FILE="zenity-$PKGVER.tar.xz"
+SHA256="019186a996096ef4fc356e21577b5673f5baa3a29ac8e3d608b753371c18018d"
+DEPENDS="gtk4 libadwaita glib"
+build() {
+  # The Mallard help pages require itstool, which OmniOS does not package;
+  # skip them so the dialogs and translations still build.
+  sed -i "/^subdir('help')$/d" meson.build
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain \
+    -Dmanpage=false -Dwebkitgtk=false
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

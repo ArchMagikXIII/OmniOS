@@ -36,10 +36,14 @@ edge)
 brave)
   echo "Removing Brave..."
   set_fallback_default_browser brave-browser.desktop
-  magikos-pkg-drop brave-bin
+  if magikos-pkg-present brave; then
+    magikos-pkg-drop brave
+  else
+    magikos-pkg-drop brave-bin
+  fi
   rm -f ~/.config/brave-flags.conf
 
-  if magikos-pkg-missing brave-origin-bin; then
+  if magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
     sudo rm -rf /etc/brave
   fi
   ;;
@@ -53,7 +57,7 @@ brave-origin)
   fi
   rm -f ~/.config/brave-origin-flags.conf
 
-  if magikos-pkg-missing brave-bin && magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
+  if magikos-pkg-missing brave && magikos-pkg-missing brave-bin && magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
     sudo rm -rf /etc/brave
   fi
   ;;

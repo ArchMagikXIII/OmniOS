@@ -1,0 +1,13 @@
+PKGNAME=libbytesize
+PKGVER=2.12
+PKGDESC="Tiny library for common operations with sizes in bytes (libblockdev dependency)"
+SOURCE_URL="https://github.com/storaged-project/libbytesize/releases/download/$PKGVER/libbytesize-$PKGVER.tar.gz"
+SOURCE_FILE="libbytesize-$PKGVER.tar.gz"
+SHA256="8356bac2cafd2f31f39bf1ad373cef8448cab08b817aeaee5c526d54e81c3c5a"
+DEPENDS="glib pcre2 gmp mpfr gettext"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --disable-static \
+    --without-python3 --without-gtk-doc --without-tools
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

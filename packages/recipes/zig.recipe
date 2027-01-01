@@ -1,9 +1,13 @@
 PKGNAME=zig
-PKGVER=0.14.1
-PKGDESC="Zig compiler (build dependency for oxwm; kept for source installs)"
+PKGVER=0.17.1
+PKGDESC="Zig compiler (build dependency for event-horizon and oxwm)"
 EXPERIMENTAL=1
 SOURCE_URL="https://ziglang.org/download/$PKGVER/zig-x86_64-linux-$PKGVER.tar.xz"
-SHA256="24aeeec8af16c381934a6cd7d95c807a8cb2cf7df9fa40d359aa884195c4716c"
+SHA256="3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"
 build() {
-  install -Dm755 "$SRCDIR/zig" "$DESTDIR/usr/bin/zig"
+  # Keep lib/ next to the real binary; the /usr/bin/zig symlink resolves
+  # the compiler's lib directory from its own executable path.
+  install -d "$DESTDIR/usr/lib/zig" "$DESTDIR/usr/bin"
+  cp -a zig lib LICENSE "$DESTDIR/usr/lib/zig/"
+  ln -s ../lib/zig/zig "$DESTDIR/usr/bin/zig"
 }

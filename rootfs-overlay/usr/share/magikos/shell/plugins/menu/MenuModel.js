@@ -423,6 +423,7 @@ function guardHelpers() {
   // One pacman pass yields both installed names and what they provide;
   // spawning -Qq separately doubles the batch's largest fixed cost.
   return 'declare -A __magikos_pkgs=()\n'
+    + 'if command -v pacman >/dev/null 2>&1; then\n'
     + 'mapfile -t __magikos_pkg_names < <(LC_ALL=C pacman -Qi'
     + " | awk '/^[A-Za-z]/ { name = ($0 ~ /^Name/); provides = ($0 ~ /^Provides/); sub(/^[^:]*: /, \"\") }"
     + ' name { print $0 }'
@@ -433,6 +434,7 @@ function guardHelpers() {
     + '[[ $1 == *[\\<\\>=]* ]] && { pacman -Q "$1" &>/dev/null; return; }; return 1; }\n'
     + 'magikos-pkg-present() { local p; for p in "$@"; do __magikos_pkg_has "$p" || return 1; done; return 0; }\n'
     + 'magikos-pkg-missing() { local p; for p in "$@"; do __magikos_pkg_has "$p" || return 0; done; return 1; }\n'
+    + 'fi\n'
     + 'magikos-cmd-present() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 1; done; return 0; }\n'
     + 'magikos-cmd-missing() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 0; done; return 1; }\n'
 }

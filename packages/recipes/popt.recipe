@@ -1,0 +1,19 @@
+PKGNAME=popt
+PKGVER=1.19
+PKGDESC="Command line option parsing library (cryptsetup dependency)"
+SOURCE_URL="https://github.com/rpm-software-management/popt/archive/refs/tags/popt-$PKGVER-release.tar.gz"
+SOURCE_FILE="popt-$PKGVER-release.tar.gz"
+SHA256="6eb40d650526cb9fe63eb4415bcecdf9cf306f7556e77eff689abc5a44670060"
+DEPENDS="gettext"
+build() {
+  # GitHub tag archive ships configure.ac only. OmniOS's autotools
+  # wrappers default to /tools/bin from the LFS build; point them at the
+  # live system tools so autoreconf works on a built host too.
+  M4="${M4:-/usr/bin/m4}" AUTOM4TE="${AUTOM4TE:-/usr/bin/autom4te}" \
+    PERL="${PERL:-/usr/bin/perl}" SED="${SED:-/usr/bin/sed}" \
+    GREP="${GREP:-/usr/bin/grep}" EGREP="${EGREP:-/usr/bin/grep -E}" \
+    FGREP="${FGREP:-/usr/bin/grep -F}" autoreconf -fi
+  ./configure --prefix=/usr --disable-static
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

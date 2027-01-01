@@ -1,0 +1,15 @@
+PKGNAME=libnvme
+PKGVER=1.16
+PKGDESC="NVMe management library (libblockdev nvme plugin dependency)"
+SOURCE_URL="https://github.com/linux-nvme/libnvme/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="libnvme-$PKGVER.tar.gz"
+SHA256="5bb24139a113f350708fe54073e799f454d509218758060c398144b91811d176"
+DEPENDS="json-c"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain \
+    -Ddocs=false -Dtests=false -Dexamples=false -Dpython=disabled \
+    -Dopenssl=disabled -Dkeyutils=disabled -Djson-c=enabled \
+    -Dlibdbus=disabled -Dliburing=disabled
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

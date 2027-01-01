@@ -1,0 +1,26 @@
+PKGNAME=udisks2
+PKGVER=2.12.1
+PKGDESC="D-Bus storage service (udisksd/udisksctl; drive mount/unmount for Event Horizon)"
+SOURCE_URL="https://github.com/storaged-project/udisks/releases/download/udisks-$PKGVER/udisks-$PKGVER.tar.bz2"
+SOURCE_FILE="udisks-$PKGVER.tar.bz2"
+SHA256="8ce6fec464c309d6413869b19bc7bc6e80491c36c9a7cb0bd03332712d5d2381"
+DEPENDS="glib libgudev polkit systemd util-linux libblockdev gettext"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --sysconfdir=/etc --localstatedir=/var \
+    --disable-static --disable-man --disable-introspection \
+    --disable-lsm --disable-btrfs --disable-lvm2 --disable-iscsi --disable-smart \
+    --with-systemdsystemunitdir=/usr/lib/systemd/system \
+    --with-udevdir=/usr/lib/udev
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  systemctl daemon-reload >/dev/null 2>&1 || true
+}
+post_upgrade() {
+  systemctl daemon-reload >/dev/null 2>&1 || true
+}
+EOF
+}
