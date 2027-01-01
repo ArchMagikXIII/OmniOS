@@ -8,5 +8,5 @@ NO_FETCH=1
 # repo is the shipped artifact. Stub recipe keeps clean-repo.sh from
 # pruning it, documents provenance and satisfies mesa's DEPENDS in the
 # build ordering. A clean-room iris rebuild still needs a translator
-# built against llvm 19.1.7 (see docs/LIVE-FIXES-2026-12-29.md sec.33).
+# built against llvm 19.1.7 (see docs/LIVE-FIXES-2026-12-29.md sec.35).
 build() { :; }

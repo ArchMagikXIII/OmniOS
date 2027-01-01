@@ -53,6 +53,9 @@ def main():
     # PKGINFO + every recipe DEPENDS of a canonical pkg must resolve
     # to a canonical pkg, a provides=, a recipe, or the base system.
     EXEMPT={"aquamarine","gnome-gdm","gnome-mutter","gnome-shell","hyprcursor","hyprgraphics","hyprutils","kde-kwin","kde-plasma-desktop","kde-plasmashell","xfce-thunar","xfce-xfce4-session","xfce-xfdesktop","xfce-xfwm4","zig"}
+    # Compatibility provides emitted by base packages (lfs/base-pkg.sh
+    # base_pack; mirrored in build-packages.sh base_provides).
+    BASE_ALIASES={"udev","libstdc++","libgcc_s"}
     canon_names=set(); provides=set(); pkginfo_deps=[]
     for f in glob.glob(canon_dir+"/*.omni"):
         out=subprocess.run(["tar","--zstd","-xOf",f,".PKGINFO"],capture_output=True,text=True)
@@ -69,18 +72,22 @@ def main():
         for dep in d.get("depends","").replace(","," ").split():
             pkginfo_deps.append((re.split(r"[=< >]",dep)[0], d.get("pkgname")))
     def depbase(x): return re.split(r"[=< >]",x)[0]
+    # Recipe PROVIDES count for dependency resolution too (e.g.
+    # llvm -> llvm-libs, libglvnd -> egl-x11), so collect them before the
+    # canonical PKGINFO closure check.
+    for f in glob.glob(os.path.join(root,"packages/recipes/*.recipe")):
+        pm=re.search(r'PROVIDES="([^"]*)"',open(f).read())
+        if pm: provides.update(depbase(x) for x in pm.group(1).split())
     for b,src in pkginfo_deps:
-        if b and b not in EXEMPT and b not in canon_names and b not in provides and b not in recipes:
+        if b and b not in EXEMPT and b not in BASE_ALIASES and b not in canon_names and b not in provides and b not in recipes:
             problems.append(f"DEP_MISSING {b} <- {src} (PKGINFO)")
     for f in glob.glob(os.path.join(root,"packages/recipes/*.recipe")):
         name=os.path.basename(f)[:-7]
         if name not in canon_names: continue
         txt=open(f).read(); m=re.search(r'DEPENDS="([^"]*)"',txt)
-        pm=re.search(r'PROVIDES="([^"]*)"',txt)
-        if pm: provides.update(depbase(x) for x in pm.group(1).split())
         for dep in (m.group(1).split() if m else []):
             b=depbase(dep)
-            if b and b not in EXEMPT and b not in canon_names and b not in provides and b not in recipes:
+            if b and b not in EXEMPT and b not in BASE_ALIASES and b not in canon_names and b not in provides and b not in recipes:
                 problems.append(f"DEP_MISSING {b} <- {name} (recipe)")
     notlocal=[n for n in live if n not in local]
     print(f"live={len(live)} canonical={len(canon)} local_manifest={len(local)} recipes={len(recipes)}")

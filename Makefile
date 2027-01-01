@@ -51,7 +51,7 @@ test-vm:
 	  -drive file=work/test-disk.img,if=virtio,format=raw,size=32G -boot d -enable-kvm -vga virtio
 validate:
 	bash -n lfs/*.sh packages/*.sh iso/*.sh tools/publish-repo.sh tools/install-omni-tuning.sh
-	python3 -m py_compile tools/make-release-manifest.py
+	python3 -m py_compile tools/make-release-manifest.py tools/audit-system-vs-repo.py
 	@echo "validate OK"
 # Keep work/keys (release signing private key - never recreated casually;
 # a new key breaks trust for every installed system) and

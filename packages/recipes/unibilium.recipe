@@ -1,0 +1,14 @@
+PKGNAME=unibilium
+PKGVER=2.1.4
+PKGDESC="A terminfo parsing library (libunibilium, neovim dependency)"
+SOURCE_URL="https://github.com/neovim/unibilium/archive/v$PKGVER.tar.gz"
+SOURCE_FILE="unibilium-$PKGVER.tar.gz"
+SHA256="7360907bcf79ba49f6fc4a504767ff86e93ab9018477026fcc70d5ab77e1f2c1"
+DEPENDS="glibc"
+PROVIDES="libunibilium.so"
+build() {
+  M4=/usr/bin/m4 autoreconf -fi
+  ./configure --prefix=/usr --libdir=/usr/lib64
+  make
+  make DESTDIR="$DESTDIR" install
+}

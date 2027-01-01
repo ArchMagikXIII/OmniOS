@@ -539,3 +539,27 @@
 - **ISO hash:** not recorded (no iso/release/*.iso on this machine;
   install predates this proof entry). Record it next ISO build.
 - Daily path remains `omni update` on the signed index (gen12/773).
+
+## 2027-01-01 — virt-manager launch fix + audit follow-ups (still no generation-move proof)
+
+- **Virt-manager launch fixed and verified:** source-built
+  `python3-libxml2-2.13.4.omni` and `virt-manager-5.1.0.omni` (with
+  `glib-compile-schemas` scriptlet) installed live; `virt-manager
+  --version` reports 5.1.0 and a "Virtual Machine Manager" window appears
+  in the sway tree with a clean log (see LIVE-FIXES sec.33).
+- **Audit changes applied** (LIVE-FIXES sec.34): build ordering now
+  resolves 363 recipes, fence test passes, `make validate` passes, live
+  ffmpeg/wf-recorder/lock scripts synced. Follow-ups in sec.35:
+  audit dependency closure now zero `DEP_MISSING`; unibilium 2.1.4
+  recipe built; `wf-recorder` 3 s 1920x1080 H.264 capture verified
+  against the rebuilt minimal ffmpeg.
+- **Generation state:** live is generation 24 (matching the local
+  `/opt/omnios/repo` manifest, commit `1b7c644`), while the published
+  GitHub `repo` release is generation 23 (commit `99bfd34`); `omni
+  upgrade --manifest --plan` correctly refuses 24 -> 23. No generation
+  adopt/apply/reboot/tamper proof has been run, and the rebuilt packages
+  have not been published as generation 25. Do not claim a
+  generation-move proof.
+- **Clean-room iris:** still blocked on a clang 19 + spirv-llvm-
+  translator (LLVM 19) + libclc 19 recipe chain; the prior build used
+  staged `/tmp/opencode/rootfs-clc` artifacts that no longer exist.

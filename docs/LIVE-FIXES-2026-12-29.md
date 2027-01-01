@@ -1010,3 +1010,52 @@ history scrub remains the owner's call.
   reboot-bound proof), NO_FETCH stub payloads remain canonical-only,
   clean-room iris build against LLVM 19 + Intel hardware verification,
   MOK rotation.
+
+## 35. 2027-01-01 — audit follow-ups: dependency closure, unibilium, capture proof, generation state
+
+- `tools/audit-system-vs-repo.py`: the canonical PKGINFO dependency
+  closure now counts recipe `PROVIDES` (collected before the closure
+  check) and the base compatibility aliases `udev`, `libstdc++`,
+  `libgcc_s` (`base_pack` / `base_provides`), so `llvm -> llvm-libs`,
+  `libglvnd -> egl-x11` and base provides no longer show up as
+  `DEP_MISSING`. Re-run: zero `DEP_MISSING`; remaining lines are
+  pre-existing (127 `NOT_IN_CANONICAL`/`NO_RECIPE` for converted/offline
+  packages, and 4 `RECIPE_VER` epoch/revision differences for
+  libosinfo/libvirt/libvirt-python/osinfo-db). The audit script is now
+  syntax-checked by `make validate`.
+- `packages/recipes/libglvnd.recipe`: `PROVIDES="egl-x11"` (libglvnd
+  ships `libEGL.so.1`). `packages/recipes/unibilium.recipe`: new 2.1.4
+  recipe built from source (`work/repo/unibilium-2.1.4.omni`, ships
+  `/usr/lib64/libunibilium.so.4`), closing the canonical converted
+  `neovim 0.13.0-1.1` dependency; live `neovim 0.11.3` is static and
+  already runs.
+- Capture functional proof: `wf-recorder -o HDMI-A-1 -f /tmp/wf-test.mp4`
+  (3 s, temp file removed) produced a valid 1920x1080 H.264 MP4 with the
+  rebuilt minimal `ffmpeg-7.1.omni`; live ffmpeg lists png and
+  libwebp/libwebp_anim encoders plus png/webp decoders. The minimal
+  ffmpeg has the lavfi demuxer disabled, which the screen-capture path
+  does not use.
+- Generation state clarified: live `/etc/omni/generation.json` is
+  generation 24 (manifest sha256
+  `dbc0a35f79dde53ff4d1188899495425131bd85f27ba634f60703c9cc4495d5d`,
+  omnios_commit `1b7c6445df7d5658d0d42cf7512c50a1ffefcf59`) and matches
+  `/opt/omnios/repo/manifest.json` (gen24, previous 23, 386 packages);
+  the published GitHub `repo` release is generation 23 (previous 22,
+  commit `99bfd341fe42fe2e2cbfc483e2733fd094dd2647`, 789 packages).
+  `omni upgrade --manifest --plan` therefore refuses ("refusing
+  generation downgrade from 24 to 23"). The next published manifest must
+  be generation 25 with previous_generation 24 and include the rebuilt
+  source packages (virt-manager 5.1.0, python3-libxml2 2.13.4, ffmpeg,
+  wf-recorder, tesseract-data-eng, omnios-magikos-config, unibilium)
+  before a generation-upgrade proof is possible. Not published here;
+  `work/canonical-repo` still matches gen23.
+- Clean-room iris remains blocked: the mesa build log shows the previous
+  build relied on `/tmp/opencode/rootfs-clc` staged Arch clang 19.1.7 +
+  LLVMSPIRVLib 19.1.0.0 + libclc, now gone. Live has LLVM 19.1.7
+  headers/cmake but no clang; the repo has no clang recipe, and the
+  canonical libclc/spirv-llvm-translator packages are LLVM 23. A
+  clean-room iris build needs a clang 19 recipe, spirv-llvm-translator
+  built against LLVM 19.1.7, and libclc 19 first.
+- Still open: generation-upgrade proof (publish gen25 + adopt/apply/
+  reboot/tamper test), NO_FETCH stub payloads canonical-only, clean-room
+  iris + Intel verification, MOK rotation (owner action).
