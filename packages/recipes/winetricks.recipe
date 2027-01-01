@@ -1,0 +1,29 @@
+PKGNAME=winetricks
+PKGVER=20260125
+PKGDESC="Script to work around common Wine problems and install apps"
+SOURCE_URL="https://github.com/Winetricks/winetricks/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="winetricks-$PKGVER.tar.gz"
+SHA256="2890bd9fbbade4638e58b4999a237273192df03b58516ae7b8771e09c22d2f56"
+DEPENDS="bash coreutils curl wget desktop-file-utils hicolor-icon-theme"
+build() {
+  install -Dm755 src/winetricks "$DESTDIR/usr/bin/winetricks"
+  install -Dm644 src/winetricks.desktop "$DESTDIR/usr/share/applications/winetricks.desktop"
+  install -Dm644 src/winetricks.svg "$DESTDIR/usr/share/icons/hicolor/scalable/apps/winetricks.svg"
+  install -Dm644 src/io.github.winetricks.Winetricks.metainfo.xml \
+    "$DESTDIR/usr/share/metainfo/io.github.winetricks.Winetricks.metainfo.xml"
+  install -Dm644 src/winetricks.1 "$DESTDIR/usr/share/man/man1/winetricks.1"
+  install -Dm644 COPYING "$DESTDIR/usr/share/licenses/winetricks/COPYING"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

@@ -1,0 +1,26 @@
+PKGNAME=fontcraft
+PKGVER=0.2.0
+PKGDESC="FontCraft: browse, install and activate fonts"
+# Upstream native Rust (egui/wgpu) release tree: bin/ and share/.
+SOURCE_URL="https://github.com/storytold/fontcraft/releases/download/v$PKGVER/fontcraft-$PKGVER-linux-x86_64.tar.gz"
+SOURCE_FILE="fontcraft-$PKGVER-linux-x86_64.tar.gz"
+SHA256="820c902b9871452b1be17a6a06d1e2d3583a92e8f73bd497683cd37bc7cac2f4"
+DEPENDS="alsa-lib cups dbus fontconfig freetype libglvnd libx11 libxcb libxcursor libxext libxfixes libxi libxkbcommon libxkbcommon-x11 libxrandr mesa pipewire vulkan-icd-loader wayland wireplumber"
+build() {
+  install -Dm755 bin/fontcraft "$DESTDIR/usr/bin/fontcraft"
+  mkdir -p "$DESTDIR/usr/share"
+  cp -a share/. "$DESTDIR/usr/share/"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

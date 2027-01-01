@@ -1,0 +1,48 @@
+PKGNAME=signal-desktop
+PKGVER=8.39.3
+PKGDESC="Signal Desktop private messenger (official Debian package, repacked)"
+SOURCE_URL="https://updates.signal.org/desktop/apt/pool/s/signal-desktop/signal-desktop_$PKGVER_amd64.deb"
+SOURCE_FILE="signal-desktop_$PKGVER_amd64.deb"
+SHA256="83b99e062dc5259871dacd692a069c8f426822845981dab10d0540e0bc32d2a1"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libxss libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp
+  tmp=$(mktemp -d)
+  ( cd "$tmp" && ar x "$SRCDIR/signal-desktop_$PKGVER_amd64.deb" )
+  mkdir -p "$tmp/root"
+  tar -xf "$tmp"/data.tar.* -C "$tmp/root"
+  install -d "$DESTDIR/opt/Signal"
+  cp -a "$tmp/root/opt/Signal/." "$DESTDIR/opt/Signal/"
+  chmod 755 "$DESTDIR/opt/Signal/signal-desktop" "$DESTDIR/opt/Signal/chrome_crashpad_handler"
+  chmod 4755 "$DESTDIR/opt/Signal/chrome-sandbox"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/signal-desktop"
+  printf '#!/bin/sh\nexec /opt/Signal/signal-desktop "$@"\n' > "$DESTDIR/usr/bin/signal-desktop"
+  chmod 755 "$DESTDIR/usr/bin/signal-desktop"
+  sed -e 's|^Exec=/opt/Signal/signal-desktop|Exec=/usr/bin/signal-desktop|' \
+      "$tmp/root/usr/share/applications/signal-desktop.desktop" \
+    > "$DESTDIR/usr/share/applications/signal-desktop.desktop"
+  install -d "$DESTDIR/usr/share/icons/hicolor"
+  cp -a "$tmp/root/usr/share/icons/hicolor/." "$DESTDIR/usr/share/icons/hicolor/"
+  install -Dm644 "$DESTDIR/opt/Signal/LICENSE.electron.txt" \
+    "$DESTDIR/usr/share/licenses/signal-desktop/LICENSE.electron.txt"
+  install -Dm644 "$DESTDIR/opt/Signal/LICENSES.chromium.html" \
+    "$DESTDIR/usr/share/licenses/signal-desktop/LICENSES.chromium.html"
+  cat > "$DESTDIR/usr/share/metainfo/org.signal.Signal.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.signal.Signal</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Signal Desktop</name>
+  <summary>Private messenger</summary>
+  <developer_name>Signal Foundation</developer_name>
+  <launchable type="desktop-id">signal-desktop.desktop</launchable>
+  <url type="homepage">https://signal.org/</url>
+  <description><p>Send and receive high-fidelity messages and calls with Signal.</p></description>
+  <categories><category>Network</category><category>InstantMessaging</category><category>Chat</category></categories>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+</component>
+EOF
+  rm -rf "$tmp"
+}

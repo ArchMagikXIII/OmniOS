@@ -1,0 +1,84 @@
+PKGNAME=amethyst-mod-manager
+PKGVER=2.6.7
+PKGDESC="Game mod manager for Linux and Steam Deck (official AppImage repack)"
+SOURCE_URL="https://github.com/ChrisDKN/Amethyst-Mod-Manager/releases/download/v$PKGVER/AmethystModManager-$PKGVER-x86_64.AppImage"
+SOURCE_FILE="AmethystModManager-$PKGVER-x86_64.AppImage"
+SHA256="1e8366f1b8beae63e5860a233fc63d36245a7b40fa0ae83eb97d13b893cdb501"
+DEPENDS="glibc desktop-file-utils hicolor-icon-theme"
+build() {
+  chmod 755 "$SOURCE_FILE"
+  ./"$SOURCE_FILE" --appimage-extract >/dev/null
+  mkdir -p "$DESTDIR/opt/amethyst-mod-manager" "$DESTDIR/usr/bin" \
+    "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps" \
+    "$DESTDIR/usr/share/licenses/amethyst-mod-manager"
+  if [ -d AppDir ]; then
+    cp -a AppDir/. "$DESTDIR/opt/amethyst-mod-manager/"
+  else
+    cp -a squashfs-root/. "$DESTDIR/opt/amethyst-mod-manager/"
+  fi
+  cat > "$DESTDIR/usr/bin/amethyst-mod-manager" <<'EOF'
+#!/bin/sh
+export APPDIR=/opt/amethyst-mod-manager
+exec /opt/amethyst-mod-manager/AppRun "$@"
+EOF
+  chmod 755 "$DESTDIR/usr/bin/amethyst-mod-manager"
+  cat > "$DESTDIR/usr/share/applications/io.github.Amethyst.ModManager.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Amethyst Mod Manager
+Comment=Linux Mod Manager
+Exec=amethyst-mod-manager %u
+Icon=io.github.Amethyst.ModManager
+Categories=Game;Utility;
+Terminal=false
+StartupWMClass=amethyst-mod-manager
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/io.github.Amethyst.ModManager.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Amethyst.ModManager</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Amethyst Mod Manager</name>
+  <summary>Manage game mods on Linux and the Steam Deck</summary>
+  <description>
+    <p>
+      Amethyst is a mod manager for Linux and the Steam Deck. It installs,
+      orders, and deploys mods for a wide range of games, with Nexus Mods
+      integration, collections, FOMOD/BAIN installers, LOOT sorting, and
+      per-profile mod lists.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.Amethyst.ModManager.desktop</launchable>
+  <url type="homepage">https://github.com/ChrisDKN/Amethyst-Mod-Manager</url>
+  <url type="bugtracker">https://github.com/ChrisDKN/Amethyst-Mod-Manager/issues</url>
+  <developer id="io.github.chrisdkn">
+    <name>ChrisDKN</name>
+  </developer>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="2.6.7" date="2026-12-31"/>
+  </releases>
+</component>
+EOF
+  install -m644 mod-manager.png \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps/io.github.Amethyst.ModManager.png"
+  curl -fL --retry 3 -o LICENSE \
+    "https://raw.githubusercontent.com/ChrisDKN/Amethyst-Mod-Manager/v$PKGVER/LICENSE"
+  echo "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  LICENSE" | sha256sum -c --quiet
+  install -m644 LICENSE "$DESTDIR/usr/share/licenses/amethyst-mod-manager/LICENSE"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

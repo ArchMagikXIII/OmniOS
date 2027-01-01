@@ -1,11 +1,62 @@
 PKGNAME=discord
 PKGVER=1.0.177-1
-PKGDESC="Discord chat client (converted Debian .deb)"
-DEPENDS="glibc mesa glib gtk3 libnotify4 libnspr4 libnss3 libx11-6 libxcb1 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libexpat1 libcups"
-EXPERIMENTAL=1
-NO_FETCH=1
-# Converted foreign package; .omni in canonical repo is the shipped
-# artifact. Stub recipe keeps clean-repo.sh from pruning it and
-# documents provenance. See docs/LIVE-FIXES-2026-12-29.md sec.10
-# (system-vs-repo audit 2026-12-30).
-build() { :; }
+PKGDESC="Discord chat client (official Linux .deb, repacked)"
+# Upstream bootstrap package: the launcher downloads the full app payload
+# from Discord's CDN on first launch, same as flatpak com.discordapp.Discord.
+SOURCE_URL="https://stable.dl2.discordapp.net/distro/app/stable/linux/x64/1.0.177/Discord.deb"
+SOURCE_FILE="Discord.deb"
+SHA256="fa63dab2d34a6c45060930816adb97d32d224f6d02c0e3900231fa6352b60e71"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp
+  tmp=$(mktemp -d)
+  ( cd "$tmp" && ar x "$SRCDIR/Discord.deb" )
+  mkdir -p "$tmp/root"
+  tar -xf "$tmp"/data.tar.* -C "$tmp/root"
+  install -d "$DESTDIR/opt/discord"
+  cp -a "$tmp/root/usr/share/discord/." "$DESTDIR/opt/discord/"
+  rm -f "$DESTDIR/opt/discord/postinst.sh" "$DESTDIR/opt/discord/discord.desktop"
+  chmod 755 "$DESTDIR/opt/discord/discord" "$DESTDIR/opt/discord/updater_bootstrap"
+  install -d "$DESTDIR/usr/bin"
+  printf '#!/bin/sh\nexec /opt/discord/discord "$@"\n' > "$DESTDIR/usr/bin/discord"
+  chmod 755 "$DESTDIR/usr/bin/discord"
+  install -d "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+             "$DESTDIR/usr/share/icons/hicolor/256x256/apps" \
+             "$DESTDIR/usr/share/licenses/discord"
+  if [ -f "$tmp/root/usr/share/pixmaps/discord.png" ]; then
+    install -Dm644 "$tmp/root/usr/share/pixmaps/discord.png" \
+      "$DESTDIR/usr/share/icons/hicolor/256x256/apps/discord.png"
+  fi
+  if [ -f "$tmp/root/usr/share/doc/discord/copyright" ]; then
+    install -Dm644 "$tmp/root/usr/share/doc/discord/copyright" \
+      "$DESTDIR/usr/share/licenses/discord/copyright"
+  fi
+  cat > "$DESTDIR/usr/share/applications/discord.desktop" <<'EOF'
+[Desktop Entry]
+Name=Discord
+StartupWMClass=discord
+Comment=All-in-one voice and text chat for gamers
+GenericName=Internet Messenger
+Exec=/usr/bin/discord %U
+Icon=discord
+Type=Application
+Categories=Network;InstantMessaging;
+MimeType=x-scheme-handler/discord;
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/com.discordapp.Discord.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.discordapp.Discord</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://discord.com/terms</project_license>
+  <name>Discord</name>
+  <summary>Talk, play, hang out</summary>
+  <launchable type="desktop-id">discord.desktop</launchable>
+  <url type="homepage">https://discord.com</url>
+  <description><p>Discord is a voice, video and text chat client.</p></description>
+  <categories><category>Network</category><category>InstantMessaging</category></categories>
+  <content_rating type="oars-1.1"/>
+</component>
+EOF
+  rm -rf "$tmp"
+}
