@@ -44,6 +44,15 @@ build() {
   export C_INCLUDE_PATH="$_xcb_dev/include${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
   export CPLUS_INCLUDE_PATH="$_xcb_dev/include${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
   export LIBRARY_PATH="$_xcb_dev/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+  # Ladybird pins Rust 1.98.0 (+ rust-src for proc-macro2/cbindgen build
+  # scripts). Parallel cargo runs otherwise race rustup auto-install
+  # (component download rename failures / bin/cargo conflicts). Pre-install
+  # the pinned toolchain components serially and disable auto-install.
+  if command -v rustup >/dev/null 2>&1; then
+    export RUSTUP_AUTO_INSTALL=0
+    rustup toolchain install 1.98.0 >/dev/null 2>&1 || true
+    rustup component add rust-src rustfmt clippy --toolchain 1.98.0 >/dev/null 2>&1 || true
+  fi
   git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
   git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
   "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
