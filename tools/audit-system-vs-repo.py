@@ -61,15 +61,16 @@ def main():
         out=subprocess.run(["tar","--zstd","-xOf",f,".PKGINFO"],capture_output=True,text=True)
         if out.returncode!=0:
             out=subprocess.run(["tar","--zstd","-xOf",f,"./.PKGINFO"],capture_output=True,text=True)
-        d={}; prov=[]
+        d={}; prov=[]; dep_lines=[]
         for l in out.stdout.splitlines():
             if "=" in l:
                 k,v=l.split("=",1); k=k.strip(); v=v.strip()
                 if k=="provides": prov.append(v)
+                elif k=="depends": dep_lines.append(v)
                 else: d[k]=v
         if d.get("pkgname"): canon_names.add(d["pkgname"])
         for pv in prov: provides.update(x.split("=")[0] for x in pv.replace(","," ").split())
-        for dep in d.get("depends","").replace(","," ").split():
+        for dep in " ".join(dep_lines).replace(","," ").split():
             pkginfo_deps.append((re.split(r"[=< >]",dep)[0], d.get("pkgname")))
     def depbase(x): return re.split(r"[=< >]",x)[0]
     # Recipe PROVIDES count for dependency resolution too (e.g.
@@ -89,6 +90,11 @@ def main():
             b=depbase(dep)
             if b and b not in EXEMPT and b not in BASE_ALIASES and b not in canon_names and b not in provides and b not in recipes:
                 problems.append(f"DEP_MISSING {b} <- {name} (recipe)")
+    # Every canonical pkg name and provides must itself be
+    # installable: deps of providers are already checked above via
+    # pkginfo_deps, so a provider whose own deps are absent is caught
+    # as DEP_MISSING. Keep the name sets for the summary line.
+    canon_provides = provides
     notlocal=[n for n in live if n not in local]
     print(f"live={len(live)} canonical={len(canon)} local_manifest={len(local)} recipes={len(recipes)}")
     print(f"installed-not-in-local-repo={len(notlocal)} (expected: converted pkgs ship via canonical)")
