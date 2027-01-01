@@ -1,7 +1,7 @@
 PKGNAME=omnipm
 # Keep in step with OmniPM omni/__init__.py __version__ (bumped per release;
 # `omni self-update` compares the repo pkgver against the running version).
-PKGVER=0.57.8
+PKGVER=0.57.9
 PKGDESC="OmniPackageManager (omni) - OmniOS system package manager"
 # Pinned by commit: the built package is exactly this OmniPM tree. Bump
 # GIT_COMMIT (and PKGVER on release) together when publishing a new omni.
