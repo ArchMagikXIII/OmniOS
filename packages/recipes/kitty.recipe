@@ -5,11 +5,17 @@ PKGVER=0.39.1
 PKGDESC="GPU-accelerated terminal emulator"
 SOURCE_URL="https://github.com/kovidgoyal/kitty/releases/download/v$PKGVER/kitty-$PKGVER-x86_64.txz"
 SHA256="01b906721dce0772f2aed0d272dc75835fcc11f94d19c57fc7e17695f51df07f"
-DEPENDS="wayland"
+DEPENDS="wayland expat"
 build() {
   # Upstream binary tarball layout: kitten/, kitty/, ...
   mkdir -p "$DESTDIR/usr/lib/kitty" "$DESTDIR/usr/bin"
   cp -a ./* "$DESTDIR/usr/lib/kitty/"
+  # Kitty's bundled libexpat is older than the system copy; its RPATH makes
+  # system fontconfig load the bundled expat, which lacks
+  # XML_GetCurrentLineNumber64 and breaks fontconfig loading. Use the
+  # system libexpat instead.
+  rm -f "$DESTDIR/usr/lib/kitty/lib/libexpat.so.1"
+  ln -s /usr/lib/libexpat.so.1 "$DESTDIR/usr/lib/kitty/lib/libexpat.so.1"
   ln -sf ../lib/kitty/bin/kitty "$DESTDIR/usr/bin/kitty"
   ln -sf ../lib/kitty/bin/kitten "$DESTDIR/usr/bin/kitten"
   install -Dm644 share/applications/kitty.desktop "$DESTDIR/usr/share/applications/kitty.desktop" 2>/dev/null || true
