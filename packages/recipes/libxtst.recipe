@@ -1,0 +1,10 @@
+PKGNAME=libxtst
+PKGVER=1.2.6-1.1
+PKGDESC="X11 Testing extension library (libXtst)"
+DEPENDS="libxext libxi libx11 xorgproto"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted foreign package; .omni in work/canonical-repo is the shipped
+# artifact. Stub recipe keeps clean-repo.sh from pruning it and documents
+# provenance (libXtst is needed by KeePassXC and Sunshine AppImages).
+build() { :; }

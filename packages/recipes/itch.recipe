@@ -1,0 +1,55 @@
+PKGNAME=itch
+PKGVER=26.22.0
+PKGDESC="itch.io desktop app (official Electron Linux build, /opt/itch)"
+# Official Linux tarball release (itchio/itch) with Electron app files
+# at the archive root; installed to /opt/itch.
+SOURCE_URL="https://github.com/itchio/itch/releases/download/v$PKGVER/itch-v$PKGVER-linux-amd64.tar.gz"
+SOURCE_FILE="itch-v$PKGVER-linux-amd64.tar.gz"
+SHA256="462408b2ef3dbebcd3c110040e0e58bd2ac8e12b0bd7995be87d393c6df0bda2"
+DEPENDS="mesa libdrm nss nspr alsa-lib at-spi2-core cups gtk3 libx11 libxcomposite libxdamage libxext libxfixes libxrandr libxkbcommon libxcb"
+build() {
+  mkdir -p "$DESTDIR/opt/itch" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/licenses/itch" \
+           "$DESTDIR/usr/share/icons/hicolor/256x256/apps"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/itch/"
+  chmod 755 "$DESTDIR/opt/itch/itch" "$DESTDIR/opt/itch/chrome_crashpad_handler" 2>/dev/null || true
+  chmod 4755 "$DESTDIR/opt/itch/chrome-sandbox"
+  printf '#!/bin/sh\nexec /opt/itch/itch "$@"\n' > "$DESTDIR/usr/bin/itch"
+  chmod 755 "$DESTDIR/usr/bin/itch"
+  install -Dm644 "$SRCDIR/resources/app/src/static/images/tray/itch.png" \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps/io.itch.itch.png"
+  install -Dm644 "$SRCDIR/LICENSE" "$DESTDIR/usr/share/licenses/itch/LICENSE"
+  cat > "$DESTDIR/usr/share/applications/io.itch.itch.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=itch
+Exec=/usr/bin/itch %U
+Icon=io.itch.itch
+Terminal=false
+Categories=Game;PackageManager;
+MimeType=x-scheme-handler/itchio;x-scheme-handler/itch;
+Comment=Install and play itch.io games easily
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/io.itch.itch.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.itch.itch</id>
+  <launchable type="desktop-id">io.itch.itch.desktop</launchable>
+  <name>itch</name>
+  <summary>Install, update and play indie games</summary>
+  <developer_name>itch.io</developer_name>
+  <url type="homepage">https://itch.io/</url>
+  <url type="bugtracker">https://github.com/itchio/itch/issues</url>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>The itch.io app downloads, updates and launches games and software from itch.io, with a built-in browser for collections and new releases.</p>
+  </description>
+  <provides>
+    <mediatype>x-scheme-handler/itchio</mediatype>
+    <mediatype>x-scheme-handler/itch</mediatype>
+  </provides>
+</component>
+EOF
+}

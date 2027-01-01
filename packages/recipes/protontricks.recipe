@@ -1,0 +1,50 @@
+PKGNAME=protontricks
+PKGVER=1.15.2
+PKGDESC="Run Winetricks commands for Steam Play/Proton games"
+SOURCE_URL="https://files.pythonhosted.org/packages/65/aa/81d8d603ec74c9806064d610abb0c2a47687103fa19ee1b55afe09d56be0/protontricks-1.15.2.tar.gz"
+SOURCE_FILE="protontricks-1.15.2.tar.gz"
+SHA256="76f922798dc6876b6fb825d15fa4c99d00ec120af8ccdc2afd887c77c9db8c16"
+DEPENDS="python python3-gobject gtk3 zenity winetricks bubblewrap"
+build() {
+  local site="$DESTDIR/$(target_python_site)"
+  mkdir -p "$site" "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+    "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/protontricks"
+  cp -a src/protontricks "$site/"
+  fetch_source "https://files.pythonhosted.org/packages/96/60/6456b687cf55cf60020dcd01f9bc51561c3cc84f05fd8e0feb71ce60f894/vdf-3.4-py2.py3-none-any.whl" \
+    "vdf-3.4-py2.py3-none-any.whl" "68c1a125cc49e343d535af2dd25074e9cb0908c6607f073947c4a04bbe234534"
+  fetch_source "https://files.pythonhosted.org/packages/ef/fe/f5cdaa2d1c4086e757430f368c271a58ee29cfe7378e7ae7b9d964015c25/pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" \
+    "pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" "5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582"
+  for whl in vdf-3.4-py2.py3-none-any.whl pillow-13.0.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl; do
+    python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+      "$SOURCES/$whl" "$site"
+  done
+  cat > "$DESTDIR/usr/bin/protontricks" <<'EOF'
+#!/usr/bin/python3
+from protontricks.cli.main import cli
+cli()
+EOF
+  chmod 755 "$DESTDIR/usr/bin/protontricks"
+  cat > "$DESTDIR/usr/bin/protontricks-launch" <<'EOF'
+#!/usr/bin/python3
+from protontricks.cli.launch import cli
+cli()
+EOF
+  chmod 755 "$DESTDIR/usr/bin/protontricks-launch"
+  install -Dm644 src/protontricks/data/share/applications/protontricks.desktop \
+    "$DESTDIR/usr/share/applications/protontricks.desktop"
+  install -Dm644 src/protontricks/data/share/applications/protontricks-launch.desktop \
+    "$DESTDIR/usr/share/applications/protontricks-launch.desktop"
+  install -Dm644 data/com.github.Matoking.protontricks.metainfo.xml \
+    "$DESTDIR/usr/share/metainfo/com.github.Matoking.protontricks.metainfo.xml"
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/protontricks/LICENSE"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

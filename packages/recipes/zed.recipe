@@ -1,0 +1,41 @@
+PKGNAME=zed
+PKGVER=1.33.0
+PKGDESC="High-performance multiplayer code editor (Zed)"
+# Upstream Linux release bundle: self-contained zed.app tree (bundles
+# libstdc++/xcb/xkbcommon; needs system glib/alsa/libxkbcommon/wayland).
+SOURCE_URL="https://github.com/zed-industries/zed/releases/download/v$PKGVER/zed-linux-x86_64.tar.gz"
+SOURCE_FILE="zed-linux-x86_64-$PKGVER.tar.gz"
+SHA256="6faf1458d6b77315b9db8d1e5d2ce8d38bf0b0ed31b70d546abc040760da3eba"
+DEPENDS="alsa-lib glib libxkbcommon libxkbcommon-x11 wayland libx11 libxcb mesa libglvnd vulkan-icd-loader"
+build() {
+  # unpack_source strips the archive's single zed.app/ top directory.
+  local app="$SRCDIR/zed.app"
+  [[ -d $app ]] || app="$SRCDIR"
+  mkdir -p "$DESTDIR/usr/lib/zed/zed.app" "$DESTDIR/usr/bin" \
+    "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor" \
+    "$DESTDIR/usr/share/licenses/zed"
+  cp -a "$app"/. "$DESTDIR/usr/lib/zed/zed.app/"
+  ln -sfn ../lib/zed/zed.app/bin/zed "$DESTDIR/usr/bin/zed"
+  # MagikOS default-editor helper and desktop conventions expect zeditor.
+  ln -sfn zed "$DESTDIR/usr/bin/zeditor"
+  install -Dm644 "$app/licenses.md" "$DESTDIR/usr/share/licenses/zed/licenses.md"
+  install -Dm644 "$app/share/applications/dev.zed.Zed.desktop" \
+    "$DESTDIR/usr/share/applications/dev.zed.Zed.desktop"
+  install -Dm644 "$app/share/icons/hicolor/512x512/apps/zed.png" \
+    "$DESTDIR/usr/share/icons/hicolor/512x512/apps/zed.png"
+  install -Dm644 "$app/share/icons/hicolor/1024x1024/apps/zed.png" \
+    "$DESTDIR/usr/share/icons/hicolor/1024x1024/apps/zed.png"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

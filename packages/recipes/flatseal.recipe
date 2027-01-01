@@ -1,0 +1,73 @@
+PKGNAME=flatseal
+PKGVER=2.5.0
+PKGDESC="Manage permissions for Flatpak applications"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs gjs and webkitgtk-6.0, which are not packaged yet.
+SOURCE_URL="https://github.com/tchx84/Flatseal/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="flatseal-$PKGVER.tar.gz"
+SHA256="ae770c66ba70c1e6a5f0355c6d69eb96b30daca3f1a16460576432e499d19c71"
+DEPENDS="glib gtk4 libadwaita appstream gettext desktop-file-utils hicolor-icon-theme"
+# Upstream is a GJS app. The source payload is installed without meson's
+# dependency checks because gjs and webkitgtk-6.0 are not OmniOS packages yet;
+# the wrapper expects /usr/bin/gjs and the WebKit 6.0 typelib at runtime.
+build() {
+  mkdir -p build "$DESTDIR/usr/bin" "$DESTDIR/usr/share/flatseal" \
+    "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+    "$DESTDIR/usr/share/glib-2.0/schemas" "$DESTDIR/usr/share/dbus-1/services" \
+    "$DESTDIR/usr/share/help/C/flatseal" "$DESTDIR/usr/share/licenses/flatseal" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps" \
+    "$DESTDIR/usr/share/icons/hicolor/symbolic/apps"
+  glib-compile-resources --sourcedir=src \
+    --target=build/com.github.tchx84.Flatseal.src.gresource \
+    src/com.github.tchx84.Flatseal.src.gresource.xml
+  glib-compile-resources --sourcedir=src \
+    --target=build/com.github.tchx84.Flatseal.data.gresource \
+    src/com.github.tchx84.Flatseal.data.gresource.xml
+  install -m644 build/com.github.tchx84.Flatseal.src.gresource \
+    build/com.github.tchx84.Flatseal.data.gresource "$DESTDIR/usr/share/flatseal/"
+  cat > "$DESTDIR/usr/bin/com.github.tchx84.Flatseal" <<'EOF'
+#!/usr/bin/gjs
+imports.package.init({
+  name: "flatseal",
+  version: "2.5.0",
+  prefix: "/usr",
+  libdir: "/usr/lib64",
+  datadir: "/usr/share",
+});
+imports.package.run(imports.main);
+EOF
+  chmod 755 "$DESTDIR/usr/bin/com.github.tchx84.Flatseal"
+  install -m644 data/com.github.tchx84.Flatseal.desktop.in \
+    "$DESTDIR/usr/share/applications/com.github.tchx84.Flatseal.desktop"
+  install -m644 data/com.github.tchx84.Flatseal.metainfo.xml.in \
+    "$DESTDIR/usr/share/metainfo/com.github.tchx84.Flatseal.metainfo.xml"
+  install -m644 data/com.github.tchx84.Flatseal.gschema.xml \
+    "$DESTDIR/usr/share/glib-2.0/schemas/"
+  cat > "$DESTDIR/usr/share/dbus-1/services/com.github.tchx84.Flatseal.service" <<'EOF'
+[D-BUS Service]
+Name=com.github.tchx84.Flatseal
+Exec=/usr/bin/com.github.tchx84.Flatseal --gapplication-service
+EOF
+  install -m644 data/icons/com.github.tchx84.Flatseal.svg \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/"
+  install -m644 data/icons/com.github.tchx84.Flatseal.Flatpak.svg \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/"
+  install -m644 data/icons/com.github.tchx84.Flatseal-symbolic.svg \
+    "$DESTDIR/usr/share/icons/hicolor/symbolic/apps/"
+  install -m644 help/C/index.html "$DESTDIR/usr/share/help/C/flatseal/index.html"
+  install -m644 COPYING "$DESTDIR/usr/share/licenses/flatseal/COPYING"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

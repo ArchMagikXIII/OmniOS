@@ -1,0 +1,62 @@
+PKGNAME=localsend
+PKGVER=1.19.1
+PKGDESC="Share files to nearby devices over the local network (Flutter/GTK build)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs libayatana-appindicator3/libdbusmenu, not packaged yet.
+SOURCE_URL="https://github.com/localsend/localsend/releases/download/v$PKGVER/LocalSend-$PKGVER-linux-x86-64.tar.gz"
+SOURCE_FILE="LocalSend-$PKGVER-linux-x86-64.tar.gz"
+SHA256="da61fe11af4ce680082206cd8b59dcad214a960dd2336956fea04a7145b8a28e"
+# Runtime gap: tray_manager links libayatana-appindicator3/libdbusmenu, which
+# have no OmniOS recipes yet (the tar also ships no LICENSE/metainfo file).
+DEPENDS="glibc gtk3 glib gdk-pixbuf2 cairo pango harfbuzz libepoxy fontconfig freetype dbus libx11 libxext"
+build() {
+  mkdir -p "$DESTDIR/opt/localsend" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo"
+  cp -a . "$DESTDIR/opt/localsend/"
+  chmod 755 "$DESTDIR/opt/localsend/localsend_app"
+  printf '#!/bin/sh\nexec /opt/localsend/localsend_app "$@"\n' > "$DESTDIR/usr/bin/localsend"
+  chmod 755 "$DESTDIR/usr/bin/localsend"
+  cat > "$DESTDIR/usr/share/applications/org.localsend.localsend_app.desktop" <<'EOF'
+[Desktop Entry]
+Name=LocalSend
+GenericName=Local file sharing
+Comment=Share files to nearby devices
+Exec=/usr/bin/localsend %U
+Icon=org.localsend.localsend_app
+Terminal=false
+Type=Application
+Categories=Network;FileTransfer;Utility;
+StartupNotify=false
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/org.localsend.localsend_app.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.localsend.localsend_app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>LocalSend</name>
+  <summary>Share files to nearby devices</summary>
+  <launchable type="desktop-id">org.localsend.localsend_app.desktop</launchable>
+  <url type="homepage">https://localsend.org/</url>
+  <url type="bugtracker">https://github.com/localsend/localsend/issues</url>
+  <url type="vcs-browser">https://github.com/localsend/localsend</url>
+</component>
+EOF
+  install -Dm644 data/flutter_assets/assets/img/logo-512.png \
+    "$DESTDIR/usr/share/icons/hicolor/512x512/apps/org.localsend.localsend_app.png"
+  install -Dm644 data/flutter_assets/assets/img/logo-256.png \
+    "$DESTDIR/usr/share/icons/hicolor/256x256/apps/org.localsend.localsend_app.png"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

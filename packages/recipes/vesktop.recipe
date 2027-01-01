@@ -1,0 +1,45 @@
+PKGNAME=vesktop
+PKGVER=1.7.3
+PKGDESC="Vesktop Discord client (official AppImage, extracted)"
+SOURCE_URL="https://github.com/Vencord/Vesktop/releases/download/v$PKGVER/Vesktop-$PKGVER.AppImage"
+SOURCE_FILE="Vesktop-$PKGVER.AppImage"
+SHA256="274b0d9bd1a4408aec5579f0ba577c4efa14610cab086943b2660cc937d7efe3"
+DEPENDS="mesa libdrm nss alsa-lib at-spi2-core cups libx11 libxcomposite libxdamage libxext libxfixes libxrandr gtk3 libnotify4 libgbm pulseaudio libxkbcommon libxkbcommon-x11"
+build() {
+  local tmp
+  tmp=$(mktemp -d)
+  cp "$SRCDIR/Vesktop-$PKGVER.AppImage" "$tmp/vesktop.AppImage"
+  chmod +x "$tmp/vesktop.AppImage"
+  ( cd "$tmp" && ./vesktop.AppImage --appimage-extract >/dev/null )
+  install -d "$DESTDIR/opt/vesktop"
+  cp -a "$tmp/squashfs-root/." "$DESTDIR/opt/vesktop/"
+  rm -f "$DESTDIR/opt/vesktop/vesktop.desktop"
+  install -d "$DESTDIR/usr/bin" "$DESTDIR/usr/share/applications" \
+             "$DESTDIR/usr/share/metainfo" "$DESTDIR/usr/share/licenses/vesktop" \
+             "$DESTDIR/usr/share/icons/hicolor/scalable/apps"
+  printf '#!/bin/sh\nexec /opt/vesktop/AppRun "$@"\n' > "$DESTDIR/usr/bin/vesktop"
+  chmod 755 "$DESTDIR/usr/bin/vesktop"
+  sed 's|^Exec=AppRun|Exec=/usr/bin/vesktop|' "$tmp/squashfs-root/vesktop.desktop" \
+    > "$DESTDIR/usr/share/applications/vesktop.desktop"
+  install -Dm644 "$tmp/squashfs-root/usr/share/icons/hicolor/scalable/apps/vesktop.svg" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/vesktop.svg"
+  install -Dm644 "$tmp/squashfs-root/LICENSE.electron.txt" "$DESTDIR/usr/share/licenses/vesktop/LICENSE.electron.txt"
+  install -Dm644 "$tmp/squashfs-root/LICENSES.chromium.html" "$DESTDIR/usr/share/licenses/vesktop/LICENSES.chromium.html"
+  cat > "$DESTDIR/usr/share/metainfo/dev.vencord.Vesktop.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>dev.vencord.Vesktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Vesktop</name>
+  <summary>Customizable Discord client</summary>
+  <developer_name>Vencord Contributors</developer_name>
+  <launchable type="desktop-id">vesktop.desktop</launchable>
+  <url type="homepage">https://vencord.dev/</url>
+  <description><p>Vesktop is a customizable and privacy friendly Discord desktop app.</p></description>
+  <categories><category>Network</category><category>InstantMessaging</category></categories>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+</component>
+EOF
+  rm -rf "$tmp"
+}

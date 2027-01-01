@@ -1,0 +1,34 @@
+PKGNAME=rpcs3
+PKGVER=0.0.44-20820-cf7c9806
+PKGDESC="RPCS3 PlayStation 3 emulator (portable AppImage, /opt/rpcs3)"
+# Official Linux AppImage release (RPCS3/rpcs3-binaries-linux) bundles
+# Qt6, FFmpeg, SDL3 and OpenAL; extracted to /opt/rpcs3.
+SOURCE_URL="https://github.com/RPCS3/rpcs3-binaries-linux/releases/download/build-cf7c9806a956d587f725139cfd479f3dea6ea229/rpcs3-v0.0.44-20820-cf7c9806_linux64.AppImage"
+SOURCE_FILE="rpcs3-v0.0.44-20820-cf7c9806_linux64.AppImage"
+SHA256="877e34afdab885a612b60307c05be2cbeb0b80cdee699132991c042e95f66f4e"
+DEPENDS="glibc gcc alsa-lib bzip2 libdrm libglvnd mesa fontconfig freetype harfbuzz vulkan-icd-loader wayland libx11 libxcb libxml2 zlib pulseaudio util-linux e2fsprogs libgpg-error gmp libice libsm libgraphite2-3"
+build() {
+  local app="rpcs3-v0.0.44-20820-cf7c9806_linux64.AppImage"
+  chmod +x "$SRCDIR/$app"
+  ( cd "$SRCDIR" && "./$app" --appimage-extract >/dev/null )
+  local dir="$SRCDIR/AppDir"
+  [[ -d $dir ]] || dir="$SRCDIR/squashfs-root"
+  mkdir -p "$DESTDIR/opt/rpcs3" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/licenses/rpcs3" \
+           "$DESTDIR/usr/share/icons/hicolor/scalable/apps"
+  cp -a "$dir"/. "$DESTDIR/opt/rpcs3/"
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded "$DESTDIR/opt/rpcs3/usr/bin/rpcs3" || true
+  fi
+  printf '#!/bin/sh\nexec /opt/rpcs3/AppRun "$@"\n' > "$DESTDIR/usr/bin/rpcs3"
+  chmod 755 "$DESTDIR/usr/bin/rpcs3"
+  install -Dm644 "$dir/usr/share/applications/rpcs3.desktop" \
+    "$DESTDIR/usr/share/applications/rpcs3.desktop"
+  install -Dm644 "$dir/usr/share/icons/hicolor/scalable/apps/rpcs3.svg" \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/rpcs3.svg"
+  install -Dm644 "$dir/usr/share/metainfo/rpcs3.metainfo.xml" \
+    "$DESTDIR/usr/share/metainfo/rpcs3.metainfo.xml"
+  install -Dm644 "$dir/usr/share/rpcs3/licenses/libchdr.txt" \
+    "$DESTDIR/usr/share/licenses/rpcs3/libchdr.txt"
+}

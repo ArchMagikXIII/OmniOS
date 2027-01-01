@@ -1,0 +1,43 @@
+PKGNAME=zsh
+PKGVER=5.9.3
+PKGDESC="Z shell (zsh)"
+SOURCE_URL="https://www.zsh.org/pub/zsh-$PKGVER.tar.xz"
+SHA256="460a07591097aab196da8befad6941e9495bd8412d1470e2fc3fac6b74d40c26"
+DEPENDS="ncurses gdbm libcap pcre2"
+build() {
+  ./configure --prefix=/usr --bindir=/usr/bin --libdir=/usr/lib64 \
+    --sysconfdir=/etc --enable-etcdir=/etc/zsh \
+    --enable-zshenv=/etc/zsh/zshenv --enable-zprofile=/etc/zsh/zprofile \
+    --enable-zshrc=/etc/zsh/zshrc --enable-zlogin=/etc/zsh/zlogin \
+    --enable-zlogout=/etc/zsh/zlogout \
+    --enable-fndir=/usr/share/zsh/functions \
+    --enable-scriptdir=/usr/share/zsh/scripts \
+    --enable-site-fndir=/usr/share/zsh/site-functions \
+    --enable-site-scriptdir=/usr/share/zsh/site-scripts \
+    --with-term-lib="ncursesw tinfo" \
+    --enable-multibyte --enable-pcre --enable-cap --enable-gdbm
+  make -j"$(nproc)"
+  DESTDIR="$DESTDIR" make install
+  install -Dm644 LICENCE "$DESTDIR/usr/share/licenses/zsh/LICENCE"
+  # Standard global startup files; portable zsh defaults plus site hook dirs.
+  install -d "$DESTDIR/etc/zsh"
+  cat > "$DESTDIR/etc/zsh/zshenv" <<'EOF'
+# System-wide zsh environment. Add definitions here instead of /etc/profile.
+EOF
+  cat > "$DESTDIR/etc/zsh/zprofile" <<'EOF'
+# System-wide zsh login shell profile.
+EOF
+  cat > "$DESTDIR/etc/zsh/zshrc" <<'EOF'
+# System-wide zsh interactive shell configuration.
+EOF
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if [ -f /etc/shells ] && ! grep -qx '/usr/bin/zsh' /etc/shells; then
+    echo '/usr/bin/zsh' >> /etc/shells
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

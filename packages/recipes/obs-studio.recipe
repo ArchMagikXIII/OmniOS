@@ -1,0 +1,50 @@
+PKGNAME=obs-studio
+PKGVER=33.1.0
+PKGDESC="OBS Studio streaming/recording app (official Ubuntu 26.04 payload, /opt/obs-studio)"
+# EXPERIMENTAL: runtime needs FFmpeg 8/Qt 6.10 and the extra libs noted below.
+EXPERIMENTAL=1
+# Upstream ships Linux binaries only as an Ubuntu 26.04 .deb; the 33.1.0 source
+# needs FFmpeg 8.0 plus SIMDe, uthash, jansson, libva, librist, libsrt, mbedtls
+# and luajit. The .deb payload is relocatable (data/plugins found relative to
+# bin/obs) and installs under /opt/obs-studio. Runtime gaps in the current repo:
+# libavcodec/avformat/avdevice/avutil/swresample/swscale 8.x (repo has ffmpeg
+# 7.1), Qt 6.10.2 symbols (repo has 6.8.3), jansson, luajit, mbedtls, nss/nspr,
+# qrcodegencpp, librist, libsrt, speexdsp, libv4l2, libva/libvpl and
+# libpython3.14. DEPENDS below lists the matching packages that do exist.
+SOURCE_URL="https://github.com/obsproject/obs-studio/releases/download/$PKGVER/OBS-Studio-$PKGVER-Ubuntu-26.04-x86_64.deb"
+SOURCE_FILE="OBS-Studio-$PKGVER-Ubuntu-26.04-x86_64.deb"
+SHA256="39f6de18a2729d8b38f4a61ca764091aadeb482b75d23c8b7922bc949e6f7b7a"
+DEPENDS="qt6-base qt6-svg qt6-wayland ffmpeg x264 alsa-lib pulseaudio pipewire wayland libx11 libxcb libxcomposite libxdamage libxext libxfixes libxrandr libxkbcommon libdrm libglvnd mesa libgbm cups curl dbus expat fontconfig freetype glib at-spi2-core nss nspr pciutils python systemd util-linux zlib"
+build() {
+  mkdir -p extract/payload
+  (cd extract && ar x "../$SOURCE_FILE")
+  tar -xf extract/data.tar.* -C extract/payload
+  local payload="$SRCDIR/extract/payload/usr/local"
+  mkdir -p "$DESTDIR/opt/obs-studio" "$DESTDIR/usr/bin"
+  cp -a "$payload"/. "$DESTDIR/opt/obs-studio/"
+  for b in obs obs-ffmpeg-mux obs-nvenc-test obs-vst3-scanner; do
+    printf '#!/bin/sh\nexport LD_LIBRARY_PATH="/opt/obs-studio/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexec /opt/obs-studio/bin/%s "$@"\n' "$b" > "$DESTDIR/usr/bin/$b"
+    chmod 755 "$DESTDIR/usr/bin/$b"
+  done
+  install -Dm644 "$payload/share/applications/com.obsproject.Studio.desktop" \
+    "$DESTDIR/usr/share/applications/com.obsproject.Studio.desktop"
+  mkdir -p "$DESTDIR/usr/share/icons"
+  cp -a "$payload/share/icons/hicolor" "$DESTDIR/usr/share/icons/"
+  install -Dm644 "$payload/share/metainfo/com.obsproject.Studio.metainfo.xml" \
+    "$DESTDIR/usr/share/metainfo/com.obsproject.Studio.metainfo.xml"
+  install -Dm644 "$payload/share/obs/obs-studio/license/gplv2.txt" \
+    "$DESTDIR/usr/share/licenses/obs-studio/gplv2.txt"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

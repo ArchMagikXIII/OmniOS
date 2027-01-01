@@ -1,0 +1,35 @@
+PKGNAME=jellyfin-media-player
+PKGVER=1.12.0
+PKGDESC="Jellyfin desktop media player (official Debian package repacked)"
+EXPERIMENTAL=1
+# EXPERIMENTAL: runtime needs Qt5, libmpv.so.2, libcec and SDL2, none packaged yet.
+# Official upstream release .deb (bookworm build, glibc 2.36+).
+SOURCE_URL="https://github.com/jellyfin/jellyfin-desktop/releases/download/v$PKGVER/jellyfin-media-player_${PKGVER}-bookworm.deb"
+SOURCE_FILE="jellyfin-media-player_${PKGVER}-bookworm.deb"
+SHA256="db0249050ba9a09561c5ee68a47acbf48f5f097c4c3d8e7c7072a15b956827ad"
+# Runtime gap: the upstream binary links Qt 5 (Core/Gui/Widgets/Qml/Quick/
+# WebEngine/WebChannel/X11Extras/DBus/Xml), libmpv.so.2, libcec.so.6 and
+# libSDL2. OmniOS only has Qt 6 recipes and no mpv/libcec/sdl2 recipes yet,
+# so this package needs those runtime libraries before it launches.
+DEPENDS="glibc mesa dbus libx11 libxrandr libxext libxrender libxfixes libxcomposite libxdamage libxi libxcb"
+build() {
+  ar p "$SOURCE_FILE" data.tar.xz | tar -xJ -C "$DESTDIR"
+  install -Dm644 "$DESTDIR/usr/share/doc/jellyfin-media-player/copyright" \
+    "$DESTDIR/usr/share/licenses/jellyfin-media-player/LICENSE"
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded "$DESTDIR/usr/bin/jellyfinmediaplayer" || true
+  fi
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}
