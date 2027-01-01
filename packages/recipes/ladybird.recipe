@@ -1,0 +1,39 @@
+PKGNAME=ladybird
+PKGVER=2026.53.1
+PKGDESC="Ladybird web browser, built from source with vcpkg dependencies"
+SOURCE_URL="https://download.ladybird.org/source/$PKGVER/ladybird-$PKGVER-source.tar.xz"
+SOURCE_FILE="ladybird-$PKGVER-source.tar.xz"
+SHA256="17ffecd1bf7376af1e905984f5c441e108350b543004b68a82603ffbe0ba8181"
+DEPENDS="rust patchelf cmake ninja git curl python pkgconf wayland wayland-protocols libxkbcommon libx11 libxcb xcb-util-wm libxrender libxi libxext libxfixes libxrandr libdrm libglvnd mesa vulkan-headers vulkan-icd-loader fontconfig freetype harfbuzz dbus pipewire libpipewire pulseaudio libpsl libyuv libwebp libavif unzip zip"
+build() {
+  # vcpkg is pinned to vcpkg.json's builtin-baseline and builds Ladybird's
+  # bundled third-party deps plus Qt 6.10 (OmniOS system Qt is 6.8).
+  export VCPKG_ROOT="$SRCDIR/vcpkg"
+  export VCPKG_DISABLE_METRICS=1
+  git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+  git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
+  "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+  cmake -S "$SRCDIR" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib64 \
+    -DBUILD_SHARED_LIBS=OFF \
+    -DBUILD_TESTING=OFF \
+    -DENABLE_INSTALL_HEADERS=OFF \
+    -DENABLE_VAAPI=OFF \
+    -DLADYBIRD_BASELINE_CPU_TARGET=ON \
+    -DLADYBIRD_ENABLE_LTO=OFF \
+    -DLADYBIRD_BUILD_QT=ON \
+    -DLADYBIRD_VERSION="$PKGVER" \
+    -DLADYBIRD_VCPKG_TYPE=distribution \
+    -Wno-dev
+  cmake --build build
+
+  for component in ladybird_Runtime ladybird_SystemIntegration; do
+    DESTDIR="$DESTDIR" cmake --install build --component "$component"
+  done
+  find "$DESTDIR" -name '*.a' -delete
+  find "$DESTDIR" -name '*.cmake' -delete
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/$PKGNAME/LICENSE"
+}

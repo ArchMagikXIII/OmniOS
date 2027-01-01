@@ -1,0 +1,12 @@
+PKGNAME=patchelf
+PKGVER=0.18.0
+PKGDESC="ELF patching utility (Ladybird Qt plugin rpaths)"
+SOURCE_URL="https://github.com/NixOS/patchelf/releases/download/$PKGVER/patchelf-$PKGVER.tar.gz"
+SOURCE_FILE="patchelf-$PKGVER.tar.gz"
+SHA256="64de10e4c6b8b8379db7e87f58030f336ea747c0515f381132e810dbf84a86e7"
+DEPENDS=""
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64
+  make
+  make install DESTDIR="$DESTDIR"
+}
