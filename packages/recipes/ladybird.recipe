@@ -68,6 +68,18 @@ build() {
   # Linux packages keep the browser under /opt/ladybird
   # (LADYBIRD_PACKAGE_INSTALL_PREFIX); ladybird_SystemIntegration puts the
   # /usr/bin/ladybird symlink pointing there.
+  # GCC 14 rejects the nullptr-vs-lambda conditional in RawMessage.cpp
+  # (Clang accepts it). Cast to the field type so the build works with
+  # either compiler. Idempotent: only patched if the old form is present.
+  python3 - "$SRCDIR/Libraries/LibIPC/RawMessage.cpp" << 'PYEOF2'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = '.make_reply_poster = !reply_poster() ? nullptr :'
+new = '.make_reply_poster = !reply_poster() ? decltype(FfiRawMessage::make_reply_poster)(nullptr) :'
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+PYEOF2
   cmake -S "$SRCDIR" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/opt/ladybird \
