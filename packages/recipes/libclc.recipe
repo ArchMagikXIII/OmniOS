@@ -1,0 +1,9 @@
+PKGNAME=libclc
+PKGVER=23.1.7-3
+PKGDESC="Library requirements of the OpenCL C programming language (converted foreign package)"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted foreign package; .omni in the canonical repo is the shipped
+# artifact. Stub recipe keeps clean-repo.sh from pruning it, documents
+# provenance and satisfies mesa's DEPENDS in the build ordering.
+build() { :; }

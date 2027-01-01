@@ -7,6 +7,7 @@
 set -euo pipefail
 [ "$(id -u)" -eq 0 ] || { echo "error: run with: sudo bash $0" >&2; exit 1; }
 HERE="$(cd "$(dirname "$0")" && pwd)"
+OVERLAY="$(cd "$HERE/.." && pwd)/rootfs-overlay"
 STAMP="$(date +%Y%m%d%H%M%S)"
 echo "== 1/4 persistent swappiness =="
 SYSCTL=/etc/sysctl.d/99-omni-performance.conf
@@ -22,15 +23,15 @@ sysctl -w vm.swappiness=100
 grep '^vm.swappiness=' "$SYSCTL"
 
 echo "== 2/4 monthly Btrfs scrub timer =="
-install -m644 "$HERE/units/btrfs-scrub.service" /etc/systemd/system/btrfs-scrub.service
-install -m644 "$HERE/units/btrfs-scrub.timer" /etc/systemd/system/btrfs-scrub.timer
+install -m644 "$OVERLAY/etc/systemd/system/btrfs-scrub.service" /etc/systemd/system/btrfs-scrub.service
+install -m644 "$OVERLAY/etc/systemd/system/btrfs-scrub.timer" /etc/systemd/system/btrfs-scrub.timer
 systemctl daemon-reload
 systemctl enable --now btrfs-scrub.timer
 systemctl list-timers btrfs-scrub.timer --no-pager | head -4
 
 echo "== 3/4 snapshot helpers =="
-install -m755 "$HERE/omni-limine-snapshot-sync" /usr/local/sbin/omni-limine-snapshot-sync
-install -m755 "$HERE/omni-snapshot-create" /usr/local/sbin/omni-snapshot-create
+install -m755 "$OVERLAY/usr/local/sbin/omni-limine-snapshot-sync" /usr/local/sbin/omni-limine-snapshot-sync
+install -m755 "$OVERLAY/usr/local/sbin/omni-snapshot-create" /usr/local/sbin/omni-snapshot-create
 
 echo "== 4/4 Limine snapshot entries =="
 if /usr/local/sbin/omni-limine-snapshot-sync; then

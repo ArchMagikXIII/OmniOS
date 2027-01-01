@@ -5,6 +5,9 @@
 # magikos:name=lock
 # magikos:examples=magikos system lock
 
+export MAGIKOS_PATH="${MAGIKOS_PATH:-/usr/share/magikos}"
+export PATH="$MAGIKOS_PATH/bin:$PATH"
+
 # Prefer the Quickshell lock UI; if QS is down (crashed, still starting,
 # or closed), fall back to swaylock so the screen is never left
 # unlocked by a failed lock attempt. swaylock uses PAM service

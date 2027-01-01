@@ -4,5 +4,14 @@ PKGDESC="Wayland screen recorder (wlr-screencopy) fallback for MagikOS when gpu-
 SOURCE_URL="https://github.com/ammen99/wf-recorder/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="v$PKGVER.tar.gz"
 SHA256="52d2c952506d63708f9a8f1aacd4d6ca176287caf3507c8ff2882fa0390cb391"
-DEPENDS="ffmpeg wayland wayland-protocols pulseaudio pipewire"
-build() { meson setup build --prefix=/usr --buildtype=release && ninja -C build && DESTDIR="$DESTDIR" ninja -C build install; }
+DEPENDS="ffmpeg wayland wayland-protocols pulseaudio pipewire libdrm mesa"
+build() {
+  # The converted gcc package's include-fixed/pthread.h can be stale
+  # relative to glibc 2.44 (wrong PTHREAD_COND_INITIALIZER for C++
+  # std::mutex). Force-include the real header first so its _PTHREAD_H
+  # guard makes the stale include-fixed copy a no-op.
+  CXXFLAGS="${CXXFLAGS:-} -include /usr/include/pthread.h" \
+    meson setup build --prefix=/usr --buildtype=release
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}

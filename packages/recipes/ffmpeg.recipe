@@ -6,5 +6,5 @@ SOURCE_FILE="ffmpeg-$PKGVER.tar.xz"
 SHA256="40973d44970dbc83ef302b0609f2e74982be2d85916dd2ee7472d30678a7abe6"
 DEPENDS="x264 libwebp zlib libjpeg-turbo"
 build() {
-  ./configure --prefix=/usr --enable-gpl --enable-libx264 --disable-debug --disable-doc --disable-ffplay --disable-avdevice --disable-network --disable-autodetect --disable-x86asm --enable-encoder=libx264,aac,mjpeg,png,libwebp --enable-decoder=h264,aac,mp3,mjpeg,png --enable-demuxer=mov,mp4,matroska,webm,image2,mpegts,avi --enable-muxer=mp4,mov,matroska,webm,image2,md5 --enable-parser=h264,aac,mpegaudio --enable-protocol=file,pipe && make -j$(nproc) && make install DESTDIR="$DESTDIR"
+  ./configure --prefix=/usr --enable-gpl --enable-libx264 --enable-libwebp --enable-zlib --disable-debug --disable-doc --disable-ffplay --disable-avdevice --disable-network --disable-autodetect --disable-x86asm --enable-encoder=libx264,aac,mjpeg,png,libwebp --enable-decoder=h264,aac,mp3,mjpeg,png --enable-demuxer=mov,mp4,matroska,webm,image2,mpegts,avi --enable-muxer=mp4,mov,matroska,webm,image2,md5 --enable-parser=h264,aac,mpegaudio --enable-protocol=file,pipe && make -j$(nproc) && make install DESTDIR="$DESTDIR"
 }

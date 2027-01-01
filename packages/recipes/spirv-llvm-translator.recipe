@@ -1,0 +1,12 @@
+PKGNAME=spirv-llvm-translator
+PKGVER=23.1.4-1.1
+PKGDESC="LLVM <-> SPIR-V converter for compilers targeting SPIR-V (converted foreign package)"
+DEPENDS="glibc libstdc++ llvm-libs spirv-tools"
+EXPERIMENTAL=1
+NO_FETCH=1
+# Converted foreign package (built against LLVM 23); .omni in the canonical
+# repo is the shipped artifact. Stub recipe keeps clean-repo.sh from
+# pruning it, documents provenance and satisfies mesa's DEPENDS in the
+# build ordering. A clean-room iris rebuild still needs a translator
+# built against llvm 19.1.7 (see docs/LIVE-FIXES-2026-12-29.md sec.33).
+build() { :; }

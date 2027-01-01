@@ -1,5 +1,6 @@
 PKGNAME=llvm
 PKGVER=19.1.7
+PROVIDES="llvm-libs"
 PKGDESC="LLVM compiler infrastructure (Mesa hardware drivers: radeonsi/iris shader compilation)"
 SOURCE_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-$PKGVER/llvm-project-$PKGVER.src.tar.xz"
 SOURCE_FILE="llvm-project-$PKGVER.src.tar.xz"

@@ -907,3 +907,106 @@ history scrub remains the owner's call.
 - Repo mirror: `rootfs-overlay/usr/lib64/gdk-pixbuf-2.0/2.10.0/{loaders/libpixbufloader-png.so,loaders/libpixbufloader-jpeg.so,loaders.cache}` replaces the older `/usr/local/lib` + `GDK_PIXBUF_MODULE_FILE` drop-in for `xdg-desktop-portal-gtk.service` (removed: `rootfs-overlay/usr/local/lib/libgdk_pixbuf-2.0.so.0`, `rootfs-overlay/usr/local/share/gdk-pixbuf-loaders/`, `rootfs-overlay/etc/systemd/user/xdg-desktop-portal-gtk.service.d/10-omnios-pixbuf.conf`); `config/default-user/user-dirs.dirs` added. `lfs/02-base.sh` already runs `update-mime-database /usr/share/mime` for fresh images.
 - Audit follow-up (applied): the rework above dropped the hand-built `libpixbufloader-svg.so` that HEAD carried under `/usr/local/share/gdk-pixbuf-loaders/` (custom librsvg loader, cache pointed at a home-dir path). Restored that loader into `rootfs-overlay/usr/lib64/gdk-pixbuf-2.0/2.10.0/loaders/` alongside png/jpeg and regenerated `loaders.cache` (gif/jpeg/png/tiff/svg) so SVG icon thumbnailing is preserved on fresh installs; deployed live the same way and verified PNG + SVG thumbnailing rc=0. SVG-capable glycin thumbnailer (`glycin-svg`) is also present for file managers, but gdk-pixbuf consumers (GTK icon theme, portal) need the pixbuf loader.
 - Verified: `gdk-pixbuf-thumbnailer` loads PNG + JPEG (rc=0); `Gio.content_type_guess` returns `image/png` with only the system MIME DB; portal `FileChooser.OpenFile` opens without crash; Gtk icon theme loads image-missing/folder/symbolic icons. User still needs to confirm the picker visually in Brave-Origin.
+
+## 33. virt-manager launch fixed (2027-01-01)
+
+- Cause 1: virt-manager 5.1.0's `virtinst/xmlapi.py` imports the Python
+  `libxml2` module, which was not installed anywhere (the Dec-30 VM-stack
+  build/recipe omitted it), so launch died with
+  `ModuleNotFoundError: No module named 'libxml2'`.
+- Cause 2: after that, `Settings schema 'org.virt-manager.virt-manager' is
+  not installed` - the schema XML was installed but
+  `/usr/share/glib-2.0/schemas/gschemas.compiled` was stale (built before
+  virt-manager was installed), and virt-manager hard-overrides
+  `GSETTINGS_SCHEMA_DIR` to `/usr/share/glib-2.0/schemas`. The recipe had
+  no schema-compile scriptlet.
+- Fix: new `packages/recipes/python3-libxml2.recipe` (2.13.4, SHA256
+  pinned) generates the wrapper with `python/generator.py` and builds
+  `libxml2mod` against the system libxml2 2.13.4 (`libxml2.so.2`) into
+  `/usr/lib/python3.13/site-packages`. `virt-manager.recipe` DEPENDS gains
+  `python3-libxml2` and a `post_install`/`post_upgrade` scriptlet runs
+  `glib-compile-schemas /usr/share/glib-2.0/schemas`.
+- Live: installed `python3-libxml2-2.13.4.omni` and rebuilt
+  `virt-manager-5.1.0.omni` (`--force`, scriptlet compiled 10
+  org.virt-manager schemas). Verified `virt-manager --version` = 5.1.0 and
+  a "Virtual Machine Manager" window appears in the sway tree with an
+  empty stderr log.
+
+## 34. Prioritized audit 2026-12-31 applied (2027-01-01)
+
+- Build ordering (the audit's one next step):
+  - Added provenance stub recipes `libclc.recipe` (23.1.7-3) and
+    `spirv-llvm-translator.recipe` (23.1.4-1.1) matching the canonical
+    converted `.omni` artifacts; `llvm.recipe` now `PROVIDES="llvm-libs"`
+    so the translator's converted dependency resolves.
+  - Broke the `tesseract` <-> `tesseract-data-eng` cycle: the data
+    package no longer DEPENDS on `tesseract`. `tesseract-data-eng` also
+    stopped trusting `/tmp/opencode/dl/*`; it always curls eng/osd
+    traineddata and verifies the pinned SHA256s.
+  - `packages/build-packages.sh`: ordering output is captured to a temp
+    file and its exit status checked (process-substitution failures no
+    longer vanish); empty closure aborts; the implicit default build
+    skips NO_FETCH stubs (even as a dependency of a real recipe) while an
+    explicit stub request still hits FENCE; built count is tracked, a
+    zero-package build aborts, and `OMNIOS_BUILD_COUNT` is passed to
+    clean-repo.
+  - `packages/clean-repo.sh`: refuses to prune when `OMNIOS_BUILD_COUNT=0`,
+    when `build-packages.sh --list` fails, or when the keep closure is
+    empty; empty lines are filtered (no `bad array subscript`); a
+    PROVIDES alias without a recipe file no longer trips the version
+    check.
+  - `packages/lib.sh` `_stub_shape`: normalises `declare -f` whitespace so
+    the pre-build stub fence actually matches (`build() { :; }`), working
+    alongside `pack_fence`.
+  - New `packages/test-fences.sh` (`make test-fences`): real recipe
+    `scdoc` builds with payload; explicit `7zip` stub refused with FENCE;
+    clean-repo refuses at zero build count and keeps the freshly built
+    package on a normal run; synthetic tree proves default build skips a
+    stub dependency and builds the real recipe; broken dep propagates
+    loudly and clean-repo refuses on failed closure. Passing.
+  - `./packages/build-packages.sh --list` now resolves 363 recipes rc=0
+    (previously failed on `recipe mesa depends on unknown package libclc`).
+- Lock fallback on fresh installs: `swaylock` added to DEPENDS of
+  `omnios-magikos-config` and `meta-magikos`; PATH exported in
+  `config/default-user/sway/bindings.conf` lock binding,
+  `config/default-user/sway/autostart.conf` theme-seed,
+  `rootfs-overlay/usr/local/bin/swayidle-start`, and
+  `magikos-system-lock` itself. Live already had swaylock 1.8.5 and
+  `/usr/share/magikos/bin` in sway's PATH; updated overlay scripts synced
+  live via rebuilt `omnios-magikos-config-0.1.0.omni` + installed
+  `swayidle-start`.
+- NVIDIA no longer pulled via `omnios-magikos-config` DEPENDS (removed
+  `nvidia nvidia-utils`); the installer TUI `hardware_packages()` still
+  installs them when an NVIDIA PCI display device is present.
+- Capture / tuning / README:
+  - `ffmpeg.recipe`: added `--enable-zlib --enable-libwebp` (previously
+    `--disable-autodetect` left `CONFIG_ZLIB=0`, dropping the png encoder,
+    and libwebp needed `--enable-libwebp`). Rebuilt `ffmpeg-7.1.omni` now
+    has png + libwebp/libwebp_anim encoders and png/webp decoders;
+    installed live.
+  - `wf-recorder.recipe`: DEPENDS += `libdrm mesa` (gbm/libdrm pkg-config);
+    works around the stale gcc `include-fixed/pthread.h` with
+    `CXXFLAGS=-include /usr/include/pthread.h` (same flag added to
+    `mesa.recipe`); rebuilt `wf-recorder-0.6.0.omni`.
+  - `magikos-capture-screenrecording` fallback: removed the bogus
+    `-r "${RESOLUTION%%x*}"` translation (wf-recorder `-r` is framerate,
+    not resolution; it was passing the width as fps). Synced live.
+  - `tools/install-omni-tuning.sh`: sources units/helpers from
+    `../rootfs-overlay/...` instead of nonexistent `$HERE/units` and
+    `$HERE/omni-*`; added to `make validate`.
+  - Live gcc: refreshed
+    `/usr/lib/gcc/x86_64-pc-linux-gnu/14.2.0/include-fixed/pthread.h`
+    from `/usr/include/pthread.h` (backup `.bak-20270101`); plain
+    `g++` `std::mutex` now compiles.
+  - README: Ventoy known-issue replaced with working localboot config
+    note (sec.29), iris/ANV status updated with LLVM19-vs-translator-v23
+    reproducibility caveat, stale `calamares/` layout row replaced by
+    `iso/live-overlay/` + `tools/`.
+- Verified: `make validate` OK; ordering 363 recipes rc=0; fence fixture
+  OK; rebuilt ffmpeg/wf-recorder/tesseract-data-eng/omnios-magikos-config
+  packages; live ffmpeg encoders/decoders, lock/capture/swayidle scripts
+  match repo, plain g++ std::mutex compiles.
+- Not done (audit still-open): generation-upgrade desktop proof (needs
+  reboot-bound proof), NO_FETCH stub payloads remain canonical-only,
+  clean-room iris build against LLVM 19 + Intel hardware verification,
+  MOK rotation.

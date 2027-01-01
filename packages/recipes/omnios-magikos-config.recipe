@@ -4,7 +4,7 @@ PKGDESC="MagikOS Sway+Quickshell config, Fish+OMP Night Owl, wallpapers, Plymout
 META_ONLY=0
 NO_FETCH=1
 SOURCE_URL="local:config/default-user"
-DEPENDS="sway quickshell brightnessctl fish oh-my-posh flameshot plymouth sddm brave-origin foot mesa nvidia nvidia-utils"
+DEPENDS="sway quickshell brightnessctl fish oh-my-posh flameshot plymouth sddm brave-origin foot mesa swaylock"
 build() {
   mkdir -p "$DESTDIR/usr/share"
   # System-wide MagikOS payload borrowed from ../MagikOS at scaffold time:

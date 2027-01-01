@@ -199,7 +199,8 @@ start_screenrecording() {
       fi
       ;;
     esac
-    [[ -n $RESOLUTION && $RESOLUTION != "0x0" ]] && rec_args+=(-r "${RESOLUTION%%x*}")
+    # wf-recorder has no output-scaling/resolution option (-r is framerate),
+    # so the gsr -s WxH resolution request is intentionally not translated.
     # PulseAudio source names: the desktop mix is the monitor source of the
     # default sink; the microphone is the default source. wf-recorder's
     # bare -a uses the default source (mic), so ask explicitly. Optional

@@ -62,10 +62,10 @@ successful runs are tracked in `docs/ROADMAP.md`. The TUI makes the
 |---|---|
 | `lfs/` | Source downloads, cross-toolchain, base-system and kernel build scripts |
 | `packages/` | `.omni` packaging engine + per-package recipes (foot/kitty, sway, fish, nodejs, opencode, brave-origin, at-spi2-core, …; experimental desktop recipes are skipped by default) |
-| `calamares/` | Installer config: partitioning (GPT/BIOS boot/1G EFI/1G `/boot`/Btrfs), package choosers, `omnios` job module |
-| `iso/` | Live-ISO assembly (xorriso, Limine, live initramfs) |
+| `iso/` | Live-ISO assembly (xorriso, Limine, live initramfs) and the TUI installer (`iso/live-overlay/`) |
 | `rootfs-overlay/` | Files planted into the base rootfs (os-release, Plymouth/SDDM, MagikOS shell+bin, wallpapers) |
 | `config/default-user/` | Default user config planted on install (Sway, Fish+OMP, MagikOS, terminals) |
+| `tools/` | Release manifest/publish scripts, tuning installer, system-vs-repo audit |
 | `docs/` | Architecture, build order, package list, roadmap |
 
 ## Build (outline)
@@ -97,11 +97,10 @@ unused bytes on the device are not part of the image:
 `head -c "$(stat -c%s omnios-0.1.0-x86_64.iso)" /dev/sdX | sha256sum`.
 Boot via the firmware's **UEFI: USB** entry with Secure Boot off.)
 
-> **Known issue — Ventoy does not work (yet):** copying the ISO onto a
-> Ventoy stick fails to boot (“failed to read boot sector”). Ventoy
-> emulates a virtual CD and injects into the initramfs, which conflicts
-> with our custom live initramfs media probing. Raw writing works and is
-> the supported method for now; Ventoy support is a TODO.
+> **Ventoy:** supported. Stock Ventoy's first-match `BOOTX64.EFI` search
+> can pick the wrong ESP, so the stick's `localboot.cfg` needs explicit
+> entries (OmniOS ESP by fs-uuid, plus the Windows ESP); see
+> `docs/LIVE-FIXES-2026-12-29.md` sec.29. Raw writing also works.
 
 ### Display / GPU rescue entries
 
@@ -114,9 +113,12 @@ systems have `/OmniOS (nomodeset)`. This is a per-boot menu choice; to
 make it permanent on an installed system, set `default_entry: 3` in
 `/boot/limine/limine.conf` and `/boot/efi/limine.conf` (the fallback
 initramfs is entry 2, nomodeset is entry 3). Mesa ships radeonsi,
-crocus, nouveau and llvmpipe; **iris** (Gen8+ Intel hardware GL) is not
-packaged yet, so Intel Gen8+ currently falls back to software GL unless
-the nomodeset/firmware framebuffer path is used.
+crocus, nouveau and llvmpipe; the mesa recipe also enables **iris** +
+ANV (Intel Gen8+ GL/Vulkan), but a reproducible clean build of that path
+is still pending (the canonical `spirv-llvm-translator` is built against
+LLVM 23 while `llvm.recipe` pins 19.1.7) and Intel hardware is not
+verified yet, so Intel Gen8+ should still be treated as software-GL
+until that lands.
 
 ### Secure Boot and firmware NVRAM
 

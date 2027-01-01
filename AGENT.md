@@ -736,3 +736,40 @@ idempotent, bad names skipped), units pass systemd-analyze verify.
 TODO: lower limine timeout (14.4s is mostly menu wait); BIOS Fast
 Boot for the 21.4s firmware portion. AMD-Vi Completion-Wait timeouts
 x7 at boot (RX 580, startup only, none ongoing).
+
+## virt-manager launch + prioritized audit 2026-12-31 (2027-01-01)
+
+- virt-manager needed the Python `libxml2` module (new
+  `python3-libxml2.recipe` from libxml2 2.13.4) and a
+  `glib-compile-schemas` scriptlet in `virt-manager.recipe` (it
+  hard-overrides `GSETTINGS_SCHEMA_DIR`). Both are in the repo and live.
+- Build ordering: `libclc` / `spirv-llvm-translator` are provenance stubs
+  matching the canonical converted packages (`llvm.recipe` now
+  `PROVIDES="llvm-libs"`); `tesseract-data-eng` no longer DEPENDS on
+  `tesseract` and always curls + verifies its traineddata hashes.
+  `build-packages.sh` propagates ordering failures (temp file + exit
+  status), aborts on empty closure/zero built, and skips NO_FETCH stubs in
+  the implicit default build (explicit stub requests still hit FENCE).
+  `clean-repo.sh` refuses to prune on failed/empty closure or
+  `OMNIOS_BUILD_COUNT=0`. `_stub_shape` normalises `declare -f` whitespace.
+  Fixture: `packages/test-fences.sh` / `make test-fences`.
+- Known hazard: the converted `gcc` package's
+  `include-fixed/pthread.h` is stale vs base glibc 2.44 (C++ `std::mutex`
+  fails with `PTHREAD_COND_INITIALIZER` mismatch). Live header was
+  refreshed from `/usr/include/pthread.h` (backup `.bak-20270101`);
+  `mesa.recipe` and `wf-recorder.recipe` force-include
+  `/usr/include/pthread.h` so clean builds work regardless.
+- Lock fallback on fresh installs: `swaylock` is in
+  `omnios-magikos-config` + `meta-magikos` DEPENDS, and PATH is exported
+  in the sway lock binding, autostart theme-seed, `swayidle-start` and
+  `magikos-system-lock`. `omnios-magikos-config` no longer pulls
+  `nvidia`/`nvidia-utils` (the installer TUI handles NVIDIA hardware).
+- Capture: `ffmpeg.recipe` gained `--enable-zlib --enable-libwebp` (png +
+  libwebp encoders); `wf-recorder.recipe` DEPENDS += `libdrm mesa`; the
+  capture fallback no longer passes the resolution width as wf-recorder
+  `-r` framerate; `tools/install-omni-tuning.sh` now sources its units
+  and helpers from `../rootfs-overlay/`; README Ventoy/iris/layout notes
+  updated.
+- Still open (unchanged): generation-upgrade desktop proof, NO_FETCH
+  stub payloads only in canonical, clean-room iris build against LLVM 19
+  + Intel verification, MOK rotation.

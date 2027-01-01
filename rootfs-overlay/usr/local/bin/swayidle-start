@@ -5,4 +5,5 @@ pkill -x swayidle 2>/dev/null; sleep 0.2
 # (/etc/pam.d/magikos-lock-password); see rootfs-overlay/etc/pam.d/
 # in the OmniOS repo. stay-awake indicator still suppresses idle lock.
 export MAGIKOS_PATH=/usr/share/magikos
+export PATH="$MAGIKOS_PATH/bin:$PATH"
 exec swayidle -w timeout 600 'sh -c "test -f ~/.local/state/magikos/indicators/stay-awake || magikos-system-lock"' timeout 660 'swaymsg "output * power toggle"' before-sleep 'magikos-system-lock'

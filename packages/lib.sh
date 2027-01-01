@@ -135,7 +135,10 @@ _stub_shape() { # _stub_shape: true when this recipe is a provenance stub
   local _body=""
   declare -F build >/dev/null 2>&1 && _body=$(declare -f build)
   [[ -z $_body ]] && return 0
-  [[ $_body =~ \{\ *:\ *\} ]] || [[ $_body =~ \{\ *true\ *\} ]]
+  # declare -f prints the body across lines; normalise whitespace before
+  # checking for the no-op bodies (`:`, `true`).
+  _body=$(printf '%s' "$_body" | tr -d '[:space:]')
+  [[ $_body == *'{:}'* || $_body == *'{true}'* ]]
 }
 stub_fence() { # stub_fence <pkgname>: pre-build fence (shape only)
   # Called in run_build before build() runs: refuses provenance stubs

@@ -11,7 +11,8 @@ HERE="$(cd -- "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$REPO" "$SOURCES"
 # Default build order: every recipe, ordered by its DEPENDS. Keeping the
 # historical order as the tie-breaker avoids unnecessary rebuild churn.
-mapfile -t ALL < <(python3 - "$HERE/recipes" <<'PY'
+ORDER_FILE=$(mktemp)
+if ! python3 - "$HERE/recipes" >"$ORDER_FILE" <<'PY'
 import os, re, sys
 recipes = sys.argv[1]
 legacy = """wayland-protocols wayland pixman libpciaccess libdrm
@@ -108,15 +109,27 @@ if _stubs:
     print('STUBS_IN_CLOSURE: ' + ' '.join(_stubs), file=sys.stderr)
 print("\n".join(order))
 PY
-)
+then
+  rm -f "$ORDER_FILE"
+  echo "ERROR: recipe dependency ordering failed; refusing to build" >&2
+  exit 1
+fi
+mapfile -t ALL < <(grep -v '^[[:space:]]*$' "$ORDER_FILE")
+rm -f "$ORDER_FILE"
+if (( ${#ALL[@]} == 0 )); then
+  echo "ERROR: recipe dependency ordering produced no packages; refusing to build" >&2
+  exit 1
+fi
 if [[ ${1:-} == --list ]]; then
   printf '%s\n' "${ALL[@]}"
   exit 0
 fi
 names=("$@")
+explicit_request=0
 if [[ ${#names[@]} -eq 0 ]]; then
   names=("${ALL[@]}")
 else
+  explicit_request=1
   # Warn when an explicit experimental recipe is requested.
   for n in "${names[@]}"; do
     r="$HERE/recipes/$n.recipe"
@@ -165,6 +178,7 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
     ln -sfn /proc/self/fd/1 "$OMNIOS_BUILD_CHROOT/dev/stdout"
     ln -sfn /proc/self/fd/2 "$OMNIOS_BUILD_CHROOT/dev/stderr"
   fi
+  built=0
   for n in "${names[@]}"; do
     if [[ ${ALLOW_STUB_PACK:-0} != 1 ]] && grep -q '^NO_FETCH=1' "$HERE/recipes/$n.recipe" 2>/dev/null && grep -qE '^build\(\) \{ :; \}' "$HERE/recipes/$n.recipe" 2>/dev/null; then
       echo "==> dogfood: skipping NO_FETCH stub $n (canonical converted artifact)" >&2
@@ -177,27 +191,42 @@ if [[ -n ${OMNIOS_BUILD_CHROOT:-} ]]; then
       bash /tmp/omnios-packages/build-packages.sh "$n" || { echo "BUILD FAILED (chroot): $n" >&2; exit 1; }
     chroot "$OMNIOS_BUILD_CHROOT" /usr/bin/omni install --yes --force "$n" \
       || { echo "INSTALL FAILED (chroot): $n" >&2; exit 1; }
+    built=$((built + 1))
   done
   mkdir -p "$REPO"; cp -a "$OMNIOS_BUILD_CHROOT/tmp/omnios-packages/repo"/. "$REPO/" 2>/dev/null || true
+  if (( built == 0 )); then
+    echo "ERROR: dogfood build produced no packages" >&2
+    exit 1
+  fi
   # The chroot's /tmp/omnios-packages/repo accumulates old .omni files across
   # runs; pruning here stops dogfood from resurrecting recipes we removed.
-  "$HERE/clean-repo.sh"
+  OMNIOS_BUILD_COUNT=$built "$HERE/clean-repo.sh"
   # No TOFU copy-back: hashes first observed inside a chroot build are NOT
   # merged into the checked-in baseline. The baseline is reviewed by hand;
   # fetch_source fails closed for unpinned files and prints the observed
   # hash for a human to review and pin in packages/SHA256SUMS.
   index_repo; exit 0
 fi
+built=0
 for n in "${names[@]}"; do
   r="$HERE/recipes/$n.recipe"
   [[ -f $r ]] || { echo "no recipe: $n ($r)" >&2; exit 1; }
+  if [[ $explicit_request == 0 ]] && grep -q '^NO_FETCH=1' "$r" && grep -qE '^build\(\) \{ :; \}' "$r"; then
+    echo "==> skipping NO_FETCH stub $n (canonical converted artifact)" >&2
+    continue
+  fi
   if [[ ${ALLOW_STUB_PACK:-0} != 1 ]] && grep -q '^NO_FETCH=1' "$r" && grep -qE '^build\(\) \{ :; \}' "$r"; then
     echo "FENCE: refusing to build NO_FETCH stub $n (converted artifact lives in the canonical repo)" >&2
     echo "       set ALLOW_STUB_PACK=1 to pack a provenance stub deliberately." >&2
     exit 1
   fi
   run_build "$r"
+  built=$((built + 1))
 done
+if (( built == 0 )); then
+  echo "ERROR: build produced no packages" >&2
+  exit 1
+fi
 index_repo
-echo "==> done: ${#names[@]} recipe(s), repo at $REPO"
-"$HERE/clean-repo.sh"
+echo "==> done: $built recipe(s), repo at $REPO"
+OMNIOS_BUILD_COUNT=$built "$HERE/clean-repo.sh"

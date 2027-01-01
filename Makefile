@@ -2,7 +2,7 @@ SHELL := /bin/bash
 VERSION := $(shell cat version)
 CORE_TOOLS := gcc g++ make curl git tar xz zstd python3 meson ninja cmake xorriso mksquashfs mkfs.vfat mcopy
 OPT_TOOLS := cargo zig qemu-system-x86_64
-.PHONY: check-host download lfs-toolchain lfs-base lfs-kernel packages clean-repo release-manifest publish-repo dogfood base-squashfs iso test-vm validate clean
+.PHONY: check-host download lfs-toolchain lfs-base lfs-kernel packages clean-repo test-fences release-manifest publish-repo dogfood base-squashfs iso test-vm validate clean
 check-host:
 	@failed=0; \
 	for c in $(CORE_TOOLS); do \
@@ -26,6 +26,8 @@ packages:
 	$(if $(DESKTOP),./packages/build-desktop.sh $(DESKTOP),)
 clean-repo:
 	./packages/clean-repo.sh
+test-fences:
+	./packages/test-fences.sh
 # Build/sign index.txt + manifest.json (creates the release key pair once).
 release-manifest:
 	./tools/make-release-manifest.py
@@ -48,7 +50,7 @@ test-vm:
 	qemu-system-x86_64 -m 4096 -smp 4 -cdrom iso/release/omnios-$(VERSION)-x86_64.iso \
 	  -drive file=work/test-disk.img,if=virtio,format=raw,size=32G -boot d -enable-kvm -vga virtio
 validate:
-	bash -n lfs/*.sh packages/*.sh iso/*.sh tools/publish-repo.sh
+	bash -n lfs/*.sh packages/*.sh iso/*.sh tools/publish-repo.sh tools/install-omni-tuning.sh
 	python3 -m py_compile tools/make-release-manifest.py
 	@echo "validate OK"
 # Keep work/keys (release signing private key - never recreated casually;
