@@ -1094,3 +1094,54 @@ history scrub remains the owner's call.
   kernel-cachyos is not installed and not in the upgrade set". The
   manifest now records `kernel-cachyos-rc` (version from its own
   `.PKGINFO`) here.
+
+## 37. 2027-01-01 — generation 27/28 published + generation upgrade exercised live
+
+- Published canonical generation 27 (commit `a6be0de`, manifest sha256
+  `d9e455eaa27800e9ade40c00a358731b91080dbfb967d8d6cd648c44a3b4d80f`,
+  812 packages, kernel `kernel-cachyos-rc 7.4.rc5-2`) with the rebuilt
+  payloads, source-built virt-manager 5.1.0, unibilium/python3-libxml2,
+  newer iso-codes/freecode-desktop and the 22 missing dependency
+  packages listed in `install`. All 30 payload assets plus signed
+  index/manifest were uploaded manifest-last; published hashes match
+  `work/canonical-repo`.
+- Generation upgrade exercised on the desktop:
+  - Chain refusal: at gen24, `omni upgrade --manifest --plan` refused
+    `manifest generation 27 follows generation 26, but this system is
+    at generation 24` (rc=1).
+  - Adopt: backed up the installer marker to
+    `/etc/omni/generation.json.gen24.bak`, removed it, ran
+    `omni upgrade --adopt` (generation 0, commit `adopted`).
+    OmniPM 0.57.7's adopt only looks for `linux-omnios` /
+    `linux-cachyos` / `linux-cachyos-rc` / `linux`, so it fell back to
+    the uname label `7.4.0-rc5-2-cachyos-rc`; corrected the adopted
+    kernel field to the package version `7.4.rc5-2` so the manifest
+    kernel comparison is not a false downgrade. OmniPM should learn
+    `kernel-cachyos{,-rc}` in adopt.
+  - Plan/apply: `omni upgrade --manifest --plan` showed 3 upgrades
+    (neovim 0.11.3 -> 0.13.0-1.1, nftables 1.1.1 -> 1:1.1.7-3.1,
+    nvidia-utils 620.85.02-1 -> 620.85.02-2) and 22 new packages;
+    `pkexec omni upgrade --manifest -y` succeeded (rc=0, generation 27,
+    backup `/var/lib/omni/upgrade-backups/gen-0-20270101103736`).
+- Regression found and fixed immediately: converted nftables
+  1:1.1.7-3.1 requires `LIBNFTNL_19`, but live libnftnl 1.2.8 lacked
+  it (`nft: /usr/lib/libnftnl.so.11: version 'LIBNFTNL_19' not found`).
+  Converted Arch `libnftnl-1.3.2-1.1.omni` (libnftnl.so.11.8.0 has
+  LIBNFTNL_19), replaced canonical 1.2.8, published generation 28
+  (prev 27, manifest sha256
+  `4752042b6c768bc7967bf57938dc5f6c0fb527bdb72a00b88e9ca2f9f9a6edb9`)
+  and applied it live (`pkexec omni upgrade --manifest -y`, rc=0,
+  generation 28, backup `gen-27-20270101103910`). `nft --version` and
+  `pkexec nft list tables` work again.
+- Tamper/replay refusal proven: a tampered copy of manifest.json
+  (nvidia-utils sha256 zeroed) served over local HTTPS with the real
+  signature gave `omni: manifest.json signature verification failed`
+  (rc=1); re-running `omni upgrade --manifest --plan` at gen28 gave
+  `refusing to re-apply generation 28` (rc=1). Live desktop checks:
+  sway 1.12 responding, nvim 0.13.0, virt-manager 5.1.0, `omni update
+  --plan` only blocks qemu (missing qemu-audio-{alsa,dbus,jack}).
+- Not done: reboot after generation apply (desktop proof still lacks
+  the reboot step), ISO hash recording, NO_FETCH stubs now 486/670
+  (clean clone still needs canonical payloads), clean-room iris
+  (no clang 19 recipe chain; this desktop has only AMD GPUs, no Intel
+  hardware to verify iris/ANV), MOK rotation (owner action).

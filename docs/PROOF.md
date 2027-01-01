@@ -563,3 +563,25 @@
 - **Clean-room iris:** still blocked on a clang 19 + spirv-llvm-
   translator (LLVM 19) + libclc 19 recipe chain; the prior build used
   staged `/tmp/opencode/rootfs-clc` artifacts that no longer exist.
+
+## 2027-01-01 (later) — generation 27/28 applied on desktop; reboot pending
+
+- Published generation 27 (commit `a6be0de`, manifest sha256
+  `d9e455eaa27800e9ade40c00a358731b91080dbfb967d8d6cd648c44a3b4d80f`)
+  and generation 28 (prev 27, manifest sha256
+  `4752042b6c768bc7967bf57938dc5f6c0fb527bdb72a00b88e9ca2f9f9a6edb9`,
+  libnftnl 1.3.2 fix) to the signed `repo` release.
+- Live proof steps actually run: chain refusal at gen24 (rc=1);
+  adopt after backing up the gen24 marker to
+  `/etc/omni/generation.json.gen24.bak` (gen0 baseline, adopted kernel
+  label corrected from uname release to `7.4.rc5-2` because OmniPM
+  0.57.7 adopt ignores `kernel-cachyos-rc`); `omni upgrade --manifest
+  --plan`; `pkexec omni upgrade --manifest -y` applied gen27 (3
+  upgrades + 22 installs, rc=0) then gen28 (libnftnl, rc=0); tampered
+  manifest signature refused (`manifest.json signature verification
+  failed`, rc=1); replay of gen28 refused (rc=1).
+- **Reboot NOT yet performed**, and no ISO hash recorded, so the full
+  "adopt -> plan -> apply -> reboot -> tamper refused bound to commit
+  + ISO hash" desktop proof is still incomplete until a reboot is
+  verified. Generation marker currently records gen28, previous 27,
+  commit `a6be0de`, kernel `7.4.rc5-2`.
