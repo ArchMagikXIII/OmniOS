@@ -1,0 +1,82 @@
+PKGNAME=peazip
+PKGVER=11.5.0
+PKGDESC="PeaZip archive manager (portable Qt6 build, /opt/peazip)"
+# Upstream portable Qt6 tarball (peazip/PeaZip on GitHub) ships
+# libQt6Pas.so with the GUI binary, installed to /opt/peazip.
+SOURCE_URL="https://github.com/peazip/PeaZip/releases/download/$PKGVER/peazip_portable-$PKGVER.LINUX.Qt6.x86_64.tar.gz"
+SOURCE_FILE="peazip_portable-$PKGVER.LINUX.Qt6.x86_64.tar.gz"
+SHA256="e7af230edb3fc9630930fac3f4c8c717ef00da9cce4ed54ba93215fa72f8e947"
+DEPENDS="qt6-base qt6-wayland libglvnd libxkbcommon libxkbcommon-x11 libx11 libxcb mesa"
+build() {
+  mkdir -p "$DESTDIR/opt/peazip" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/doc/peazip" "$DESTDIR/usr/share/licenses/peazip" \
+           "$DESTDIR/usr/share/icons/hicolor/256x256/apps"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/peazip/"
+  chmod 755 "$DESTDIR/opt/peazip/peazip" "$DESTDIR/opt/peazip/pea"
+  if command -v strip >/dev/null 2>&1; then
+    strip --strip-unneeded "$DESTDIR/opt/peazip/peazip" "$DESTDIR/opt/peazip/pea" || true
+  fi
+  for b in peazip pea; do
+    printf '#!/bin/sh\nexport LD_LIBRARY_PATH=/opt/peazip${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\nexec /opt/peazip/%s "$@"\n' "$b" > "$DESTDIR/usr/bin/$b"
+    chmod 755 "$DESTDIR/usr/bin/$b"
+  done
+  for icon in peazip peazip_add peazip_extract; do
+    install -Dm644 "$SRCDIR/res/share/icons/$icon.png" \
+      "$DESTDIR/usr/share/icons/hicolor/256x256/apps/$icon.png"
+  done
+  install -Dm644 "$SRCDIR/res/share/copying/copying.txt" "$DESTDIR/usr/share/licenses/peazip/copying.txt"
+  install -Dm644 "$SRCDIR/readme_Linux.txt" "$DESTDIR/usr/share/doc/peazip/readme_Linux.txt"
+  cat > "$DESTDIR/usr/share/applications/peazip.desktop" <<'EOF'
+[Desktop Entry]
+Name=PeaZip
+Comment=PeaZip archive manager
+Exec=peazip %F
+TryExec=peazip
+Icon=peazip
+Type=Application
+Terminal=false
+Categories=Utility;Archiving;Compression;
+Keywords=zip;rar;tar;compress;extract;unpack;
+MimeType=application/bzip2;application/gzip;application/vnd.android.package-archive;application/vnd.ms-cab-compressed;application/vnd.debian.binary-package;application/x-7z-compressed;application/x-7z-compressed-tar;application/x-ace;application/x-alz;application/x-ar;application/x-archive;application/x-arj;application/x-brotli;application/x-bzip-brotli-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-bzip1;application/x-bzip1-compressed-tar;application/x-cabinet;application/x-cd-image;application/x-compress;application/x-compressed-tar;application/x-cpio;application/x-chrome-extension;application/x-deb;application/x-ear;application/x-ms-dos-executable;application/x-gtar;application/x-gzip;application/x-gzpostscript;application/x-java-archive;application/x-lha;application/x-lhz;application/x-lrzip;application/x-lrzip-compressed-tar;application/x-lz4;application/x-lzip;application/x-lzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;application/x-lzop;application/x-lz4-compressed-tar;application/x-ms-wim;application/x-rar;application/x-rar-compressed;application/x-rpm;application/x-source-rpm;application/x-rzip;application/x-rzip-compressed-tar;application/x-tar;application/x-tarz;application/x-tzo;application/x-stuffit;application/x-war;application/x-xar;application/x-xz;application/x-xz-compressed-tar;application/x-zip;application/x-zip-compressed;application/x-zstd-compressed-tar;application/x-zoo;application/zip;application/zstd;
+Actions=add;extract;extracthere;extractheresmart;
+
+[Desktop Action add]
+Name=PeaZip, add to archive
+Exec=peazip -add2archive %F
+Icon=peazip_add
+
+[Desktop Action extract]
+Name=PeaZip, extract archive(s)
+Exec=peazip -ext2main %F
+Icon=peazip_extract
+
+[Desktop Action extracthere]
+Name=PeaZip, extract here
+Exec=peazip -ext2here %F
+Icon=peazip_extract
+
+[Desktop Action extractheresmart]
+Name=PeaZip, extract here (smart new folder)
+Exec=peazip -ext2folder %F
+Icon=peazip_extract
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/io.github.peazip.PeaZip.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.peazip.PeaZip</id>
+  <launchable type="desktop-id">peazip.desktop</launchable>
+  <name>PeaZip</name>
+  <summary>Free file archiver utility</summary>
+  <developer id="io.github.peazip">
+    <name>Giorgio Tani</name>
+  </developer>
+  <url type="homepage">https://peazip.github.io/</url>
+  <metadata_license>FTL</metadata_license>
+  <project_license>LGPL-3.0-only</project_license>
+  <description>
+    <p>PeaZip is a cross-platform archive manager supporting 7z, RAR, ZIP, TAR, Brotli, Zstandard and many other formats.</p>
+  </description>
+</component>
+EOF
+}

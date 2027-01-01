@@ -1,0 +1,55 @@
+PKGNAME=obsidian
+PKGVER=1.16.2
+PKGDESC="Obsidian Markdown knowledge base (Electron, /opt/obsidian)"
+# Official Linux tarball release (obsidianmd/obsidian-releases):
+# Electron app tree installed to /opt/obsidian, same shape as etcher.
+SOURCE_URL="https://github.com/obsidianmd/obsidian-releases/releases/download/v$PKGVER/obsidian-$PKGVER.tar.gz"
+SOURCE_FILE="obsidian-$PKGVER.tar.gz"
+SHA256="22c9fb2747ce7c960e030087cc3d6fc2a1e4402a09fdb82ec131485a348527bd"
+DEPENDS="mesa libdrm nss nspr alsa-lib at-spi2-core cups gtk3 libx11 libxcomposite libxdamage libxext libxfixes libxrandr libxkbcommon libxcb"
+build() {
+  mkdir -p "$DESTDIR/opt/obsidian" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/metainfo" \
+           "$DESTDIR/usr/share/licenses/obsidian" \
+           "$DESTDIR/usr/share/icons/hicolor/512x512/apps"
+  cp -a "$SRCDIR"/. "$DESTDIR/opt/obsidian/"
+  chmod 755 "$DESTDIR/opt/obsidian/obsidian" "$DESTDIR/opt/obsidian/obsidian-cli" \
+            "$DESTDIR/opt/obsidian/chrome_crashpad_handler" 2>/dev/null || true
+  chmod 4755 "$DESTDIR/opt/obsidian/chrome-sandbox"
+  for b in obsidian obsidian-cli; do
+    printf '#!/bin/sh\nexec /opt/obsidian/%s "$@"\n' "$b" > "$DESTDIR/usr/bin/$b"
+    chmod 755 "$DESTDIR/usr/bin/$b"
+  done
+  install -Dm644 "$SRCDIR/resources/icon.png" \
+    "$DESTDIR/usr/share/icons/hicolor/512x512/apps/md.obsidian.Obsidian.png"
+  install -Dm644 "$SRCDIR/LICENSE.electron.txt" "$DESTDIR/usr/share/licenses/obsidian/LICENSE.electron.txt"
+  install -Dm644 "$SRCDIR/LICENSES.chromium.html" "$DESTDIR/usr/share/licenses/obsidian/LICENSES.chromium.html"
+  cat > "$DESTDIR/usr/share/applications/md.obsidian.Obsidian.desktop" <<'EOF'
+[Desktop Entry]
+Name=Obsidian
+Exec=/usr/bin/obsidian %U
+Terminal=false
+Type=Application
+Icon=md.obsidian.Obsidian
+StartupWMClass=md.obsidian.Obsidian
+Comment=Markdown-based knowledge base
+MimeType=application/pdf;text/markdown;application/x-obsidian-canvas;application/x-obsidian-base;x-scheme-handler/obsidian;
+Categories=Office;
+EOF
+  cat > "$DESTDIR/usr/share/metainfo/md.obsidian.Obsidian.metainfo.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>md.obsidian.Obsidian</id>
+  <launchable type="desktop-id">md.obsidian.Obsidian.desktop</launchable>
+  <name>Obsidian</name>
+  <summary>Markdown-based knowledge base</summary>
+  <developer_name>Obsidian</developer_name>
+  <url type="homepage">https://obsidian.md/</url>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://obsidian.md/eula</project_license>
+  <description>
+    <p>Obsidian is a knowledge base that works on top of a local folder of plain text Markdown files, with links, graph view, plugins and themes.</p>
+  </description>
+</component>
+EOF
+}

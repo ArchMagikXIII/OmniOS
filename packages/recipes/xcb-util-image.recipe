@@ -1,0 +1,8 @@
+PKGNAME=xcb-util-image
+PKGVER=0.4.1
+PKGDESC="XCB image library (xcb-image)"
+SOURCE_URL="https://xcb.freedesktop.org/dist/xcb-util-image-$PKGVER.tar.xz"
+SOURCE_FILE="xcb-util-image-$PKGVER.tar.xz"
+SHA256="ccad8ee5dadb1271fd4727ad14d9bd77a64e505608766c4e98267d9aede40d3d"
+DEPENDS="libxcb libxcb-util"
+build() { ./configure --prefix=/usr --libdir=/usr/lib64 && make && make install DESTDIR="$DESTDIR"; }
