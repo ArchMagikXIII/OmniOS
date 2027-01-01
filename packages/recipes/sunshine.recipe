@@ -7,7 +7,7 @@ PKGDESC="Self-hosted game stream host for Moonlight (AppImage repack, /opt/sunsh
 SOURCE_URL="https://github.com/LizardByte/Sunshine/releases/download/v$PKGVER/Sunshine_${PKGVER}_x86_64.AppImage"
 SOURCE_FILE="Sunshine_${PKGVER}_x86_64.AppImage"
 SHA256="6f80297a853bcf8cda114ff131b5c0a8c9a4d96a2a9c3dee1f04c39c54206846"
-DEPENDS="glibc gcc mesa libdrm libglvnd libx11 libsm libice libxkbcommon libxkbcommon-x11"
+DEPENDS="glibc gcc mesa libdrm libglvnd libx11 libxcb libxext libsm libice libxkbcommon libxkbcommon-x11 wayland pipewire libxtst fontconfig freetype harfbuzz libgpg-error zlib"
 build() {
   chmod 755 "$SOURCE_FILE"
   rm -rf squashfs-root

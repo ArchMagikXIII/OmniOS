@@ -1,6 +1,8 @@
 PKGNAME=easyeffects
 PKGVER=8.4.0
 PKGDESC="Audio effects for PipeWire applications (Qt6/Kirigami UI)"
+# EXPERIMENTAL: source build is blocked on missing KF6/audio dependency recipes.
+EXPERIMENTAL=1
 SOURCE_URL="https://github.com/wwmm/easyeffects/archive/refs/tags/v$PKGVER.tar.gz"
 SOURCE_FILE="easyeffects-$PKGVER.tar.gz"
 SHA256="453ae4c29f324fb779dca2a78ad7e717fda264ff6aa9aa5ccfe866c28d798b11"

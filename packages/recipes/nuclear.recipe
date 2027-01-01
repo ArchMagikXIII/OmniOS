@@ -2,11 +2,12 @@ PKGNAME=nuclear
 PKGVER=1.59.1
 PKGDESC="Music streaming player (Tauri)"
 # Official AppImage; self-contained AppDir bundles WebKitGTK/GStreamer so
-# it does not need OmniOS webkit2gtk-4.1 or gstreamer plugin recipes.
+# it does not need OmniOS webkit2gtk-4.1 or gstreamer plugin recipes, but
+# still links the system X11/GL/font stack.
 SOURCE_URL="https://github.com/nukeop/nuclear/releases/download/player%40$PKGVER/Nuclear_${PKGVER}_amd64.AppImage"
 SOURCE_FILE="Nuclear_${PKGVER}_amd64.AppImage"
 SHA256="730049bf992260a78060af7551442cf3d6dbd45be57085e268c5b46ea60116ef"
-DEPENDS=""
+DEPENDS="glibc gcc zlib wayland libdrm mesa libglvnd fontconfig freetype harfbuzz fribidi libx11 libxcb libgpg-error"
 build() {
   chmod 755 "Nuclear_${PKGVER}_amd64.AppImage"
   "./Nuclear_${PKGVER}_amd64.AppImage" --appimage-extract >/dev/null

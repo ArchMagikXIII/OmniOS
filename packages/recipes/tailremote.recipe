@@ -6,7 +6,13 @@ SOURCE_FILE="tailremote-$PKGVER.tar.gz"
 SHA256="8d630163fe8e95437c0faca1af1fde88282b75233153b10692e48786f7300d89"
 DEPENDS="wayland wayland-protocols libdrm openssl pam pipewire systemd libei libxkbcommon curl wl-clipboard x264"
 build() {
+  # Upstream enables LTO in Release; point CMake at GCC's plugin-aware
+  # ar/ranlib so static archives are usable by the LTO link.
+  local ar ranlib
+  ar=$(command -v gcc-ar || command -v ar)
+  ranlib=$(command -v gcc-ranlib || command -v ranlib)
   cmake -S linux -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_AR="$ar" -DCMAKE_RANLIB="$ranlib" \
     -DTAILREMOTE_VERSION="$PKGVER" -DBUILD_TESTING=OFF
   cmake --build build
   install -Dm755 build/tailremote "$DESTDIR/usr/bin/tailremote"

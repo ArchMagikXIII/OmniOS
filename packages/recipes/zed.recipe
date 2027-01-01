@@ -8,19 +8,22 @@ SOURCE_FILE="zed-linux-x86_64-$PKGVER.tar.gz"
 SHA256="6faf1458d6b77315b9db8d1e5d2ce8d38bf0b0ed31b70d546abc040760da3eba"
 DEPENDS="alsa-lib glib libxkbcommon libxkbcommon-x11 wayland libx11 libxcb mesa libglvnd vulkan-icd-loader"
 build() {
-  mkdir -p "$DESTDIR/usr/lib/zed" "$DESTDIR/usr/bin" \
+  # unpack_source strips the archive's single zed.app/ top directory.
+  local app="$SRCDIR/zed.app"
+  [[ -d $app ]] || app="$SRCDIR"
+  mkdir -p "$DESTDIR/usr/lib/zed/zed.app" "$DESTDIR/usr/bin" \
     "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor" \
     "$DESTDIR/usr/share/licenses/zed"
-  cp -a zed.app "$DESTDIR/usr/lib/zed/"
+  cp -a "$app"/. "$DESTDIR/usr/lib/zed/zed.app/"
   ln -sfn ../lib/zed/zed.app/bin/zed "$DESTDIR/usr/bin/zed"
   # MagikOS default-editor helper and desktop conventions expect zeditor.
   ln -sfn zed "$DESTDIR/usr/bin/zeditor"
-  install -Dm644 zed.app/licenses.md "$DESTDIR/usr/share/licenses/zed/licenses.md"
-  install -Dm644 zed.app/share/applications/dev.zed.Zed.desktop \
+  install -Dm644 "$app/licenses.md" "$DESTDIR/usr/share/licenses/zed/licenses.md"
+  install -Dm644 "$app/share/applications/dev.zed.Zed.desktop" \
     "$DESTDIR/usr/share/applications/dev.zed.Zed.desktop"
-  install -Dm644 zed.app/share/icons/hicolor/512x512/apps/zed.png \
+  install -Dm644 "$app/share/icons/hicolor/512x512/apps/zed.png" \
     "$DESTDIR/usr/share/icons/hicolor/512x512/apps/zed.png"
-  install -Dm644 zed.app/share/icons/hicolor/1024x1024/apps/zed.png \
+  install -Dm644 "$app/share/icons/hicolor/1024x1024/apps/zed.png" \
     "$DESTDIR/usr/share/icons/hicolor/1024x1024/apps/zed.png"
 }
 scriptlet() {

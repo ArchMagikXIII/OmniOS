@@ -1,6 +1,8 @@
 PKGNAME=obs-studio
 PKGVER=33.1.0
 PKGDESC="OBS Studio streaming/recording app (official Ubuntu 26.04 payload, /opt/obs-studio)"
+# EXPERIMENTAL: runtime needs FFmpeg 8/Qt 6.10 and the extra libs noted below.
+EXPERIMENTAL=1
 # Upstream ships Linux binaries only as an Ubuntu 26.04 .deb; the 33.1.0 source
 # needs FFmpeg 8.0 plus SIMDe, uthash, jansson, libva, librist, libsrt, mbedtls
 # and luajit. The .deb payload is relocatable (data/plugins found relative to

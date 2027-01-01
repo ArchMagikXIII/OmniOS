@@ -8,7 +8,7 @@ PKGDESC="KeePassXC password manager (official AppImage payload, /opt/keepassxc)"
 SOURCE_URL="https://github.com/keepassxreboot/keepassxc/releases/download/$PKGVER/KeePassXC-$PKGVER-x86_64.AppImage"
 SOURCE_FILE="KeePassXC-$PKGVER-x86_64.AppImage"
 SHA256="b52889fd627ae7a1c609b91b2526ccd5d847ec6707ac6eb634553186dee4f705"
-DEPENDS="libusb libx11 zlib wayland libglvnd mesa"
+DEPENDS="libusb libx11 libxcb libxext libxtst zlib wayland libglvnd mesa fontconfig freetype harfbuzz libgpg-error systemd"
 build() {
   chmod +x "./$SOURCE_FILE"
   ./"$SOURCE_FILE" --appimage-extract >/dev/null

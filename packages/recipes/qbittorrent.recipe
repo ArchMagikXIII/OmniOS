@@ -7,7 +7,7 @@ PKGDESC="BitTorrent client (Qt6; official AppImage repack, /opt/qbittorrent)"
 SOURCE_URL="https://github.com/qbittorrent/qBittorrent/releases/download/release-$PKGVER/qbittorrent-${PKGVER}_x86_64.AppImage"
 SOURCE_FILE="qbittorrent-${PKGVER}_x86_64.AppImage"
 SHA256="95ac2ee5c1b90a562fc240dcff1b65833ecb17e17451e4d30d192ff23f200bfd"
-DEPENDS="glibc gcc libx11 libsm libice libglvnd"
+DEPENDS="glibc gcc libx11 libxcb libsm libice libglvnd mesa fontconfig freetype harfbuzz libgpg-error zlib"
 build() {
   chmod 755 "$SOURCE_FILE"
   rm -rf squashfs-root
