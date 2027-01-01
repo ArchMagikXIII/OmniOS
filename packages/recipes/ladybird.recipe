@@ -14,9 +14,12 @@ build() {
   git -C "$VCPKG_ROOT" checkout 50148a28eff131ab790ec49383ac5d27ebb2ea59
   "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 
+  # Linux packages keep the browser under /opt/ladybird
+  # (LADYBIRD_PACKAGE_INSTALL_PREFIX); ladybird_SystemIntegration puts the
+  # /usr/bin/ladybird symlink pointing there.
   cmake -S "$SRCDIR" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_PREFIX=/opt/ladybird \
     -DCMAKE_INSTALL_LIBDIR=lib64 \
     -DBUILD_SHARED_LIBS=OFF \
     -DBUILD_TESTING=OFF \
