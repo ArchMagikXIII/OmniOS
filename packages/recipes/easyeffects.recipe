@@ -1,0 +1,35 @@
+PKGNAME=easyeffects
+PKGVER=8.4.0
+PKGDESC="Audio effects for PipeWire applications (Qt6/Kirigami UI)"
+SOURCE_URL="https://github.com/wwmm/easyeffects/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="easyeffects-$PKGVER.tar.gz"
+SHA256="453ae4c29f324fb779dca2a78ad7e717fda264ff6aa9aa5ccfe866c28d798b11"
+# Source build needs packages OmniOS does not have recipes for yet:
+# KF6 kcolorscheme/configwidgets/iconthemes/kirigami/kirigami-addons/
+# qqc2-desktop-style, qt6-graphs, breeze-icons, lilv/lv2, libebur128,
+# speexdsp, nlohmann-json, libmysofa, gsl, libbs2b, soundtouch,
+# zita-convolver, webrtc-audio-processing-2 and rnnoise (or -DENABLE_RNNOISE=OFF).
+# DEPENDS below lists only the existing recipes the build/runtime uses; add
+# the missing ones before building this recipe (upstream PKGBUILD documents
+# the full closure).
+DEPENDS="pipewire qt6-base qt6-declarative qt6-svg qt6-tools fftw boost libsndfile onetbb extra-cmake-modules kconfig kcoreaddons ki18n kwidgetsaddons"
+build() {
+  cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_RNNOISE=OFF
+  cmake --build build
+  DESTDIR="$DESTDIR" cmake --install build
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/easyeffects/LICENSE"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

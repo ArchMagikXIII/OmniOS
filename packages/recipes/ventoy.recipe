@@ -1,0 +1,51 @@
+PKGNAME=ventoy
+PKGVER=1.1.19
+PKGDESC="Bootable USB tool for ISO images (Ventoy2Disk, GUI, web UI)"
+# Official Linux release archive (scripts + prebuilt tools); installs to
+# /opt/ventoy because Ventoy2Disk.sh and VentoyGUI resolve tools relative
+# to the payload directory and need it writable for root at install time.
+SOURCE_URL="https://github.com/ventoy/Ventoy/releases/download/v$PKGVER/ventoy-$PKGVER-linux.tar.gz"
+SOURCE_FILE="ventoy-$PKGVER-linux.tar.gz"
+SHA256="7eaa775fc5ecaef75ee81b5f0e98c976560db8e1d4032190ea8d70144da1e4a9"
+DEPENDS="gtk3 parted dosfstools util-linux"
+build() {
+  local src="$SRCDIR/ventoy-$PKGVER"
+  [[ -d $src ]] || src="$SRCDIR"
+  mkdir -p "$DESTDIR/opt/ventoy" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" \
+           "$DESTDIR/usr/share/icons/hicolor/128x128/apps" \
+           "$DESTDIR/usr/share/licenses/ventoy"
+  cp -a "$src"/. "$DESTDIR/opt/ventoy/"
+  chmod 755 "$DESTDIR/opt/ventoy"/Ventoy*.sh \
+            "$DESTDIR/opt/ventoy"/VentoyGUI.x86_64 \
+            "$DESTDIR/opt/ventoy"/CreatePersistentImg.sh \
+            "$DESTDIR/opt/ventoy"/ExtendPersistentImg.sh
+  chmod 755 "$DESTDIR/opt/ventoy"/tool/*/* 2>/dev/null || true
+  for pair in \
+      "ventoy:Ventoy2Disk.sh" \
+      "ventoygui:VentoyGUI.x86_64" \
+      "ventoy-web:VentoyWeb.sh" \
+      "ventoy-plugson:VentoyPlugson.sh" \
+      "ventoy-vlnk:VentoyVlnk.sh"; do
+    name=${pair%%:*} bin=${pair#*:}
+    printf '#!/bin/sh\ncd /opt/ventoy || exit 1\nexec ./%s "$@"\n' "$bin" \
+      > "$DESTDIR/usr/bin/$name"
+    chmod 755 "$DESTDIR/usr/bin/$name"
+  done
+  cat > "$DESTDIR/usr/share/applications/ventoy-gui.desktop" <<'EOF'
+[Desktop Entry]
+Name=Ventoy
+Comment=Create bootable USB drives with Ventoy
+Exec=/usr/bin/ventoygui
+Icon=ventoy
+Terminal=false
+Type=Application
+Categories=Utility;System;
+EOF
+  install -Dm644 "$src/WebUI/static/img/VentoyLogo.png" \
+    "$DESTDIR/usr/share/icons/hicolor/128x128/apps/ventoy.png"
+  # The release archive ships no license text; pin the tag's COPYING.
+  curl -fL --retry 3 -o "$DESTDIR/usr/share/licenses/ventoy/COPYING" \
+    https://raw.githubusercontent.com/ventoy/Ventoy/v$PKGVER/COPYING
+  echo "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986  $DESTDIR/usr/share/licenses/ventoy/COPYING" | sha256sum -c --quiet
+}

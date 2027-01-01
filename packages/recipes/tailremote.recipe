@@ -1,0 +1,25 @@
+PKGNAME=tailremote
+PKGVER=2.6.1
+PKGDESC="Wayland remote desktop host over Tailscale"
+SOURCE_URL="https://github.com/LewisOrton/tailremote/archive/refs/tags/v$PKGVER.tar.gz"
+SOURCE_FILE="tailremote-$PKGVER.tar.gz"
+SHA256="8d630163fe8e95437c0faca1af1fde88282b75233153b10692e48786f7300d89"
+DEPENDS="wayland wayland-protocols libdrm openssl pam pipewire systemd libei libxkbcommon curl wl-clipboard x264"
+build() {
+  cmake -S linux -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DTAILREMOTE_VERSION="$PKGVER" -DBUILD_TESTING=OFF
+  cmake --build build
+  install -Dm755 build/tailremote "$DESTDIR/usr/bin/tailremote"
+  install -Dm644 linux/packaging/tailremote-host.service \
+    "$DESTDIR/usr/lib/systemd/user/tailremote-host.service"
+  install -Dm755 linux/packaging/waybar-tailremote.sh \
+    "$DESTDIR/usr/share/tailremote/waybar-tailremote.sh"
+  install -Dm644 linux/packaging/tailremote.desktop \
+    "$DESTDIR/usr/share/applications/tailremote.desktop"
+  install -dm755 "$DESTDIR/usr/share/tailremote/web"
+  cp -a web/. "$DESTDIR/usr/share/tailremote/web/"
+  python3 scripts/minify-web.py --no-esbuild "$DESTDIR/usr/share/tailremote/web"
+  install -Dm644 web/icon.svg \
+    "$DESTDIR/usr/share/icons/hicolor/scalable/apps/tailremote.svg"
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/tailremote/LICENSE"
+}

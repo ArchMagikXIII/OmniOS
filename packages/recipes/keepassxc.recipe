@@ -1,0 +1,50 @@
+PKGNAME=keepassxc
+PKGVER=2.8.0
+PKGDESC="KeePassXC password manager (official AppImage payload, /opt/keepassxc)"
+# KeePassXC 2.8.0 source needs Botan, minizip, pcsc-lite and keyutils, none of
+# which are repo recipes; upstream's official x86_64 AppImage bundles Qt6,
+# Botan and the other libraries. Only libusb, libX11, zlib, wayland and the
+# GL stack are taken from the system.
+SOURCE_URL="https://github.com/keepassxreboot/keepassxc/releases/download/$PKGVER/KeePassXC-$PKGVER-x86_64.AppImage"
+SOURCE_FILE="KeePassXC-$PKGVER-x86_64.AppImage"
+SHA256="b52889fd627ae7a1c609b91b2526ccd5d847ec6707ac6eb634553186dee4f705"
+DEPENDS="libusb libx11 zlib wayland libglvnd mesa"
+build() {
+  chmod +x "./$SOURCE_FILE"
+  ./"$SOURCE_FILE" --appimage-extract >/dev/null
+  local root="$SRCDIR/squashfs-root"
+  mkdir -p "$DESTDIR/opt/keepassxc" "$DESTDIR/usr/bin"
+  cp -a "$root"/. "$DESTDIR/opt/keepassxc/"
+  for b in keepassxc keepassxc-cli keepassxc-proxy; do
+    printf '#!/bin/sh\nexec /opt/keepassxc/usr/bin/%s "$@"\n' "$b" > "$DESTDIR/usr/bin/$b"
+    chmod 755 "$DESTDIR/usr/bin/$b"
+  done
+  install -Dm644 "$root/usr/share/applications/org.keepassxc.KeePassXC.desktop" \
+    "$DESTDIR/usr/share/applications/org.keepassxc.KeePassXC.desktop"
+  mkdir -p "$DESTDIR/usr/share/icons"
+  cp -a "$root/usr/share/icons/hicolor" "$DESTDIR/usr/share/icons/"
+  install -Dm644 "$root/usr/share/metainfo/org.keepassxc.KeePassXC.appdata.xml" \
+    "$DESTDIR/usr/share/metainfo/org.keepassxc.KeePassXC.appdata.xml"
+  install -Dm644 "$root/usr/share/mime/packages/keepassxc.xml" \
+    "$DESTDIR/usr/share/mime/packages/keepassxc.xml"
+  install -Dm644 "$root/usr/share/polkit-1/actions/org.keepassxc.KeePassXC.policy" \
+    "$DESTDIR/usr/share/polkit-1/actions/org.keepassxc.KeePassXC.policy"
+  install -Dm644 "$root/usr/share/man/man1/keepassxc.1" "$DESTDIR/usr/share/man/man1/keepassxc.1"
+  install -Dm644 "$root/usr/share/man/man1/keepassxc-cli.1" "$DESTDIR/usr/share/man/man1/keepassxc-cli.1"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v update-mime-database >/dev/null 2>&1; then
+    update-mime-database /usr/share/mime 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

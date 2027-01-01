@@ -1,0 +1,34 @@
+PKGNAME=nuclear
+PKGVER=1.59.1
+PKGDESC="Music streaming player (Tauri)"
+# Official AppImage; self-contained AppDir bundles WebKitGTK/GStreamer so
+# it does not need OmniOS webkit2gtk-4.1 or gstreamer plugin recipes.
+SOURCE_URL="https://github.com/nukeop/nuclear/releases/download/player%40$PKGVER/Nuclear_${PKGVER}_amd64.AppImage"
+SOURCE_FILE="Nuclear_${PKGVER}_amd64.AppImage"
+SHA256="730049bf992260a78060af7551442cf3d6dbd45be57085e268c5b46ea60116ef"
+DEPENDS=""
+build() {
+  chmod 755 "Nuclear_${PKGVER}_amd64.AppImage"
+  "./Nuclear_${PKGVER}_amd64.AppImage" --appimage-extract >/dev/null
+  mkdir -p "$DESTDIR/opt/nuclear" "$DESTDIR/usr/bin" \
+           "$DESTDIR/usr/share/applications" "$DESTDIR/usr/share/icons/hicolor/512x512/apps"
+  cp -a squashfs-root/. "$DESTDIR/opt/nuclear/"
+  chmod -R u+rwX,go+rX "$DESTDIR/opt/nuclear"
+  # APPDIR must be set before AppRun sources the gstreamer hook, which
+  # otherwise expands an empty APPDIR when run from an extracted AppDir.
+  printf '#!/bin/sh\nexport APPDIR=/opt/nuclear\nexec /opt/nuclear/AppRun "$@"\n' > "$DESTDIR/usr/bin/nuclear"
+  chmod 755 "$DESTDIR/usr/bin/nuclear"
+  cat > "$DESTDIR/usr/share/applications/nuclear.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Nuclear
+Comment=Music streaming app for your desktop
+Exec=nuclear %U
+Icon=nuclear-music-player
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=nuclear-music-player
+EOF
+  install -Dm644 squashfs-root/usr/share/icons/hicolor/512x512/apps/nuclear-music-player.png \
+    "$DESTDIR/usr/share/icons/hicolor/512x512/apps/nuclear-music-player.png"
+}

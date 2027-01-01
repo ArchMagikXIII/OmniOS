@@ -1,0 +1,30 @@
+PKGNAME=emacs
+PKGVER=31.1
+PKGDESC="GNU Emacs text editor"
+SOURCE_URL="https://ftp.gnu.org/gnu/emacs/emacs-$PKGVER.tar.xz"
+SHA256="1da5790d9580c81932b5bf700633114468da7b3412d69faa767daebf974f4586"
+DEPENDS="gtk3 gnutls cairo harfbuzz libxml2 sqlite ncurses zlib alsa-lib gmp libjpeg-turbo libpng libtiff giflib libwebp librsvg libx11 libxcb libxrandr libxi libxcursor libxinerama libxfixes libxext libxrender libxft libxpm xorgproto"
+build() {
+  ./configure --prefix=/usr --sysconfdir=/etc --libexecdir=/usr/libexec \
+    --with-x-toolkit=gtk3 --with-cairo --with-harfbuzz \
+    --with-gnutls --with-sqlite3 --with-xml2 \
+    --with-native-compilation=no \
+    --without-tree-sitter --without-lcms2 --without-selinux \
+    --with-sound=alsa --with-file-notification=inotify
+  make -j"$(nproc)"
+  DESTDIR="$DESTDIR" make install
+  install -Dm644 COPYING "$DESTDIR/usr/share/licenses/emacs/COPYING"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

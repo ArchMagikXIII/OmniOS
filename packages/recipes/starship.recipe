@@ -1,0 +1,10 @@
+PKGNAME=starship
+PKGVER=1.28.1
+PKGDESC="Minimal, fast, customizable shell prompt"
+SOURCE_URL="https://github.com/starship/starship/releases/download/v$PKGVER/starship-x86_64-unknown-linux-musl.tar.gz"
+SOURCE_FILE="starship-x86_64-unknown-linux-musl.tar.gz"
+SHA256="e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168"
+DEPENDS=""
+build() {
+  install -Dm755 starship "$DESTDIR/usr/bin/starship"
+}

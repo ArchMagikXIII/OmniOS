@@ -1,0 +1,21 @@
+PKGNAME=irori
+PKGVER=1.7.1
+PKGDESC="Native GPU-rendered game launcher for Linux"
+SOURCE_URL="https://github.com/irori-app/irori/releases/download/v$PKGVER/Irori-$PKGVER-linux.tar.gz"
+SOURCE_FILE="Irori-$PKGVER-linux.tar.gz"
+SHA256="6a319130dd9b7ceeddfa3d782dd2dadbf174ec2f2f91d9cc2498d66652dadfe3"
+DEPENDS="libxcb libxkbcommon libxkbcommon-x11 wayland vulkan-icd-loader mesa hicolor-icon-theme udev"
+build() {
+  # The optional WebKitGTK 4.1 sign-in helper is omitted: OmniOS has no
+  # webkit2gtk recipe, and Irori falls back to the system browser when
+  # irori-sign-in is not installed.
+  install -Dm755 irori "$DESTDIR/usr/bin/irori"
+  install -Dm755 irori-ext-host "$DESTDIR/usr/bin/irori-ext-host"
+  install -Dm755 irori-session "$DESTDIR/usr/bin/irori-session"
+  install -Dm644 irori-bnet-gamelogin.exe "$DESTDIR/usr/libexec/irori/irori-bnet-gamelogin.exe"
+  install -Dm644 app.irori.Irori.desktop "$DESTDIR/usr/share/applications/app.irori.Irori.desktop"
+  install -Dm644 irori-session.desktop "$DESTDIR/usr/share/wayland-sessions/irori-session.desktop"
+  install -Dm644 app.irori.Irori.svg "$DESTDIR/usr/share/icons/hicolor/scalable/apps/app.irori.Irori.svg"
+  install -Dm644 app.irori.Irori.metainfo.xml "$DESTDIR/usr/share/metainfo/app.irori.Irori.metainfo.xml"
+  install -Dm644 LICENSE "$DESTDIR/usr/share/licenses/irori/LICENSE"
+}
