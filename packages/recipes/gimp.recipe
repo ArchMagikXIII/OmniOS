@@ -1,0 +1,44 @@
+PKGNAME=gimp
+PKGVER=3.2.8
+PKGDESC="GNU Image Manipulation Program (official AppImage)"
+# Official gimp.org Linux AppImage, extracted to /opt/gimp with the AppRun
+# wrapper in /usr/bin/gimp so no FUSE mount is needed at runtime.
+SOURCE_URL="https://download.gimp.org/gimp/v3.2/linux/GIMP-$PKGVER-x86_64.AppImage"
+SOURCE_FILE="GIMP-$PKGVER-x86_64.AppImage"
+SHA256="8b43dc23e58a1b66ace9dd6d4d5f7e8532f3398e6109f95a1ec0b6ad036aa250"
+DEPENDS="glibc mesa libdrm libglvnd"
+build() {
+  chmod 755 "$SOURCE_FILE"
+  "./$SOURCE_FILE" --appimage-extract >/dev/null
+  mkdir -p "$DESTDIR/opt/gimp"
+  cp -a squashfs-root/. "$DESTDIR/opt/gimp/"
+  printf '#!/bin/sh\nexec /opt/gimp/AppRun "$@"\n' > "$DESTDIR/usr/bin/gimp"
+  chmod 755 "$DESTDIR/usr/bin/gimp"
+  sed -e 's|^Exec=org\.gimp\.GIMP\.Stable|Exec=/usr/bin/gimp|' \
+      -e 's|^TryExec=org\.gimp\.GIMP\.Stable|TryExec=/usr/bin/gimp|' \
+      "$DESTDIR/opt/gimp/usr/share/applications/org.gimp.GIMP.Stable.desktop" \
+      > "$DESTDIR/usr/share/applications/org.gimp.GIMP.Stable.desktop"
+  for size in 16x16 22x22 24x24 32x32 48x48 64x64 128x128 192x192 256x256 512x512; do
+    local icon="$DESTDIR/opt/gimp/usr/share/icons/hicolor/$size/apps/gimp.png"
+    [ -f "$icon" ] && install -Dm644 "$icon" \
+      "$DESTDIR/usr/share/icons/hicolor/$size/apps/org.gimp.GIMP.Stable.png"
+  done
+  [ -f "$DESTDIR/opt/gimp/usr/share/icons/hicolor/scalable/apps/gimp.svg" ] && \
+    install -Dm644 "$DESTDIR/opt/gimp/usr/share/icons/hicolor/scalable/apps/gimp.svg" \
+      "$DESTDIR/usr/share/icons/hicolor/scalable/apps/org.gimp.GIMP.Stable.svg"
+  install -Dm644 "$DESTDIR/opt/gimp/usr/share/metainfo/org.gimp.GIMP.Stable.appdata.xml" \
+    "$DESTDIR/usr/share/metainfo/org.gimp.GIMP.Stable.metainfo.xml"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}

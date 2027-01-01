@@ -1,0 +1,27 @@
+PKGNAME=nicotine-plus
+PKGVER=3.3.11
+PKGDESC="Graphical client for the Soulseek peer-to-peer network (Python/GTK4)"
+# Source archive from the upstream release tag (release assets are only
+# debian/flatpak/snap/macOS/Windows bundles).
+SOURCE_URL="https://github.com/nicotine-plus/nicotine-plus/archive/refs/tags/$PKGVER.tar.gz"
+SOURCE_FILE="nicotine-plus-$PKGVER.tar.gz"
+SHA256="0021c20f6ee8a151a4eda78c38a0735cddbcedebf5ef834f4d0769384e76556b"
+DEPENDS="python python3-gobject python3-cairo gtk4 libadwaita gettext python-setuptools python-wheel"
+build() {
+  # setup.py runs build_translations() itself before installing; needs msgfmt.
+  python3 setup.py install --root="$DESTDIR" --prefix=/usr --no-compile \
+    --single-version-externally-managed --record="$SRCDIR/installed.txt"
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications 2>/dev/null || true
+  fi
+  if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+  fi
+}
+post_upgrade() { post_install "$@"; }
+EOF
+}
