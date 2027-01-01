@@ -1,0 +1,15 @@
+PKGNAME=power-profiles-daemon
+PKGVER=0.30
+PKGDESC="Power profiles daemon (balanced, performance, power-saver)"
+SOURCE_URL="https://gitlab.freedesktop.org/upower/power-profiles-daemon/-/archive/$PKGVER/power-profiles-daemon-$PKGVER.tar.gz"
+SOURCE_FILE="power-profiles-daemon-$PKGVER.tar.gz"
+SHA256="90f2c95024861d9f4062abedd514084939224e7a49edd468f001af7260ec8e6c"
+DEPENDS="glib libgudev polkit upower systemd"
+build() {
+  meson setup build --prefix=/usr --libdir=lib64 --buildtype=plain \
+    -Dsystemdsystemunitdir=/usr/lib/systemd/system \
+    -Dtests=false -Dgtk_doc=false -Dmanpage=disabled \
+    -Dbashcomp=disabled -Dzshcomp= -Dpylint=disabled
+  ninja -C build
+  DESTDIR="$DESTDIR" ninja -C build install
+}
