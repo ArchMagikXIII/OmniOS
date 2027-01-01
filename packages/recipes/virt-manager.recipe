@@ -3,7 +3,7 @@ PKGVER=5.1.0
 PKGDESC="Desktop application for managing virtual machines (virt-manager, virt-install)"
 SOURCE_URL="https://github.com/virt-manager/virt-manager/releases/download/v$PKGVER/virt-manager-$PKGVER.tar.xz"
 SHA256="ccfc44b6c1c0be8398beb687c675d9ea4ca1c721dfb67bd639209a7b0dec11b1"
-DEPENDS="python python3-gobject gtk3 libvirt-python libvirt-glib libosinfo osinfo-db gtk-vnc python3-requests python3-cairo"
+DEPENDS="python python3-gobject gtk3 libvirt-python libvirt-glib libosinfo osinfo-db gtk-vnc python3-requests python3-cairo python3-libxml2"
 build() {
   # Man pages need rst2man (docutils), which OmniOS does not ship yet.
   sed -i "s/^subdir('man')/# subdir('man')/" meson.build
@@ -12,4 +12,14 @@ build() {
     -Ddefault-graphics=vnc
   ninja -C build
   DESTDIR="$DESTDIR" ninja -C build install
+}
+scriptlet() {
+  cat <<'EOF'
+post_install() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+}
+post_upgrade() {
+  glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+}
+EOF
 }

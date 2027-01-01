@@ -1,0 +1,25 @@
+PKGNAME=python3-libxml2
+PKGVER=2.13.4
+PKGDESC="Python 3 bindings for libxml2 (libxml2 / libxml2mod modules)"
+SOURCE_URL="https://download.gnome.org/sources/libxml2/2.13/libxml2-$PKGVER.tar.xz"
+SOURCE_FILE="libxml2-$PKGVER.tar.xz"
+SHA256="65d042e1c8010243e617efb02afda20b85c2160acdbfbcb5b26b80cec6515650"
+DEPENDS="python libxml2 glibc"
+build() {
+  # Generate the Python wrapper and C stubs from the API description,
+  # then build the libxml2mod extension against the system libxml2
+  # (matching 2.13.4 headers and libxml2.so.2).
+  mkdir -p build
+  ( cd build && python3 ../python/generator.py ../python )
+  cat python/libxml.py build/libxml2class.py > build/libxml2.py
+  local site ext
+  site="$DESTDIR/$(target_python_site)"
+  mkdir -p "$site"
+  ext=$(python3-config --extension-suffix)
+  gcc -shared -fPIC -O2 -D_REENTRANT=1 \
+    $(python3-config --includes) -Ibuild -Ipython \
+    $(pkg-config --cflags libxml-2.0) \
+    python/libxml.c build/libxml2-py.c python/types.c \
+    -o "build/libxml2mod$ext" $(pkg-config --libs libxml-2.0) -lm -lz
+  install -m644 build/libxml2.py python/drv_libxml2.py "build/libxml2mod$ext" "$site/"
+}
