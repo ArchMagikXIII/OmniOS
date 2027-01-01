@@ -1,0 +1,11 @@
+PKGNAME=rust
+PKGVER=1.98.0
+PKGDESC="Rust toolchain (rustc, cargo, std) for building Rust software"
+SOURCE_URL="https://static.rust-lang.org/dist/rust-$PKGVER-x86_64-unknown-linux-gnu.tar.xz"
+SOURCE_FILE="rust-$PKGVER-x86_64-unknown-linux-gnu.tar.xz"
+SHA256="ed8ee2df70909c88cbaf87a6cfa3920dac00b537de12a6abe6906641e0f5952f"
+DEPENDS=""
+build() {
+  ./install.sh --prefix=/usr --destdir="$DESTDIR" --disable-ldconfig \
+    --components=rustc,cargo,rust-std-x86_64-unknown-linux-gnu
+}
