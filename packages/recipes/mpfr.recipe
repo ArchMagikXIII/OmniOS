@@ -1,10 +1,12 @@
 PKGNAME=mpfr
-PKGVER=base
-PKGDESC="mpfr (converted foreign package)"
-EXPERIMENTAL=1
-NO_FETCH=1
-# Converted foreign package; .omni in canonical repo is the shipped
-# artifact. Stub recipe keeps clean-repo.sh from pruning it and
-# documents provenance. See docs/LIVE-FIXES-2026-12-29.md sec.10
-# (system-vs-repo audit 2026-12-30).
-build() { :; }
+PKGVER=4.2.1
+PKGDESC="GNU MPFR multiple-precision floating-point library"
+SOURCE_URL="https://ftp.gnu.org/gnu/mpfr/mpfr-$PKGVER.tar.xz"
+SOURCE_FILE="mpfr-$PKGVER.tar.xz"
+SHA256="277807353a6726978996945af13e52829e3abd7a9a5b7fb2793894e18f1fcbb2"
+DEPENDS="gmp"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --disable-static
+  make -j"$(nproc)"
+  make DESTDIR="$DESTDIR" install
+}

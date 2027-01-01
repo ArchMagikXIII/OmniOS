@@ -246,13 +246,28 @@ run_build() { # run_build <recipe-file>
     local repo=${SOURCE_URL#git+} ref=${SOURCE_URL##*@}
     repo=${repo%@*}
     SRCDIR="$WORK/src/$PKGNAME"; rm -rf "$SRCDIR"
-    echo "==> clone $repo @ $ref"
-    git clone --depth 1 --branch "$ref" "$repo" "$SRCDIR" \
-      || { echo "GIT CLONE FAILED: $repo @ $ref" >&2; exit 1; }
     if [[ -n ${GIT_COMMIT:-} ]]; then
+      # A pinned commit on a moving branch (e.g. @main) must fetch the
+      # exact commit; cloning the branch tip would break as soon as it
+      # advances. Fall back to the branch clone for servers that refuse
+      # fetch-by-SHA, then the check below still enforces the pin.
+      echo "==> fetch $repo @ $GIT_COMMIT"
+      git init -q "$SRCDIR"
+      git -C "$SRCDIR" remote add origin "$repo"
+      if git -C "$SRCDIR" fetch --depth 1 origin "$GIT_COMMIT" 2>/dev/null; then
+        git -C "$SRCDIR" checkout -q FETCH_HEAD
+      else
+        rm -rf "$SRCDIR"
+        git clone --depth 1 --branch "$ref" "$repo" "$SRCDIR" \
+          || { echo "GIT CLONE FAILED: $repo @ $ref" >&2; exit 1; }
+      fi
       local got
       got=$(git -C "$SRCDIR" rev-parse HEAD)
       [[ $got == "$GIT_COMMIT" ]] || { echo "GIT COMMIT MISMATCH $PKGNAME: expected $GIT_COMMIT, got $got" >&2; exit 1; }
+    else
+      echo "==> clone $repo @ $ref"
+      git clone --depth 1 --branch "$ref" "$repo" "$SRCDIR" \
+        || { echo "GIT CLONE FAILED: $repo @ $ref" >&2; exit 1; }
     fi
     ( cd "$SRCDIR" && build )
   else

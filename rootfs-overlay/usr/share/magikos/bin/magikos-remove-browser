@@ -57,7 +57,7 @@ brave-origin)
   fi
   rm -f ~/.config/brave-origin-flags.conf
 
-  if magikos-pkg-missing brave-bin && magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
+  if magikos-pkg-missing brave && magikos-pkg-missing brave-bin && magikos-pkg-missing brave-origin-bin && magikos-pkg-missing brave-origin; then
     sudo rm -rf /etc/brave
   fi
   ;;

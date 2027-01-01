@@ -268,48 +268,79 @@ nix_pkg_installed() {
 # Read directly when readable, otherwise via non-interactive sudo (`sudo -n`,
 # which works once sudo credentials are cached from a recent transaction).
 _omni_installed_names() {
+  local mode=${1:-names}
   command -v python3 >/dev/null 2>&1 || return 1
   if [[ -r /var/lib/omni/installed.json ]]; then
-    python3 - <<'PY'
-import json
+    python3 - "$mode" <<'PY'
+import json, sys
+mode = sys.argv[1] if len(sys.argv) > 1 else "names"
 try:
     db = json.load(open('/var/lib/omni/installed.json'))
 except Exception:
     raise SystemExit(0)
 pkgs = db.get('packages', db) if isinstance(db, dict) else db
 if isinstance(pkgs, dict):
-    names = pkgs.keys()
+    entries = [(str(n), v if isinstance(v, dict) else {}) for n, v in pkgs.items()]
 elif isinstance(pkgs, list):
-    names = [p.get('name', '') for p in pkgs if isinstance(p, dict)]
+    entries = [(str(p.get('name', '')), p) for p in pkgs if isinstance(p, dict)]
 else:
-    names = []
-for n in sorted(set(n for n in names if n)):
+    entries = []
+names = set()
+for name, entry in entries:
+    if name:
+        names.add(name)
+    if mode == 'provides':
+        provs = entry.get('provides') or []
+        if isinstance(provs, str):
+            provs = provs.split()
+        for prov in provs:
+            if isinstance(prov, dict):
+                prov = prov.get('name', '')
+            prov = str(prov).split('=')[0].split('<')[0].split('>')[0].strip()
+            if prov:
+                names.add(prov)
+for n in sorted(names):
     print(n)
 PY
   elif sudo -n test -r /var/lib/omni/installed.json 2>/dev/null; then
     sudo -n cat /var/lib/omni/installed.json 2>/dev/null | python3 -c '
 import json, sys
+mode = sys.argv[1] if len(sys.argv) > 1 else "names"
 try:
     db = json.load(sys.stdin)
 except Exception:
     raise SystemExit(0)
 pkgs = db.get("packages", db) if isinstance(db, dict) else db
 if isinstance(pkgs, dict):
-    names = pkgs.keys()
+    entries = [(str(n), v if isinstance(v, dict) else {}) for n, v in pkgs.items()]
 elif isinstance(pkgs, list):
-    names = [p.get("name", "") for p in pkgs if isinstance(p, dict)]
+    entries = [(str(p.get("name", "")), p) for p in pkgs if isinstance(p, dict)]
 else:
-    names = []
-for n in sorted(set(n for n in names if n)):
+    entries = []
+names = set()
+for name, entry in entries:
+    if name:
+        names.add(name)
+    if mode == "provides":
+        provs = entry.get("provides") or []
+        if isinstance(provs, str):
+            provs = provs.split()
+        for prov in provs:
+            if isinstance(prov, dict):
+                prov = prov.get("name", "")
+            prov = str(prov).split("=")[0].split("<")[0].split(">")[0].strip()
+            if prov:
+                names.add(prov)
+for n in sorted(names):
     print(n)
-'
+' "$mode"
   fi
 }
 
 omni_pkg_installed() {
   (( $# )) || return 0
   local installed name
-  installed=$(_omni_installed_names)
+  installed=$(_omni_installed_names provides)
   [[ -n $installed ]] || return 1
   for name in "$@"; do
     grep -Fxq -- "$name" <<<"$installed" || return 1

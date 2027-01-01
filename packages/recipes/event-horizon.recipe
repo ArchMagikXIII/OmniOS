@@ -8,8 +8,9 @@ GIT_COMMIT=4035d033681c26fa4f5a85b4688ec581fec64d3c
 DEPENDS="zig pkgconf wayland wayland-protocols libxkbcommon cairo pango librsvg libwebp pam pipewire wireplumber pulseaudio zenity networkmanager bluez upower polkit power-profiles-daemon udisks2 gsettings-desktop-schemas"
 build() {
   # Zig 0.17.1 or newer; -Ddisable-updater keeps the self-updater off for
-  # package-managed installs. DESTDIR stages the /usr prefix.
-  DESTDIR="$DESTDIR" zig build -Doptimize=ReleaseFast -Ddisable-updater --prefix /usr
-  DESTDIR="$DESTDIR" zig build -Doptimize=ReleaseFast -Ddisable-updater --prefix /usr install-icons
+  # package-managed installs. Zig's build system has no DESTDIR support,
+  # so stage the /usr prefix directly under $DESTDIR.
+  zig build -Doptimize=ReleaseFast -Ddisable-updater --prefix "$DESTDIR/usr"
+  zig build -Doptimize=ReleaseFast -Ddisable-updater --prefix "$DESTDIR/usr" install-icons
   install -Dm644 packaging/pam/horizon-lock "$DESTDIR/etc/pam.d/horizon-lock"
 }

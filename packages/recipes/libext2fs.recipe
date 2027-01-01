@@ -1,0 +1,19 @@
+PKGNAME=libext2fs
+PKGVER=1.47.1
+PKGDESC="Shared libext2fs and libe2p libraries from e2fsprogs"
+SOURCE_URL="https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v$PKGVER/e2fsprogs-$PKGVER.tar.xz"
+SHA256="5a33dc047fd47284bca4bb10c13cfe7896377ae3d01cb81a05d406025d99e0d1"
+DEPENDS="glibc libcom_err"
+build() {
+  ./configure --prefix=/usr --libdir=/usr/lib64 --enable-elf-shlibs \
+    --disable-nls --disable-uuidd --disable-fsck --disable-e2initrd-helper
+  make -j"$(nproc)" libs
+  install -d "$DESTDIR/usr/lib64/pkgconfig"
+  install -m755 lib/ext2fs/libext2fs.so.2.4 "$DESTDIR/usr/lib64/libext2fs.so.2.4"
+  ln -sf libext2fs.so.2.4 "$DESTDIR/usr/lib64/libext2fs.so.2"
+  ln -sf libext2fs.so.2 "$DESTDIR/usr/lib64/libext2fs.so"
+  install -m755 lib/e2p/libe2p.so.2.3 "$DESTDIR/usr/lib64/libe2p.so.2.3"
+  ln -sf libe2p.so.2.3 "$DESTDIR/usr/lib64/libe2p.so.2"
+  ln -sf libe2p.so.2 "$DESTDIR/usr/lib64/libe2p.so"
+  install -m644 lib/ext2fs/ext2fs.pc lib/e2p/e2p.pc "$DESTDIR/usr/lib64/pkgconfig/"
+}
