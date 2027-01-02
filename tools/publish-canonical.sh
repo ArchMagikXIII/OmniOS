@@ -12,7 +12,7 @@ mkdir -p "$DEST"
 # harvested (2026-12-30 audit): stray/downloads copies reintroduce
 # superseded duplicate-pkgname artifacts and can overwrite rebuilt
 # canonical packages. Harvest only durable caches + /opt repo.
-for d in "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HOME/.cache/omnipkg/omnios-deps"; do
+for d in "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HOME/.cache/omnipkg/omnios-deps" "$HOME/.cache/omnipkg/repo-harvest"; do
   [[ -d $d ]] || continue
   for f in "$d"/*.omni; do
     [[ -f $f && -s $f ]] || { [[ -f $f ]] && echo "WARN: skipping empty artifact $f" >&2; continue; }
@@ -21,6 +21,12 @@ for d in "$SRC_OPT" "$ROOT/work/repo" "$HOME/.cache/omnipkg/arch-downloads" "$HO
     # converted artifacts (sway 1:1.12-4.1, libdisplay-info 0.4.0-1.1) --
     # duplicate pkgname breaks make-release-manifest signing. See sec.13.
     case "$(basename "$f")" in sway-1.10.1.omni|libdisplay-info-0.2.0.omni) continue;; esac
+    # Auto-harvested conversions (OmniPM repo_harvest) never overwrite
+    # an existing canonical payload: same filename with different bytes
+    # is a conflict for manual review, not a silent replace.
+    if [[ "$d" == *"repo-harvest"* && -e "$DEST/$(basename "$f")" ]] && ! cmp -s "$f" "$DEST/$(basename "$f")"; then
+      echo "FENCE: harvested $(basename "$f") differs from canonical copy; keeping canonical, review manually" >&2; continue;
+    fi
     cp -f "$f" "$DEST/" 2>/dev/null && chmod 644 "$DEST/$(basename "$f")" 2>/dev/null || true
   done
 done

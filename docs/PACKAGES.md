@@ -48,6 +48,26 @@ commit or publish it; back it up) and public key
 `work/repo/omnios-release.pub` for upload. Use `--generation N` to set the
 generation; the default is the previous manifest generation + 1.
 
+## Auto-harvest of converted packages
+
+When OmniPM converts a foreign package to `.omni` (`convert_to_omnios`) or
+builds one natively from AUR, it stages the payload durably in
+`~/.cache/omnipkg/repo-harvest` (override: `OMNI_REPO_HARVEST_DIR`; off:
+`OMNI_REPO_HARVEST=0`). Staging is deduped by `.PKGINFO` pkgname/pkgver +
+SHA256 against every existing harvest payload (``OMNI_REPO_HARVEST_DIRS``
+to add the canonical dir): identical copies are skipped, same
+name+version with different bytes is a conflict, and a second version of
+the same name is never staged alongside the first — the repo catalog
+forbids duplicate pkgnames, and existing files are never overwritten.
+Each decision is appended to `harvest.jsonl` in the harvest dir.
+
+Staging is **not** publishing: signing a generation and uploading to the
+GitHub `repo` release remains the maintainer's explicit step. Harvested
+files flow into `work/canonical-repo` via `tools/publish-canonical.sh`
+(which harvests `~/.cache/omnipkg/repo-harvest` but refuses to let a
+harvested file overwrite a differing canonical copy), then
+`make-release-manifest.py --repo work/canonical-repo` + upload.
+
 `tools/publish-repo.sh` needs the GitHub CLI once (`gh auth login`). It
 uploads every listed `.omni` first, then the public key, signatures and
 `index.txt`, and `manifest.json` last (the generation-upgrade trigger), so
