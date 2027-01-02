@@ -80,6 +80,17 @@ new = '.make_reply_poster = !reply_poster() ? decltype(FfiRawMessage::make_reply
 if old in s:
     p.write_text(s.replace(old, new, 1))
 PYEOF2
+  # GCC 14 rejects NonnullRefPtr-vs-nullptr conditional in
+  # LocalNavigable.cpp (parameter is nullable RefPtr). Cast both branches.
+  python3 - "$SRCDIR/Libraries/LibWeb/HTML/LocalNavigable.cpp" << PYEOF2
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = "transport.has_value() ? transport->handle : nullptr"
+new = "transport.has_value() ? (RefPtr<Fetch::Engine::NetworkTransportHandle>)transport->handle : RefPtr<Fetch::Engine::NetworkTransportHandle>{}"
+if old in s:
+    p.write_text(s.replace(old, new, 1))
+PYEOF2
   cmake -S "$SRCDIR" -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX=/opt/ladybird \
